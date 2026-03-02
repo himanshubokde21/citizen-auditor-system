@@ -9,6 +9,7 @@ import {
   Briefcase,
   LogOut,
   ShieldCheck,
+  Map as MapIcon,
   Menu,
   X
 } from "lucide-react";
@@ -53,6 +54,10 @@ export function Layout({ children }: { children: ReactNode }) {
       <nav className="flex-1 px-4 space-y-1">
         <NavLink href="/" icon={LayoutDashboard}>Dashboard</NavLink>
         
+        {role === "admin" && (
+          <NavLink href="/admin/map" icon={MapIcon}>Geo Map</NavLink>
+        )}
+
         {role === "citizen" && (
           <NavLink href="/create-report" icon={FileText}>Create Report</NavLink>
         )}
