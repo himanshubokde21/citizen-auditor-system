@@ -1,4 +1,11 @@
-import { pgTable, text, serial, integer, boolean, timestamp, jsonb } from "drizzle-orm/pg-core";
+import {
+  pgTable,
+  serial,
+  text,
+  integer,
+  doublePrecision,
+  timestamp
+} from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { users } from "./models/auth";
@@ -60,8 +67,8 @@ export const reports = pgTable("reports", {
   currentHash: text("current_hash"),
 
   // Location details
-  latitude: text("latitude"),
-  longitude: text("longitude"),
+  latitude: doublePrecision("latitude"),
+  longitude: doublePrecision("longitude"),
 });
 
 export const insertReportSchema = createInsertSchema(reports).omit({

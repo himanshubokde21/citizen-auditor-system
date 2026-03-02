@@ -172,7 +172,12 @@ export default function AdminMap() {
                               </Badge>
                             </div>
                             <p className="text-xs line-clamp-2">{complaint.description}</p>
-                            <Button size="sm" className="w-full mt-2" variant="outline">
+                            <Button 
+                              size="sm" 
+                              className="w-full mt-2" 
+                              variant="outline"
+                              onClick={() => window.location.href = `/report/${complaint.id}`}
+                            >
                               View Full Complaint
                             </Button>
                           </div>
