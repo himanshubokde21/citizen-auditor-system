@@ -1,14 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import mapboxgl from 'mapbox-gl';
-import 'mapbox-gl/dist/mapbox-gl.css';
+import maplibregl from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loader2, Filter, Map as MapIcon, Layers } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-
-const MAPBOX_TOKEN = 'pk.eyJ1IjoiZGVtbyIsImEiOiJjbHRyeHpxbm0wMDRrMmtvNXp3eXp3eXp3In0.demo';
 
 interface Complaint {
   id: number;
@@ -24,8 +22,8 @@ interface Complaint {
 
 export default function AdminMap() {
   const mapContainer = useRef<HTMLDivElement>(null);
-  const map = useRef<mapboxgl.Map | null>(null);
-  const markers = useRef<mapboxgl.Marker[]>([]);
+  const map = useRef<maplibregl.Map | null>(null);
+  const markers = useRef<maplibregl.Marker[]>([]);
   const [viewMode, setViewMode] = useState<'markers' | 'heatmap'>('markers');
   const [filters, setFilters] = useState({
     status: 'all',
@@ -53,16 +51,32 @@ export default function AdminMap() {
   useEffect(() => {
     if (!mapContainer.current || isLoading) return;
 
-    mapboxgl.accessToken = MAPBOX_TOKEN;
-    
-    map.current = new mapboxgl.Map({
+    map.current = new maplibregl.Map({
       container: mapContainer.current,
-      style: 'mapbox://styles/mapbox/light-v11',
+      style: 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json',
       center: [78.9629, 20.5937],
-      zoom: 4
+      zoom: 5,
+      pitch: 60,
+      bearing: -20,
+      antialias: true
     });
 
     map.current.on('load', () => {
+      if (map.current) {
+        map.current.addLayer({
+          'id': '3d-buildings',
+          'source': 'openmaptiles',
+          'source-layer': 'building',
+          'type': 'fill-extrusion',
+          'minzoom': 15,
+          'paint': {
+            'fill-extrusion-color': '#aaa',
+            'fill-extrusion-height': ['get', 'height'],
+            'fill-extrusion-base': ['get', 'min_height'],
+            'fill-extrusion-opacity': 0.7
+          }
+        });
+      }
       updateMapLayers();
     });
 
@@ -72,7 +86,7 @@ export default function AdminMap() {
   }, [isLoading]);
 
   useEffect(() => {
-    if (map.current && map.current.isStyleLoaded()) {
+    if (map.current && map.current.loaded()) {
       updateMapLayers();
     }
   }, [filteredComplaints, viewMode]);
@@ -94,7 +108,7 @@ export default function AdminMap() {
         const lng = parseFloat(c.longitude || "");
         if (isNaN(lat) || isNaN(lng)) return;
 
-        const popup = new mapboxgl.Popup({ offset: 25 }).setHTML(
+        const popup = new maplibregl.Popup({ offset: 25 }).setHTML(
           `<div class="p-2 space-y-1">
             <h3 class="font-bold text-sm">${c.area}</h3>
             <p class="text-xs text-gray-500">${c.complaintType}</p>
@@ -106,7 +120,7 @@ export default function AdminMap() {
           </div>`
         );
 
-        const marker = new mapboxgl.Marker()
+        const marker = new maplibregl.Marker()
           .setLngLat([lng, lat])
           .setPopup(popup)
           .addTo(map.current!);
@@ -166,7 +180,7 @@ export default function AdminMap() {
   return (
     <div className="space-y-4 p-4">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <h1 className="text-2xl font-bold">Admin Geo-Location Map (Mapbox)</h1>
+        <h1 className="text-2xl font-bold">Admin Geo-Location Map (MapLibre)</h1>
         <div className="flex items-center gap-2">
           <Button 
             variant={viewMode === 'markers' ? 'default' : 'outline'} 
