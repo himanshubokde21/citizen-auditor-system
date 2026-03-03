@@ -1,15 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
-import mapboxgl from 'mapbox-gl';
-import 'mapbox-gl/dist/mapbox-gl.css';
+import React, { useEffect, useRef } from 'react';
+import maplibregl from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Loader2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-
-// Note: In a real app, this should be an environment variable
-// For this demo, we'll use a placeholder or public token if available
-// If no token is provided, Mapbox will show an error.
-const MAPBOX_TOKEN = 'pk.eyJ1IjoiZGVtbyIsImEiOiJjbHRyeHpxbm0wMDRrMmtvNXp3eXp3eXp3In0.demo'; 
 
 interface Report {
   id: number;
@@ -22,10 +17,7 @@ interface Report {
 
 export default function AdminMapPage() {
   const mapContainer = useRef<HTMLDivElement>(null);
-  const map = useRef<mapboxgl.Map | null>(null);
-  const [lng, setLng] = useState(78.9629);
-  const [lat, setLat] = useState(20.5937);
-  const [zoom, setZoom] = useState(4);
+  const map = useRef<maplibregl.Map | null>(null);
 
   const { data: reports, isLoading } = useQuery<Report[]>({
     queryKey: ['/api/reports'],
@@ -34,35 +26,55 @@ export default function AdminMapPage() {
   useEffect(() => {
     if (!mapContainer.current || isLoading) return;
 
-    mapboxgl.accessToken = MAPBOX_TOKEN;
-    
-    map.current = new mapboxgl.Map({
+    map.current = new maplibregl.Map({
       container: mapContainer.current,
-      style: 'mapbox://styles/mapbox/streets-v12',
-      center: [lng, lat],
-      zoom: zoom
+      style: 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json',
+      center: [78.9629, 20.5937],
+      zoom: 5,
+      pitch: 60,
+      bearing: -20,
+      antialias: true
     });
 
-    map.current.addControl(new mapboxgl.NavigationControl(), 'top-right');
+    map.current.addControl(new maplibregl.NavigationControl(), 'top-right');
 
-    reports?.forEach((report) => {
-      const reportLat = parseFloat(report.latitude || "");
-      const reportLng = parseFloat(report.longitude || "");
-      
-      if (isNaN(reportLat) || isNaN(reportLng)) return;
+    map.current.on('load', () => {
+      // Add 3D buildings layer
+      if (map.current) {
+        map.current.addLayer({
+          'id': '3d-buildings',
+          'source': 'openmaptiles',
+          'source-layer': 'building',
+          'type': 'fill-extrusion',
+          'minzoom': 15,
+          'paint': {
+            'fill-extrusion-color': '#aaa',
+            'fill-extrusion-height': ['get', 'height'],
+            'fill-extrusion-base': ['get', 'min_height'],
+            'fill-extrusion-opacity': 0.7
+          }
+        });
+      }
 
-      const popup = new mapboxgl.Popup({ offset: 25 }).setHTML(
-        `<div class="p-1">
-          <h3 class="font-bold text-sm">${report.area}</h3>
-          <p class="text-xs text-gray-600">${report.complaintType}</p>
-          <span class="inline-block px-2 py-0.5 mt-1 text-[10px] border rounded">${report.status}</span>
-        </div>`
-      );
+      reports?.forEach((report) => {
+        const reportLat = parseFloat(report.latitude || "");
+        const reportLng = parseFloat(report.longitude || "");
+        
+        if (isNaN(reportLat) || isNaN(reportLng)) return;
 
-      new mapboxgl.Marker()
-        .setLngLat([reportLng, reportLat])
-        .setPopup(popup)
-        .addTo(map.current!);
+        const popup = new maplibregl.Popup({ offset: 25 }).setHTML(
+          `<div class="p-1">
+            <h3 class="font-bold text-sm">${report.area}</h3>
+            <p class="text-xs text-gray-600">${report.complaintType}</p>
+            <span class="inline-block px-2 py-0.5 mt-1 text-[10px] border rounded">${report.status}</span>
+          </div>`
+        );
+
+        new maplibregl.Marker()
+          .setLngLat([reportLng, reportLat])
+          .setPopup(popup)
+          .addTo(map.current!);
+      });
     });
 
     return () => {
@@ -80,7 +92,7 @@ export default function AdminMapPage() {
 
   return (
     <div className="space-y-4 p-4">
-      <h1 className="text-2xl font-bold">Geo-Location Map (Mapbox)</h1>
+      <h1 className="text-2xl font-bold">Geo-Location Map (MapLibre)</h1>
       <Card>
         <CardHeader>
           <CardTitle>Complaint Distribution</CardTitle>
