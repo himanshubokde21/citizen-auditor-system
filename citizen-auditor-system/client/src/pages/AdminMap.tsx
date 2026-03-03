@@ -1,10 +1,6 @@
-import React, { useState, useMemo } from 'react';
-import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
-import 'leaflet.markercluster/dist/MarkerCluster.css';
-import 'leaflet.markercluster/dist/MarkerCluster.Default.css';
-import MarkerClusterGroup from 'react-leaflet-cluster';
+import React, { useEffect, useRef, useState } from 'react';
+import mapboxgl from 'mapbox-gl';
+import 'mapbox-gl/dist/mapbox-gl.css';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -12,18 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Loader2, Filter, Map as MapIcon, Layers } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 
-// Fix Leaflet icon issue
-import icon from 'leaflet/dist/images/marker-icon.png';
-import iconShadow from 'leaflet/dist/images/marker-shadow.png';
-
-let DefaultIcon = L.icon({
-    iconUrl: icon,
-    shadowUrl: iconShadow,
-    iconSize: [25, 41],
-    iconAnchor: [12, 41]
-});
-
-L.Marker.prototype.options.icon = DefaultIcon;
+const MAPBOX_TOKEN = 'pk.eyJ1IjoiZGVtbyIsImEiOiJjbHRyeHpxbm0wMDRrMmtvNXp3eXp3eXp3In0.demo';
 
 interface Complaint {
   id: number;
@@ -38,6 +23,9 @@ interface Complaint {
 }
 
 export default function AdminMap() {
+  const mapContainer = useRef<HTMLDivElement>(null);
+  const map = useRef<mapboxgl.Map | null>(null);
+  const markers = useRef<mapboxgl.Marker[]>([]);
   const [viewMode, setViewMode] = useState<'markers' | 'heatmap'>('markers');
   const [filters, setFilters] = useState({
     status: 'all',
@@ -49,7 +37,7 @@ export default function AdminMap() {
     queryKey: ['/api/admin/complaints'],
   });
 
-  const filteredComplaints = useMemo(() => {
+  const filteredComplaints = React.useMemo(() => {
     if (!complaints) return [];
     return complaints.filter(c => {
       const matchStatus = filters.status === 'all' || c.status === filters.status;
@@ -62,6 +50,111 @@ export default function AdminMap() {
     });
   }, [complaints, filters]);
 
+  useEffect(() => {
+    if (!mapContainer.current || isLoading) return;
+
+    mapboxgl.accessToken = MAPBOX_TOKEN;
+    
+    map.current = new mapboxgl.Map({
+      container: mapContainer.current,
+      style: 'mapbox://styles/mapbox/light-v11',
+      center: [78.9629, 20.5937],
+      zoom: 4
+    });
+
+    map.current.on('load', () => {
+      updateMapLayers();
+    });
+
+    return () => {
+      map.current?.remove();
+    };
+  }, [isLoading]);
+
+  useEffect(() => {
+    if (map.current && map.current.isStyleLoaded()) {
+      updateMapLayers();
+    }
+  }, [filteredComplaints, viewMode]);
+
+  const updateMapLayers = () => {
+    if (!map.current) return;
+
+    // Clear existing markers
+    markers.current.forEach(m => m.remove());
+    markers.current = [];
+
+    // Remove heatmap layers if they exist
+    if (map.current.getLayer('complaints-heat')) map.current.removeLayer('complaints-heat');
+    if (map.current.getSource('complaints')) map.current.removeSource('complaints');
+
+    if (viewMode === 'markers') {
+      filteredComplaints.forEach(c => {
+        const lat = parseFloat(c.latitude || "");
+        const lng = parseFloat(c.longitude || "");
+        if (isNaN(lat) || isNaN(lng)) return;
+
+        const popup = new mapboxgl.Popup({ offset: 25 }).setHTML(
+          `<div class="p-2 space-y-1">
+            <h3 class="font-bold text-sm">${c.area}</h3>
+            <p class="text-xs text-gray-500">${c.complaintType}</p>
+            <div class="flex gap-1">
+              <span class="px-1.5 py-0.5 text-[10px] border rounded">${c.status}</span>
+              <span class="px-1.5 py-0.5 text-[10px] bg-gray-100 rounded">Score: ${c.severityScore}</span>
+            </div>
+            <p class="text-[10px] line-clamp-2 mt-1">${c.description}</p>
+          </div>`
+        );
+
+        const marker = new mapboxgl.Marker()
+          .setLngLat([lng, lat])
+          .setPopup(popup)
+          .addTo(map.current!);
+        markers.current.push(marker);
+      });
+    } else {
+      const geojson: any = {
+        type: 'FeatureCollection',
+        features: filteredComplaints.map(c => ({
+          type: 'Feature',
+          properties: { intensity: c.severityScore / 100 },
+          geometry: {
+            type: 'Point',
+            coordinates: [parseFloat(c.longitude || "0"), parseFloat(c.latitude || "0")]
+          }
+        }))
+      };
+
+      map.current.addSource('complaints', {
+        type: 'geojson',
+        data: geojson
+      });
+
+      map.current.addLayer({
+        id: 'complaints-heat',
+        type: 'heatmap',
+        source: 'complaints',
+        paint: {
+          'heatmap-weight': ['get', 'intensity'],
+          'heatmap-intensity': 1,
+          'heatmap-color': [
+            'interpolate',
+            ['linear'],
+            ['heatmap-density'],
+            0, 'rgba(33,102,172,0)',
+            0.2, 'rgb(103,169,207)',
+            0.4, 'rgb(209,229,240)',
+            0.6, 'rgb(253,219,199)',
+            0.8, 'rgb(239,138,98)',
+            1, 'rgb(178,24,43)'
+          ],
+          'heatmap-radius': 30,
+          'heatmap-opacity': 0.8
+        }
+      });
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-[600px]">
@@ -70,12 +163,10 @@ export default function AdminMap() {
     );
   }
 
-  const center: [number, number] = [20.5937, 78.9629]; // Center of India
-
   return (
     <div className="space-y-4 p-4">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <h1 className="text-2xl font-bold">Admin Geo-Location Map</h1>
+        <h1 className="text-2xl font-bold">Admin Geo-Location Map (Mapbox)</h1>
         <div className="flex items-center gap-2">
           <Button 
             variant={viewMode === 'markers' ? 'default' : 'outline'} 
@@ -148,89 +239,9 @@ export default function AdminMap() {
         </Card>
 
         <Card className="lg:col-span-3">
-          <div className="h-[600px] w-full rounded-md overflow-hidden relative">
-            <MapContainer center={center} zoom={5} style={{ height: '100%', width: '100%' }}>
-              <TileLayer
-                attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-              />
-              {viewMode === 'markers' ? (
-                <MarkerClusterGroup>
-                  {filteredComplaints.map(complaint => {
-                    const lat = parseFloat(complaint.latitude || "20");
-                    const lng = parseFloat(complaint.longitude || "78");
-                    return (
-                      <Marker key={complaint.id} position={[lat, lng]}>
-                        <Popup>
-                          <div className="p-2 space-y-2">
-                            <h3 className="font-bold text-sm">{complaint.area}</h3>
-                            <p className="text-xs text-muted-foreground">{complaint.complaintType}</p>
-                            <div className="flex gap-2">
-                              <Badge variant="outline">{complaint.status}</Badge>
-                              <Badge variant={complaint.severityScore > 60 ? "destructive" : "secondary"}>
-                                Score: {complaint.severityScore}
-                              </Badge>
-                            </div>
-                            <p className="text-xs line-clamp-2">{complaint.description}</p>
-                            <Button 
-                              size="sm" 
-                              className="w-full mt-2" 
-                              variant="outline"
-                              onClick={() => window.location.href = `/report/${complaint.id}`}
-                            >
-                              View Full Complaint
-                            </Button>
-                          </div>
-                        </Popup>
-                      </Marker>
-                    );
-                  })}
-                </MarkerClusterGroup>
-              ) : (
-                 <HeatmapLayer points={filteredComplaints} />
-              )}
-            </MapContainer>
-            
-            {viewMode === 'heatmap' && (
-              <div className="absolute bottom-4 right-4 bg-white/90 p-2 rounded shadow text-xs z-[1000]">
-                <p className="font-bold mb-1">Density Intensity</p>
-                <div className="flex items-center gap-1">
-                  <div className="w-3 h-3 bg-blue-500 rounded-full"></div> <span>Low</span>
-                  <div className="w-3 h-3 bg-yellow-500 rounded-full"></div> <span>Medium</span>
-                  <div className="w-3 h-3 bg-red-500 rounded-full"></div> <span>High</span>
-                </div>
-              </div>
-            )}
-          </div>
+          <div ref={mapContainer} className="h-[600px] w-full rounded-md overflow-hidden relative border" />
         </Card>
       </div>
     </div>
   );
-}
-
-function HeatmapLayer({ points }: { points: Complaint[] }) {
-  const map = useMap();
-  
-  React.useEffect(() => {
-    // Basic heatmap implementation using circles as Leaflet heatmap plugin requires external scripts often
-    // For a real production app, we'd use 'leaflet.heat'
-    const layers: L.Circle[] = [];
-    points.forEach(p => {
-      const lat = parseFloat(p.latitude || "20");
-      const lng = parseFloat(p.longitude || "78");
-      const circle = L.circle([lat, lng], {
-        color: p.severityScore > 60 ? 'red' : p.severityScore > 30 ? 'yellow' : 'blue',
-        fillColor: p.severityScore > 60 ? '#f03' : p.severityScore > 30 ? '#ff0' : '#00f',
-        fillOpacity: 0.5,
-        radius: 50000 // Large radius for heatmap effect
-      }).addTo(map);
-      layers.push(circle);
-    });
-
-    return () => {
-      layers.forEach(l => map.removeLayer(l));
-    };
-  }, [map, points]);
-
-  return null;
 }
