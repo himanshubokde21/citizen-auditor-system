@@ -14,7 +14,7 @@ import Dashboard from "@/pages/Dashboard";
 import CreateReport from "@/pages/CreateReport";
 import PublicLedger from "@/pages/PublicLedger";
 import ContractMarketplace from "@/pages/ContractMarketplace";
-import AdminMapPage from "@/pages/AdminMapPage";
+import AdminMap from "@/pages/AdminMap"; 
 import { RoleSelection } from "@/pages/RoleSelection";
 
 function AuthenticatedApp() {
@@ -28,7 +28,6 @@ function AuthenticatedApp() {
     );
   }
 
-  // If user is authenticated but has no role yet (first time login)
   if (!userProfile?.profile?.role) {
     return <RoleSelection />;
   }
@@ -42,7 +41,7 @@ function AuthenticatedApp() {
         <Route path="/create-report" component={CreateReport} />
         <Route path="/public-ledger" component={PublicLedger} />
         <Route path="/contracts" component={ContractMarketplace} />
-        {isAdmin && <Route path="/admin/map" component={AdminMapPage} />}
+        {isAdmin && <Route path="/admin/map" component={AdminMap} />}
         <Route component={NotFound} />
       </Switch>
     </Layout>
