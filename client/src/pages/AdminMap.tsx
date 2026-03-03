@@ -180,7 +180,7 @@ export default function AdminMap() {
   return (
     <div className="space-y-4 p-4">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <h1 className="text-2xl font-bold">Admin Geo-Location Map (MapLibre)</h1>
+        <h1 className="text-2xl font-bold">Geo-Location Map</h1>
         <div className="flex items-center gap-2">
           <Button 
             variant={viewMode === 'markers' ? 'default' : 'outline'} 
