@@ -14,7 +14,6 @@ import Dashboard from "@/pages/Dashboard";
 import CreateReport from "@/pages/CreateReport";
 import PublicLedger from "@/pages/PublicLedger";
 import ContractMarketplace from "@/pages/ContractMarketplace";
-import AdminMap from "@/pages/AdminMap";
 import AdminMapPage from "@/pages/AdminMapPage";
 import { RoleSelection } from "@/pages/RoleSelection";
 
@@ -43,7 +42,6 @@ function AuthenticatedApp() {
         <Route path="/create-report" component={CreateReport} />
         <Route path="/public-ledger" component={PublicLedger} />
         <Route path="/contracts" component={ContractMarketplace} />
-        {isAdmin && <Route path="/admin-map" component={AdminMap} />}
         {isAdmin && <Route path="/admin/map" component={AdminMapPage} />}
         <Route component={NotFound} />
       </Switch>
