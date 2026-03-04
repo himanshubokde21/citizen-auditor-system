@@ -2,6 +2,19 @@ import { useReports, useBlockchainVerification } from "@/hooks/use-reports";
 import { BlockchainVisualizer } from "@/components/BlockchainVisualizer";
 import { Loader2, ShieldCheck, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { format } from "date-fns";
+import { Badge } from "@/components/ui/badge";
+
+const statusColors: Record<string, string> = {
+  "Report Sent": "bg-yellow-100 text-yellow-800",
+  "Received": "bg-blue-100 text-blue-800",
+  "Admin Verified": "bg-purple-100 text-purple-800",
+  "Budget Allocated": "bg-indigo-100 text-indigo-800",
+  "Contractor Selected": "bg-orange-100 text-orange-800",
+  "Work Started": "bg-cyan-100 text-cyan-800",
+  "Work Completed": "bg-green-100 text-green-800",
+  "Feedback Submitted": "bg-gray-100 text-gray-800",
+};
 
 export default function PublicLedger() {
   const { data: reports, isLoading } = useReports();
@@ -73,26 +86,28 @@ export default function PublicLedger() {
           <table className="w-full text-sm text-left">
             <thead className="bg-gray-50 border-b">
               <tr>
-                <th className="p-4 font-medium text-muted-foreground">Block ID</th>
-                <th className="p-4 font-medium text-muted-foreground">Timestamp</th>
-                <th className="p-4 font-medium text-muted-foreground">Type</th>
-                <th className="p-4 font-medium text-muted-foreground">Area</th>
-                <th className="p-4 font-medium text-muted-foreground">Status</th>
+                <th className="p-4 font-medium text-muted-foreground uppercase tracking-wider text-[10px]">Block ID</th>
+                <th className="p-4 font-medium text-muted-foreground uppercase tracking-wider text-[10px]">Timestamp</th>
+                <th className="p-4 font-medium text-muted-foreground uppercase tracking-wider text-[10px]">Type</th>
+                <th className="p-4 font-medium text-muted-foreground uppercase tracking-wider text-[10px]">Area</th>
+                <th className="p-4 font-medium text-muted-foreground uppercase tracking-wider text-[10px]">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y">
               {reports?.map((report) => (
-                <tr key={report.id} className="hover:bg-gray-50/50">
-                  <td className="p-4 font-mono">#{report.id}</td>
-                  <td className="p-4 text-muted-foreground">
-                    {new Date(report.timestamp).toLocaleString()}
+                <tr key={report.id} className="hover:bg-primary/5 transition-colors group">
+                  <td className="p-4 font-mono text-primary font-bold">#{report.id}</td>
+                  <td className="p-4 text-muted-foreground whitespace-nowrap">
+                    {format(new Date(report.timestamp), 'MMM d, HH:mm')}
                   </td>
-                  <td className="p-4 font-medium">{report.complaintType}</td>
-                  <td className="p-4">{report.area}</td>
                   <td className="p-4">
-                    <span className="text-xs bg-green-50 text-green-700 px-2 py-1 rounded-full font-medium">
+                    <span className="font-bold text-foreground group-hover:text-primary transition-colors">{report.complaintType}</span>
+                  </td>
+                  <td className="p-4 text-foreground/70">{report.area}</td>
+                  <td className="p-4">
+                    <Badge variant="outline" className={`${statusColors[report.status] || "bg-gray-100"} border-none shadow-sm`}>
                       {report.status}
-                    </span>
+                    </Badge>
                   </td>
                 </tr>
               ))}

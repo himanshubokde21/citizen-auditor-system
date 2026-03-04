@@ -9,8 +9,6 @@ import {
   PieChart, 
   Pie, 
   Cell,
-  LineChart,
-  Line,
   CartesianGrid
 } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,8 +16,8 @@ import {
   AlertCircle, 
   CheckCircle2, 
   Clock, 
-  DollarSign, 
-  TrendingUp 
+  TrendingUp,
+  Activity
 } from "lucide-react";
 
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#6366f1'];
@@ -50,29 +48,30 @@ export function AdminAnalytics({ reports }: { reports: Report[] }) {
 
   // 3. Key Metrics
   const totalBudget = reports.reduce((sum, r) => sum + (r.budget || 0), 0);
-  const completedReports = reports.filter(r => r.status === "Work Completed").length;
+  const completedReports = reports.filter(r => r.status === "Work Completed" || r.status === "Feedback Submitted").length;
+  const activeProjects = reports.filter(r => ["Budget Allocated", "Contractor Selected", "Work Started"].includes(r.status)).length;
   const avgSeverity = reports.length > 0 
     ? (reports.reduce((sum, r) => sum + r.severityScore, 0) / reports.length).toFixed(1)
     : 0;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 animate-in fade-in duration-700">
       {/* Metric Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card>
+        <Card className="hover:shadow-md transition-shadow border-t-4 border-t-muted">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Total Reports</CardTitle>
-            <AlertCircle className="h-4 h-4 text-muted-foreground" />
+            <AlertCircle className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{reports.length}</div>
             <p className="text-xs text-muted-foreground mt-1">Across all categories</p>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="hover:shadow-md transition-shadow border-t-4 border-t-green-500">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Completed</CardTitle>
-            <CheckCircle2 className="h-4 h-4 text-green-500" />
+            <CheckCircle2 className="h-4 w-4 text-green-500" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{completedReports}</div>
@@ -81,20 +80,20 @@ export function AdminAnalytics({ reports }: { reports: Report[] }) {
             </p>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="hover:shadow-md transition-shadow border-t-4 border-t-blue-500">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Budget</CardTitle>
-            <DollarSign className="h-4 h-4 text-blue-500" />
+            <CardTitle className="text-sm font-medium">Active Projects</CardTitle>
+            <Clock className="h-4 w-4 text-blue-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">${(totalBudget / 1000).toFixed(1)}k</div>
-            <p className="text-xs text-muted-foreground mt-1">Allocated funds</p>
+            <div className="text-2xl font-bold">{activeProjects}</div>
+            <p className="text-xs text-muted-foreground mt-1">In progress or published</p>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="hover:shadow-md transition-shadow border-t-4 border-t-orange-500">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Avg Severity</CardTitle>
-            <TrendingUp className="h-4 h-4 text-orange-500" />
+            <TrendingUp className="h-4 w-4 text-orange-500" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{avgSeverity}/10</div>
@@ -104,10 +103,11 @@ export function AdminAnalytics({ reports }: { reports: Report[] }) {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        {/* Status Chart */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base font-serif">Workflow Status</CardTitle>
+        <Card className="shadow-sm">
+          <CardHeader className="border-b bg-gray-50/50">
+            <CardTitle className="text-base font-serif flex items-center gap-2">
+              <Activity className="w-4 h-4 text-primary" /> Workflow Status
+            </CardTitle>
           </CardHeader>
           <CardContent className="h-[300px]">
             <ResponsiveContainer width="100%" height="100%">

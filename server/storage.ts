@@ -123,7 +123,7 @@ export class DatabaseStorage implements IStorage {
       updateData.contractorId = data.contractorId;
       updateData.status = "Contractor Selected";
     } else {
-      updateData.status = "Admin Verified";
+      updateData.status = "Budget Allocated"; // Update status to reflect publication
     }
 
     const [updated] = await db.update(reports)
