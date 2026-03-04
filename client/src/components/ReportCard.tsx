@@ -236,7 +236,7 @@ export function ReportCard({
         )}
         {userRole === "admin" && report.status === "Admin Verified" && (
           <Button size="sm" className="w-full" onClick={() => onAssignClick && onAssignClick()}>
-            Assign Contractor
+            Assign Contractor & Allocate Budget
           </Button>
         )}
 

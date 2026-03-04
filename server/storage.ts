@@ -9,7 +9,7 @@ import {
   userProfiles,
   type UserProfile
 } from "@shared/schema";
-import { eq, desc, isNull } from "drizzle-orm";
+import { eq, desc, isNull, or } from "drizzle-orm";
 import crypto from "crypto";
 
 export interface IStorage {
@@ -57,12 +57,14 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getReportsByUser(userId: string): Promise<Report[]> {
-    return await db.select().from(reports).where(eq(reports.userId, userId)).orderBy(desc(reports.timestamp));
+    return await db.select().from(reports)
+      .where(or(eq(reports.userId, userId), eq(reports.contractorId, userId)))
+      .orderBy(desc(reports.timestamp));
   }
 
   async getAvailableContracts(): Promise<Report[]> {
-    // Return reports that are "Budget Allocated" and have no contractor assigned
-    return await db.select().from(reports).where(eq(reports.status, "Budget Allocated")).orderBy(desc(reports.timestamp));
+    // Return reports that are "Admin Verified" and have no contractor assigned
+    return await db.select().from(reports).where(eq(reports.status, "Admin Verified")).orderBy(desc(reports.timestamp));
   }
 
   async getReport(id: number): Promise<Report | undefined> {

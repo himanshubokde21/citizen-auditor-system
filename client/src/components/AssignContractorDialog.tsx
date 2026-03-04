@@ -30,7 +30,7 @@ export function AssignContractorDialog({
     
     mutate({
       id: report.id,
-      contractorId: "2", // Hardcoding a demo contractor ID or taking from input
+      contractorId: data.contractorId || "2", // Use input or fallback to demo
       budget: Number(data.budget),
       duration: data.duration,
       requiredSkills: data.requiredSkills
@@ -48,9 +48,13 @@ export function AssignContractorDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Assign Contractor</DialogTitle>
+          <DialogTitle>Assign Contractor & Allocate Budget</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 py-4">
+          <div className="space-y-2">
+            <Label>Contractor ID (Demo: 2)</Label>
+            <Input {...register("contractorId", { required: true })} placeholder="2" defaultValue="2" />
+          </div>
           <div className="space-y-2">
             <Label>Budget Allocation ($)</Label>
             <Input type="number" {...register("budget", { required: true })} placeholder="5000" />

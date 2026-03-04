@@ -27,8 +27,8 @@ export default function Dashboard() {
     );
   }
 
-  const isLoading = role === "citizen" ? isMyLoading : isAllLoading;
-  const reports = role === "citizen" ? myReports : allReports;
+  const isLoading = role === "admin" ? isAllLoading : isMyLoading;
+  const reports = role === "admin" ? allReports : myReports;
 
   if (isLoading) {
     return (
