@@ -9,7 +9,7 @@ import {
   userProfiles,
   type UserProfile
 } from "@shared/schema";
-import { eq, desc, isNull, or } from "drizzle-orm";
+import { eq, desc, isNull, or, and } from "drizzle-orm";
 import crypto from "crypto";
 
 export interface IStorage {
@@ -63,8 +63,10 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAvailableContracts(): Promise<Report[]> {
-    // Return reports that are "Admin Verified" and have no contractor assigned
-    return await db.select().from(reports).where(eq(reports.status, "Admin Verified")).orderBy(desc(reports.timestamp));
+    // Return reports that are "Admin Verified", have a budget (published), and no contractor assigned
+    return await db.select().from(reports)
+      .where(and(eq(reports.status, "Admin Verified"), isNotNull(reports.budget), isNull(reports.contractorId)))
+      .orderBy(desc(reports.timestamp));
   }
 
   async getReport(id: number): Promise<Report | undefined> {
@@ -111,14 +113,21 @@ export class DatabaseStorage implements IStorage {
   }
 
   async assignContractor(id: number, data: AssignContractorRequest): Promise<Report> {
+    const updateData: any = {
+      budget: data.budget || undefined,
+      duration: data.duration || undefined,
+      requiredSkills: data.requiredSkills || undefined,
+    };
+
+    if (data.contractorId && data.contractorId.trim() !== "") {
+      updateData.contractorId = data.contractorId;
+      updateData.status = "Contractor Selected";
+    } else {
+      updateData.status = "Admin Verified";
+    }
+
     const [updated] = await db.update(reports)
-      .set({
-        contractorId: data.contractorId,
-        budget: data.budget,
-        duration: data.duration,
-        requiredSkills: data.requiredSkills,
-        status: "Contractor Selected"
-      })
+      .set(updateData)
       .where(eq(reports.id, id))
       .returning();
     return updated;

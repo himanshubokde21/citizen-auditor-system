@@ -30,7 +30,7 @@ export function AssignContractorDialog({
     
     mutate({
       id: report.id,
-      contractorId: data.contractorId || "2", // Use input or fallback to demo
+      contractorId: "", // No longer assigning a specific contractor here
       budget: Number(data.budget),
       duration: data.duration,
       requiredSkills: data.requiredSkills
@@ -38,6 +38,9 @@ export function AssignContractorDialog({
       onSuccess: () => {
         reset();
         onOpenChange(false);
+      },
+      onError: (error: any) => {
+        console.error("Mutation failed:", error);
       }
     });
   };
@@ -48,13 +51,9 @@ export function AssignContractorDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Assign Contractor & Allocate Budget</DialogTitle>
+          <DialogTitle>Publish Contract & Allocate Budget</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 py-4">
-          <div className="space-y-2">
-            <Label>Contractor ID (Demo: 2)</Label>
-            <Input {...register("contractorId", { required: true })} placeholder="2" defaultValue="2" />
-          </div>
           <div className="space-y-2">
             <Label>Budget Allocation ($)</Label>
             <Input type="number" {...register("budget", { required: true })} placeholder="5000" />
@@ -70,7 +69,7 @@ export function AssignContractorDialog({
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button type="submit" disabled={isPending}>
-              {isPending ? "Assigning..." : "Assign & Allocate"}
+              {isPending ? "Publishing..." : "Publish & Allocate"}
             </Button>
           </DialogFooter>
         </form>

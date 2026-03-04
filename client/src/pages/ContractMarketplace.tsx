@@ -1,9 +1,6 @@
-import { useAvailableContracts } from "@/hooks/use-reports";
+import { useAvailableContracts, useAssignContractor } from "@/hooks/use-reports";
+import { useAuth } from "@/hooks/use-auth";
 import { Loader2, Briefcase, MapPin, DollarSign, Clock } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardHeader, CardContent, CardFooter } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { useAssignContractor } from "@/hooks/use-reports"; // Just to get accept logic if needed
 
 export default function ContractMarketplace() {
   const { data: contracts, isLoading } = useAvailableContracts();
@@ -12,6 +9,23 @@ export default function ContractMarketplace() {
   // But for this hackathon scope, let's assume contractors are assigned by Admin,
   // or they just 'apply' which sends a notification.
   // For visual completeness, I'll add an 'Apply' button.
+
+  const { mutate: assignContractor, isPending: isAssigning } = useAssignContractor();
+  const { data: user } = useAuth();
+  
+  const handleApply = (contractId: number) => {
+    if (!user) return;
+    
+    // In our new "Bounty" style, applying for a contract 
+    // immediately assigns it to the contractor who clicks.
+    assignContractor({
+      id: contractId,
+      contractorId: String(user.user?.id || user.id),
+      budget: 0, // Server handles keeping the admin budget
+      duration: "as specified", 
+      requiredSkills: "confirmed"
+    });
+  };
 
   if (isLoading) {
     return (
@@ -26,7 +40,7 @@ export default function ContractMarketplace() {
       <div>
         <h1 className="text-3xl font-serif font-bold text-gray-900">Civic Contract Marketplace</h1>
         <p className="text-muted-foreground mt-1">
-          Browse and apply for government allocated projects.
+          Browse and claim government allocated projects.
         </p>
       </div>
 
@@ -46,13 +60,13 @@ export default function ContractMarketplace() {
                   {contract.area}
                 </div>
               </CardHeader>
-              <CardContent className="space-y-4 text-sm">
+              <CardContent className="space-y-4 text-sm flex-1">
                 <p className="line-clamp-2 text-foreground/80">{contract.description}</p>
                 
                 <div className="grid grid-cols-2 gap-3 pt-2">
                   <div className="bg-green-50 p-2 rounded border border-green-100">
                     <span className="text-xs text-green-700 flex items-center gap-1">
-                      <DollarSign className="w-3 h-3" /> Budget
+                      <DollarSign className="w-3 h-3" /> Proposed Budget
                     </span>
                     <span className="font-mono font-medium block mt-1">
                       ${contract.budget?.toLocaleString() || "TBD"}
@@ -80,8 +94,17 @@ export default function ContractMarketplace() {
                 </div>
               </CardContent>
               <CardFooter>
-                <Button className="w-full gap-2">
-                  <Briefcase className="w-4 h-4" /> Apply for Contract
+                <Button 
+                  className="w-full gap-2" 
+                  onClick={() => handleApply(contract.id)}
+                  disabled={isAssigning}
+                >
+                  {isAssigning ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Briefcase className="w-4 h-4" />
+                  )}
+                  Claim Contract
                 </Button>
               </CardFooter>
             </Card>

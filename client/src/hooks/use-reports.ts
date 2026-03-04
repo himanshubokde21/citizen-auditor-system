@@ -163,6 +163,8 @@ export function useAssignContractor() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [api.reports.list.path] });
+      queryClient.invalidateQueries({ queryKey: [api.reports.listAvailableContracts.path] });
+      queryClient.invalidateQueries({ queryKey: [api.reports.listMyReports.path] });
       toast({ title: "Contractor Assigned", description: "Work has been assigned successfully." });
     },
   });

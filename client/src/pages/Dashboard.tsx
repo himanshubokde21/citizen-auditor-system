@@ -28,7 +28,7 @@ export default function Dashboard() {
   }
 
   const isLoading = role === "admin" ? isAllLoading : isMyLoading;
-  const reports = role === "admin" ? allReports : myReports;
+  const reports = role === "admin" ? allReports : (role === "contractor" ? allReports?.filter(r => (r.status === "Admin Verified" && !r.contractorId) || r.contractorId === userData?.user?.id) : myReports);
 
   if (isLoading) {
     return (

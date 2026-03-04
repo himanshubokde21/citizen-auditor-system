@@ -228,16 +228,20 @@ export function ReportCard({
           </Button>
         )}
 
-        {/* Admin Actions */}
         {userRole === "admin" && report.status === "Report Sent" && (
           <Button size="sm" className="w-full" onClick={() => handleStatusChange("Admin Verified")} disabled={isUpdating}>
             Verify Report
           </Button>
         )}
-        {userRole === "admin" && report.status === "Admin Verified" && (
+        {userRole === "admin" && report.status === "Admin Verified" && !report.budget && (
           <Button size="sm" className="w-full" onClick={() => onAssignClick && onAssignClick()}>
-            Assign Contractor & Allocate Budget
+            Publish Contract & Allocate Budget
           </Button>
+        )}
+        {userRole === "admin" && report.status === "Admin Verified" && report.budget && (
+          <div className="text-xs text-muted-foreground bg-blue-50 p-2 rounded w-full text-center">
+            Contract Published - Waiting for Contractor
+          </div>
         )}
 
         {userRole === "citizen" && report.status !== "Work Completed" && report.status !== "Feedback Submitted" && (
