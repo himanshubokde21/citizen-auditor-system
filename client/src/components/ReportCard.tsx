@@ -114,13 +114,13 @@ export function ReportCard({
             <h3 className="font-serif font-bold text-xl leading-tight group-hover:text-primary transition-colors">{report.complaintType}</h3>
           </div>
           <div className="text-right">
-            <div className={`inline-flex flex-col items-center justify-center w-12 h-12 rounded-full font-mono text-sm font-bold shadow-sm ${
-              report.severityScore > 7 ? "bg-red-50 text-red-600 ring-1 ring-red-200" :
-              report.severityScore > 4 ? "bg-yellow-50 text-yellow-600 ring-1 ring-yellow-200" :
+            <div className={`inline-flex items-center gap-1 font-mono text-sm font-bold px-2 py-1 rounded shadow-sm ${
+              report.severityScore > 70 ? "bg-red-50 text-red-600 ring-1 ring-red-200" :
+              report.severityScore > 35 ? "bg-yellow-50 text-yellow-600 ring-1 ring-yellow-200" :
               "bg-green-50 text-green-600 ring-1 ring-green-200"
             }`}>
-              <Activity className="w-3 h-3 mb-0.5" />
-              {report.severityScore}
+              <Activity className="w-3 h-3" />
+              {report.severityScore}/100
             </div>
             <p className="text-[10px] text-muted-foreground mt-1 uppercase font-bold tracking-wider">Severity</p>
           </div>

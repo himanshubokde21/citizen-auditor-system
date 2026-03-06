@@ -149,27 +149,34 @@ export class DatabaseStorage implements IStorage {
 export const storage = new DatabaseStorage();
 
 function calculateSeverityScore(report: InsertReport): number {
-  let score = 0;
+  let score = 10; // Base score
   const content = `${report.complaintType} ${report.description}`.toLowerCase();
   
-  // High weights
-  if (content.includes('collapse') || content.includes('danger') || content.includes('sewage overflow') || content.includes('contamination')) {
+  // Critical/High weights (Safety/Health)
+  if (content.includes('collapse') || content.includes('danger') || content.includes('hazardous')) {
+    score += 60;
+  } else if (content.includes('sewage') || content.includes('contamination') || content.includes('overflow')) {
     score += 50;
   }
   
-  // Medium weights
-  if (content.includes('broken') || content.includes('leakage') || content.includes('garbage')) {
+  // Medium weights (Infrastructure/Environment)
+  if (content.includes('broken') || content.includes('pothole') || content.includes('leakage')) {
     score += 30;
+  } else if (content.includes('garbage') || content.includes('waste')) {
+    score += 20;
   }
   
-  // Low weights
-  if (content.includes('delay') || content.includes('slow')) {
+  // Low weights (Administrative/General)
+  if (content.includes('delay') || content.includes('slow') || content.includes('noise')) {
     score += 10;
   }
 
   // Adding urgency base value depending on estimated impact
-  if (report.estimatedImpact.toLowerCase().includes('high')) score += 20;
-  else if (report.estimatedImpact.toLowerCase().includes('medium')) score += 10;
+  const impact = report.estimatedImpact.toLowerCase();
+  if (impact.includes('high') || impact.includes('critical')) score += 30;
+  else if (impact.includes('medium') || impact.includes('moderate')) score += 15;
+  else if (impact.includes('low')) score += 5;
   
-  return score;
+  // Cap score at 100
+  return Math.min(score, 100);
 }
