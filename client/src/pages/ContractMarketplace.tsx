@@ -1,6 +1,9 @@
 import { useAvailableContracts, useAssignContractor } from "@/hooks/use-reports";
 import { useAuth } from "@/hooks/use-auth";
 import { Loader2, Briefcase, MapPin, DollarSign, Clock } from "lucide-react";
+import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 
 export default function ContractMarketplace() {
   const { data: contracts, isLoading } = useAvailableContracts();

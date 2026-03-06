@@ -63,9 +63,9 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAvailableContracts(): Promise<Report[]> {
-    // Return reports that are "Admin Verified", have a budget (published), and no contractor assigned
+    // Return reports that are "Budget Allocated", have a budget (published), and no contractor assigned
     return await db.select().from(reports)
-      .where(and(eq(reports.status, "Admin Verified"), isNotNull(reports.budget), isNull(reports.contractorId)))
+      .where(and(eq(reports.status, "Budget Allocated"), isNotNull(reports.budget), isNull(reports.contractorId)))
       .orderBy(desc(reports.timestamp));
   }
 

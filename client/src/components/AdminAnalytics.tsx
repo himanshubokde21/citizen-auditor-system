@@ -96,7 +96,7 @@ export function AdminAnalytics({ reports }: { reports: Report[] }) {
             <TrendingUp className="h-4 w-4 text-orange-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{avgSeverity}/10</div>
+            <div className="text-2xl font-bold">{avgSeverity}/100</div>
             <p className="text-xs text-muted-foreground mt-1">Priority index</p>
           </CardContent>
         </Card>
@@ -150,7 +150,7 @@ export function AdminAnalytics({ reports }: { reports: Report[] }) {
                   textAnchor="end"
                   interval={0}
                 />
-                <YAxis fontSize={10} tickLine={false} axisLine={false} domain={[0, 10]} />
+                <YAxis fontSize={10} tickLine={false} axisLine={false} domain={[0, 100]} />
                 <Tooltip 
                   cursor={{ fill: 'rgba(0,0,0,0.05)' }}
                   contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
