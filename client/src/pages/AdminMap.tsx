@@ -114,6 +114,28 @@ export default function AdminMap() {
     }
   }, [filteredComplaints, viewMode]);
 
+  // Helper function to get status-specific colors
+  const getStatusColor = (status: string) => {
+    const statusColorMap: Record<string, { bg: string; text: string }> = {
+      "Report Sent": { bg: "#fef3c7", text: "#92400e" },
+      "Received": { bg: "#bfdbfe", text: "#1e40af" },
+      "Admin Verified": { bg: "#e9d5ff", text: "#6b21a8" },
+      "Budget Allocated": { bg: "#c7d2fe", text: "#312e81" },
+      "Contractor Selected": { bg: "#fed7aa", text: "#9a3412" },
+      "Work Started": { bg: "#a5f3fc", text: "#164e63" },
+      "Work Completed": { bg: "#dcfce7", text: "#166534" },
+      "Feedback Submitted": { bg: "#f3f4f6", text: "#374151" }
+    };
+    return statusColorMap[status] || { bg: "#f3f4f6", text: "#374151" };
+  };
+
+  // Helper function to get severity-specific colors
+  const getSeverityColor = (score: number) => {
+    if (score > 70) return { bg: "#fee2e2", text: "#991b1b" };
+    if (score > 35) return { bg: "#fef3c7", text: "#92400e" };
+    return { bg: "#dcfce7", text: "#166534" };
+  };
+
   const updateMapLayers = () => {
     if (!map.current) return;
 
@@ -131,18 +153,21 @@ export default function AdminMap() {
         const lng = parseFloat(c.longitude || "");
         if (isNaN(lat) || isNaN(lng)) return;
 
-        const severityColor = c.severityScore > 70 ? '#ef4444' : 
-                              c.severityScore > 35 ? '#eab308' : '#22c55e';
+        const severityMarkerColor = c.severityScore > 70 ? '#ef4444' : 
+                                    c.severityScore > 35 ? '#eab308' : '#22c55e';
+        
+        const statusColor = getStatusColor(c.status);
+        const severityColor = getSeverityColor(c.severityScore);
 
         const popup = new maplibregl.Popup({ offset: 25 }).setHTML(
-          `<div class="p-2 space-y-1">
-            <h3 class="font-bold text-sm">${c.area}</h3>
-            <p class="text-xs text-gray-500">${c.complaintType}</p>
-            <div class="flex gap-1">
-              <span class="px-1.5 py-0.5 text-[10px] border rounded">${c.status}</span>
-              <span class="px-1.5 py-0.5 text-[10px] bg-gray-100 rounded">Score: ${c.severityScore}/100</span>
+          `<div style="padding: 8px; display: flex; flex-direction: column; gap: 4px; font-family: system-ui, -apple-system, sans-serif;">
+            <h3 style="font-weight: bold; font-size: 14px; margin: 0;">${c.area}</h3>
+            <p style="font-size: 12px; color: #6b7280; margin: 0;">${c.complaintType}</p>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+              <span style="padding: 3px 8px; font-size: 10px; background-color: ${statusColor.bg}; color: ${statusColor.text}; border-radius: 4px; font-weight: 500;">${c.status}</span>
+              <span style="padding: 3px 8px; font-size: 10px; background-color: ${severityColor.bg}; color: ${severityColor.text}; border-radius: 4px; font-weight: 600;">Score: ${c.severityScore}/100</span>
             </div>
-            <p class="text-[10px] line-clamp-2 mt-1">${c.description}</p>
+            <p style="font-size: 10px; margin: 4px 0 0 0; color: #4b5563; line-height: 1.3;">${c.description.substring(0, 60)}${c.description.length > 60 ? '...' : ''}</p>
           </div>`
         );
 
@@ -150,9 +175,10 @@ export default function AdminMap() {
         el.style.width = '24px';
         el.style.height = '24px';
         el.style.borderRadius = '50%';
-        el.style.backgroundColor = severityColor;
+        el.style.backgroundColor = severityMarkerColor;
         el.style.border = '3px solid white';
         el.style.cursor = 'pointer';
+        el.style.boxShadow = '0 2px 4px rgba(0,0,0,0.2)';
 
         const marker = new maplibregl.Marker({element: el})
           .setLngLat([lng, lat])
