@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, Filter, Map as MapIcon, Layers } from 'lucide-react';
+import { Loader2, Filter, Map as MapIcon, Layers, RefreshCw } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 
 interface Complaint {
@@ -31,9 +31,25 @@ export default function AdminMap() {
     severity: 'all'
   });
 
-  const { data: complaints, isLoading } = useQuery<Complaint[]>({
+  const { data: complaints, isLoading, refetch, isFetching } = useQuery<Complaint[]>({
     queryKey: ['/api/admin/complaints'],
+    refetchInterval: 3000,
+    refetchOnWindowFocus: true,
   });
+
+  // Extract unique categories from complaints data
+  const categories = React.useMemo(() => {
+    if (!complaints) return [];
+    const uniqueCategories = Array.from(new Set(complaints.map(c => c.complaintType)));
+    return uniqueCategories.sort();
+  }, [complaints]);
+
+  // Extract unique statuses from complaints data
+  const statuses = React.useMemo(() => {
+    if (!complaints) return [];
+    const uniqueStatuses = Array.from(new Set(complaints.map(c => c.status)));
+    return uniqueStatuses.sort();
+  }, [complaints]);
 
   const filteredComplaints = React.useMemo(() => {
     if (!complaints) return [];
@@ -41,15 +57,21 @@ export default function AdminMap() {
       const matchStatus = filters.status === 'all' || c.status === filters.status;
       const matchCategory = filters.category === 'all' || c.complaintType === filters.category;
       const matchSeverity = filters.severity === 'all' || 
-        (filters.severity === 'high' && c.severityScore > 60) ||
-        (filters.severity === 'medium' && c.severityScore > 30 && c.severityScore <= 60) ||
-        (filters.severity === 'low' && c.severityScore <= 30);
+        (filters.severity === 'high' && c.severityScore > 70) ||
+        (filters.severity === 'medium' && c.severityScore > 35 && c.severityScore <= 70) ||
+        (filters.severity === 'low' && c.severityScore <= 35);
       return matchStatus && matchCategory && matchSeverity;
     });
   }, [complaints, filters]);
 
   useEffect(() => {
     if (!mapContainer.current || isLoading) return;
+
+    if (map.current) {
+      // Map already initialized, just update it
+      updateMapLayers();
+      return;
+    }
 
     map.current = new maplibregl.Map({
       container: mapContainer.current,
@@ -82,6 +104,7 @@ export default function AdminMap() {
 
     return () => {
       map.current?.remove();
+      map.current = null;
     };
   }, [isLoading]);
 
@@ -108,19 +131,30 @@ export default function AdminMap() {
         const lng = parseFloat(c.longitude || "");
         if (isNaN(lat) || isNaN(lng)) return;
 
+        const severityColor = c.severityScore > 70 ? '#ef4444' : 
+                              c.severityScore > 35 ? '#eab308' : '#22c55e';
+
         const popup = new maplibregl.Popup({ offset: 25 }).setHTML(
           `<div class="p-2 space-y-1">
             <h3 class="font-bold text-sm">${c.area}</h3>
             <p class="text-xs text-gray-500">${c.complaintType}</p>
             <div class="flex gap-1">
               <span class="px-1.5 py-0.5 text-[10px] border rounded">${c.status}</span>
-              <span class="px-1.5 py-0.5 text-[10px] bg-gray-100 rounded">Score: ${c.severityScore}</span>
+              <span class="px-1.5 py-0.5 text-[10px] bg-gray-100 rounded">Score: ${c.severityScore}/100</span>
             </div>
             <p class="text-[10px] line-clamp-2 mt-1">${c.description}</p>
           </div>`
         );
 
-        const marker = new maplibregl.Marker()
+        const el = document.createElement('div');
+        el.style.width = '24px';
+        el.style.height = '24px';
+        el.style.borderRadius = '50%';
+        el.style.backgroundColor = severityColor;
+        el.style.border = '3px solid white';
+        el.style.cursor = 'pointer';
+
+        const marker = new maplibregl.Marker({element: el})
           .setLngLat([lng, lat])
           .setPopup(popup)
           .addTo(map.current!);
@@ -180,21 +214,34 @@ export default function AdminMap() {
   return (
     <div className="space-y-4 p-4">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <h1 className="text-2xl font-bold">Geo-Location Map</h1>
+        <div>
+          <h1 className="text-2xl font-bold">Geo-Location Map</h1>
+          <p className="text-sm text-muted-foreground mt-1">Real-time complaint visualization with live updates</p>
+        </div>
         <div className="flex items-center gap-2">
+          <Button 
+            variant="outline"
+            onClick={() => refetch()}
+            disabled={isFetching}
+            size="sm"
+            className="gap-2"
+          >
+            <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} />
+            Refresh
+          </Button>
           <Button 
             variant={viewMode === 'markers' ? 'default' : 'outline'} 
             onClick={() => setViewMode('markers')}
             size="sm"
           >
-            <MapIcon className="w-4 h-4 mr-2" /> Marker View
+            <MapIcon className="w-4 h-4 mr-2" /> Markers
           </Button>
           <Button 
             variant={viewMode === 'heatmap' ? 'default' : 'outline'} 
             onClick={() => setViewMode('heatmap')}
             size="sm"
           >
-            <Layers className="w-4 h-4 mr-2" /> Heatmap View
+            <Layers className="w-4 h-4 mr-2" /> Heatmap
           </Button>
         </div>
       </div>
@@ -215,9 +262,9 @@ export default function AdminMap() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Statuses</SelectItem>
-                  <SelectItem value="Report Sent">Report Sent</SelectItem>
-                  <SelectItem value="Received">Received</SelectItem>
-                  <SelectItem value="Work Completed">Work Completed</SelectItem>
+                  {statuses.map(status => (
+                    <SelectItem key={status} value={status}>{status}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
@@ -229,11 +276,14 @@ export default function AdminMap() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Categories</SelectItem>
-                  <SelectItem value="Road">Road</SelectItem>
-                  <SelectItem value="Garbage">Garbage</SelectItem>
-                  <SelectItem value="Water">Water</SelectItem>
+                  {categories.map(category => (
+                    <SelectItem key={category} value={category}>{category}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
+              <p className="text-xs text-muted-foreground mt-2">
+                {filteredComplaints.length} complaint{filteredComplaints.length !== 1 ? 's' : ''} shown
+              </p>
             </div>
             <div className="space-y-2">
               <label className="text-sm font-medium">Severity</label>
@@ -243,9 +293,9 @@ export default function AdminMap() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Severity</SelectItem>
-                  <SelectItem value="high">High ({">"}60)</SelectItem>
-                  <SelectItem value="medium">Medium (31-60)</SelectItem>
-                  <SelectItem value="low">Low ({"<="}30)</SelectItem>
+                  <SelectItem value="high">High ({">"}70)</SelectItem>
+                  <SelectItem value="medium">Medium (36-70)</SelectItem>
+                  <SelectItem value="low">Low ({"≤"}35)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -254,6 +304,12 @@ export default function AdminMap() {
 
         <Card className="lg:col-span-3">
           <div ref={mapContainer} className="h-[600px] w-full rounded-md overflow-hidden relative border" />
+          {isFetching && (
+            <div className="absolute top-4 right-4 bg-white/90 px-3 py-2 rounded-lg flex items-center gap-2 text-sm shadow-sm">
+              <Loader2 className="w-3 h-3 animate-spin" />
+              <span>Updating map...</span>
+            </div>
+          )}
         </Card>
       </div>
     </div>
