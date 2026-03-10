@@ -80,7 +80,7 @@ Located in `server/replit_integrations/` and `client/replit_integrations/`:
 
 ### AI/ML Services
 - **OpenAI API** (via Replit AI Integrations): Used for report AI summarization, severity scoring, and report generation
-  - Configured via `AI_INTEGRATIONS_OPENAI_API_KEY` and `AI_INTEGRATIONS_OPENAI_BASE_URL` environment variables
+  - Configured via `OPENAI_API_KEY` and `OPENAI_BASE_URL` environment variables
   - Models used: GPT for text, gpt-image-1 for image generation
 
 ### Key NPM Packages

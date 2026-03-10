@@ -20,7 +20,7 @@ import {
   Activity
 } from "lucide-react";
 
-const COLORS = ['#ec4899', '#3b82f6', '#a855f7', '#ef4444', '#f59e0b', '#14b8a6', '#d946ef'];
+const COLORS = ['#3b82f6', '#cc3b86', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ee7cff'];
 
 export function AdminAnalytics({ reports }: { reports: Report[] }) {
   // 1. Status Distribution

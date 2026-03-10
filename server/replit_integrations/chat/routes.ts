@@ -1,10 +1,14 @@
 import type { Express, Request, Response } from "express";
-import OpenAI from "openai";
+import { GoogleGenAI } from "@google/genai";
 import { chatStorage } from "./storage";
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-  baseURL: process.env.OPENAI_BASE_URL,
+// Using Replit's AI Integrations for Gemini - no API key needed
+const ai = new GoogleGenAI({
+  apiKey: process.env.AI_INTEGRATIONS_GEMINI_API_KEY,
+  httpOptions: {
+    apiVersion: "",
+    baseUrl: process.env.AI_INTEGRATIONS_GEMINI_BASE_URL,
+  },
 });
 
 export function registerChatRoutes(app: Express): void {
@@ -71,8 +75,8 @@ export function registerChatRoutes(app: Express): void {
       // Get conversation history for context
       const messages = await chatStorage.getMessagesByConversation(conversationId);
       const chatMessages = messages.map((m) => ({
-        role: m.role as "user" | "assistant",
-        content: m.content,
+        role: m.role as "user" | "model",
+        parts: [{ text: m.content }],
       }));
 
       // Set up SSE
@@ -80,12 +84,11 @@ export function registerChatRoutes(app: Express): void {
       res.setHeader("Cache-Control", "no-cache");
       res.setHeader("Connection", "keep-alive");
 
-      // Stream response from OpenAI
-      const stream = await openai.chat.completions.create({
-        model: "gpt-5.1",
-        messages: chatMessages,
-        stream: true,
-        max_completion_tokens: 8192,
+      // Stream response from Gemini
+      const stream = await ai.models.generateContentStream({
+        model: "gemini-2.5-flash",
+        contents: chatMessages,
+        config: { maxOutputTokens: 8192 },
       });
 
       let fullResponse = "";
