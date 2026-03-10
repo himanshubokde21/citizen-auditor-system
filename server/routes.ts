@@ -4,7 +4,6 @@ import { storage } from "./storage";
 import { api } from "@shared/routes";
 import { z } from "zod";
 import { setupAuth, isAuthenticated, registerAuthRoutes, authStorage } from "./replit_integrations/auth";
-import { openai } from "./replit_integrations/audio/client"; // reusing configured openai client
 import { seedDatabase } from "./seed";
 
 export async function registerRoutes(

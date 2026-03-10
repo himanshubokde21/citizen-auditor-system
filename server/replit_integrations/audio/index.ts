@@ -1,6 +1,6 @@
 export { registerAudioRoutes } from "./routes";
 export {
-  openai,
+  ai,
   detectAudioFormat,
   convertToWav,
   ensureCompatibleFormat,

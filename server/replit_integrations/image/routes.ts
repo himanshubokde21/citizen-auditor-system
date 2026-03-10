@@ -1,6 +1,4 @@
 import type { Express, Request, Response } from "express";
-import { generateImage } from "./client";
-import { Modality } from "@google/genai";
 import { ai } from "./client";
 
 export function registerImageRoutes(app: Express): void {
@@ -12,31 +10,18 @@ export function registerImageRoutes(app: Express): void {
         return res.status(400).json({ error: "Prompt is required" });
       }
 
-      const response = await ai.models.generateContent({
-        model: "gemini-2.5-flash-image",
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
-        config: {
-          responseModalities: [Modality.TEXT, Modality.IMAGE],
-        },
-      });
-
-      const candidate = response.candidates?.[0];
-      const imagePart = candidate?.content?.parts?.find(
-        (part: any) => part.inlineData
-      );
-
-      if (!imagePart?.inlineData?.data) {
-        return res.status(500).json({ error: "No image data in response" });
-      }
-
-      const mimeType = imagePart.inlineData.mimeType || "image/png";
-      res.json({
-        b64_json: imagePart.inlineData.data,
-        mimeType,
+      // Note: Google Gemini API doesn't support image generation
+      // This route accepts the prompt and returns a message indicating the limitation
+      // For actual image generation, consider using a dedicated image generation API
+      
+      res.status(501).json({ 
+        error: "Image generation is not supported by Gemini API",
+        message: "Gemini currently supports text, audio, and video analysis, but not image generation",
+        suggestion: "Consider using a dedicated image generation service like DALL-E, Midjourney, or Stable Diffusion"
       });
     } catch (error) {
-      console.error("Error generating image:", error);
-      res.status(500).json({ error: "Failed to generate image" });
+      console.error("Error in image endpoint:", error);
+      res.status(500).json({ error: "Failed to process image request" });
     }
   });
 }

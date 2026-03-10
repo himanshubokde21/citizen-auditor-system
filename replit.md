@@ -8,7 +8,7 @@ Key features:
 - **Citizens** submit civic complaints (broken roads, garbage, etc.) and track report status through a pipeline
 - **Admins** verify reports, allocate budgets, and assign contractors
 - **Contractors** browse and accept government-allocated projects
-- **AI-assisted** report generation using OpenAI
+- **AI-assisted** report generation using Google Gemini API
 - **Blockchain visualization** with SHA-256 hash chaining for immutability
 - **Public ledger** for transparent audit trail with integrity verification
 
@@ -63,9 +63,9 @@ The `shared/` directory contains code used by both frontend and backend:
 ### Replit Integrations
 Located in `server/replit_integrations/` and `client/replit_integrations/`:
 - **Auth**: Replit OIDC authentication with Passport.js (`auth/`)
-- **Chat**: AI chat with OpenAI integration and conversation persistence (`chat/`)
-- **Audio**: Voice recording, streaming, and playback utilities (`audio/`)
-- **Image**: Image generation via OpenAI's gpt-image-1 model (`image/`)
+- **Chat**: AI chat with Google Gemini and conversation persistence (`chat/`)
+- **Audio**: Voice recording, transcription, and response generation with Gemini (`audio/`)
+- **Image**: Image generation endpoint (note: Gemini API doesn't support image generation) (`image/`)
 - **Batch**: Rate-limited batch processing utilities for LLM calls (`batch/`)
 
 ### Seeding
@@ -79,11 +79,12 @@ Located in `server/replit_integrations/` and `client/replit_integrations/`:
 - **Session Secret**: `SESSION_SECRET` environment variable required for express-session
 
 ### AI/ML Services
-- **OpenAI API** (via Replit AI Integrations): Used for report AI summarization, severity scoring, and report generation
-  - Configured via `OPENAI_API_KEY` and `OPENAI_BASE_URL` environment variables
-  - Models used: GPT for text, gpt-image-1 for image generation
+- **Google Generative AI (Gemini)** (via Google AI Studio): Used for report AI summarization, chat, and audio transcription
+  - Configured via `GOOGLE_API_KEY` environment variable
+  - Models used: gemini-2.0-flash for chat/text, gemini-2.0-flash for audio transcription
+  - Note: Image generation not supported by Gemini API
 
 ### Key NPM Packages
-- **Backend**: express, drizzle-orm, passport, openid-client, connect-pg-simple, zod, openai
+- **Backend**: express, drizzle-orm, passport, openid-client, connect-pg-simple, zod, @google/generative-ai
 - **Frontend**: react, wouter, @tanstack/react-query, recharts, framer-motion, react-hook-form, date-fns, shadcn/ui (Radix primitives + Tailwind)
 - **Shared**: zod (validation), drizzle-zod (schema-to-zod conversion)

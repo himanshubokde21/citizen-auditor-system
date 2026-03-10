@@ -1,6 +1,7 @@
 import express, { type Express, type Request, type Response } from "express";
 import { chatStorage } from "../chat/storage";
-import { openai, speechToText, ensureCompatibleFormat } from "./client";
+import { ai, speechToText, ensureCompatibleFormat } from "./client";
+import { GoogleGenerativeAI } from "@google/generative-ai";
 
 // Body parser with 50MB limit for audio payloads
 const audioBodyParser = express.json({ limit: "50mb" });
@@ -69,7 +70,7 @@ export function registerAudioRoutes(app: Express): void {
         return res.status(400).json({ error: "Audio data (base64) is required" });
       }
 
-      // 1. Auto-detect format and convert to OpenAI-compatible format
+      // 1. Auto-detect format and convert to Gemini-compatible format
       const rawBuffer = Buffer.from(audio, "base64");
       const { buffer: audioBuffer, format: inputFormat } = await ensureCompatibleFormat(rawBuffer);
 
@@ -82,8 +83,8 @@ export function registerAudioRoutes(app: Express): void {
       // 4. Get conversation history
       const existingMessages = await chatStorage.getMessagesByConversation(conversationId);
       const chatHistory = existingMessages.map((m) => ({
-        role: m.role as "user" | "assistant",
-        content: m.content,
+        role: m.role as "user" | "model",
+        parts: [{ text: m.content }],
       }));
 
       // 5. Set up SSE
@@ -93,33 +94,21 @@ export function registerAudioRoutes(app: Express): void {
 
       res.write(`data: ${JSON.stringify({ type: "user_transcript", data: userTranscript })}\n\n`);
 
-      // 6. Stream audio response from gpt-audio
-      const stream = await openai.chat.completions.create({
-        model: "gpt-audio",
-        modalities: ["text", "audio"],
-        audio: { voice, format: "pcm16" },
-        messages: chatHistory,
-        stream: true,
-      });
+      // 6. Get response from Gemini
+      const model = ai.getGenerativeModel({ model: "gemini-2.0-flash" });
+      
+      const result = await model.generateContent([
+        ...chatHistory,
+        {
+          role: "user",
+          parts: [{ text: userTranscript }],
+        },
+      ]);
 
-      let assistantTranscript = "";
+      const assistantTranscript = result.response.text() || "";
 
-      for await (const chunk of stream) {
-        const delta = chunk.choices?.[0]?.delta as any;
-        if (!delta) continue;
-
-        if (delta?.audio?.transcript) {
-          assistantTranscript += delta.audio.transcript;
-          res.write(`data: ${JSON.stringify({ type: "transcript", data: delta.audio.transcript })}\n\n`);
-        }
-
-        if (delta?.audio?.data) {
-          res.write(`data: ${JSON.stringify({ type: "audio", data: delta.audio.data })}\n\n`);
-        }
-      }
-
-      // 7. Save assistant message
-      await chatStorage.createMessage(conversationId, "assistant", assistantTranscript);
+      // Stream the response
+      res.write(`data: ${JSON.stringify({ type: "transcript", data: assistantTranscript })}\n\n`);
 
       res.write(`data: ${JSON.stringify({ type: "done", transcript: assistantTranscript })}\n\n`);
       res.end();

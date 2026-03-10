@@ -11,17 +11,17 @@ import pRetry from "p-retry";
  * USAGE:
  * ```typescript
  * import { batchProcess, isRateLimitError } from "./replit_integrations/batch";
+ * import { GoogleGenerativeAI } from "@google/generative-ai";
+ *
+ * const ai = new GoogleGenerativeAI({ apiKey: process.env.GOOGLE_API_KEY });
  *
  * const results = await batchProcess(
  *   artworks,
  *   async (artwork) => {
  *     // Your custom LLM logic here
- *     const response = await openai.chat.completions.create({
- *       model: "gpt-5.1",
- *       messages: [{ role: "user", content: `Categorize: ${artwork.name}` }],
- *       response_format: { type: "json_object" },
- *     });
- *     return JSON.parse(response.choices[0]?.message?.content || "{}");
+ *     const model = ai.getGenerativeModel({ model: "gemini-2.0-flash" });
+ *     const response = await model.generateContent(`Categorize: ${artwork.name}`);
+ *     return JSON.parse(response.response.text() || "{}");
  *   },
  *   { concurrency: 2, retries: 5 }
  * );

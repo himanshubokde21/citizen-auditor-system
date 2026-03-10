@@ -1,14 +1,10 @@
 import type { Express, Request, Response } from "express";
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenerativeAI } from "@google/generative-ai";
 import { chatStorage } from "./storage";
 
-// Using Replit's AI Integrations for Gemini - no API key needed
-const ai = new GoogleGenAI({
-  apiKey: process.env.AI_INTEGRATIONS_GEMINI_API_KEY,
-  httpOptions: {
-    apiVersion: "",
-    baseUrl: process.env.AI_INTEGRATIONS_GEMINI_BASE_URL,
-  },
+// Using Google AI Studio API
+const ai = new GoogleGenerativeAI({
+  apiKey: process.env.GOOGLE_API_KEY,
 });
 
 export function registerChatRoutes(app: Express): void {
@@ -85,11 +81,8 @@ export function registerChatRoutes(app: Express): void {
       res.setHeader("Connection", "keep-alive");
 
       // Stream response from Gemini
-      const stream = await ai.models.generateContentStream({
-        model: "gemini-2.5-flash",
-        contents: chatMessages,
-        config: { maxOutputTokens: 8192 },
-      });
+      const model = ai.getGenerativeModel({ model: "gemini-2.0-flash" });
+      const stream = await model.generateContentStream(chatMessages);
 
       let fullResponse = "";
 
