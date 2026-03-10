@@ -117,14 +117,14 @@ export default function AdminMap() {
   // Helper function to get status-specific colors
   const getStatusColor = (status: string) => {
     const statusColorMap: Record<string, { bg: string; text: string }> = {
-      "Report Sent": { bg: "#fef3c7", text: "#92400e" },
+      "Report Sent": { bg: "#fce7f3", text: "#be185d" },
       "Received": { bg: "#bfdbfe", text: "#1e40af" },
-      "Admin Verified": { bg: "#e9d5ff", text: "#6b21a8" },
-      "Budget Allocated": { bg: "#c7d2fe", text: "#312e81" },
-      "Contractor Selected": { bg: "#fed7aa", text: "#9a3412" },
-      "Work Started": { bg: "#a5f3fc", text: "#164e63" },
-      "Work Completed": { bg: "#dcfce7", text: "#166534" },
-      "Feedback Submitted": { bg: "#f3f4f6", text: "#374151" }
+      "Admin Verified": { bg: "#e9d5ff", text: "#7e22ce" },
+      "Budget Allocated": { bg: "#fee2e2", text: "#dc2626" },
+      "Contractor Selected": { bg: "#fef3c7", text: "#d97706" },
+      "Work Started": { bg: "#ccfbf1", text: "#0d9488" },
+      "Work Completed": { bg: "#f3e8ff", text: "#d91e63" },
+      "Feedback Submitted": { bg: "#bfdbfe", text: "#1e40af" }
     };
     return statusColorMap[status] || { bg: "#f3f4f6", text: "#374151" };
   };

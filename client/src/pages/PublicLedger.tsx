@@ -6,14 +6,14 @@ import { format } from "date-fns";
 import { Badge } from "@/components/ui/badge";
 
 const statusColors: Record<string, string> = {
-  "Report Sent": "bg-yellow-100 text-yellow-800",
+  "Report Sent": "bg-pink-100 text-pink-800",
   "Received": "bg-blue-100 text-blue-800",
   "Admin Verified": "bg-purple-100 text-purple-800",
-  "Budget Allocated": "bg-indigo-100 text-indigo-800",
-  "Contractor Selected": "bg-orange-100 text-orange-800",
-  "Work Started": "bg-cyan-100 text-cyan-800",
-  "Work Completed": "bg-green-100 text-green-800",
-  "Feedback Submitted": "bg-gray-100 text-gray-800",
+  "Budget Allocated": "bg-red-100 text-red-800",
+  "Contractor Selected": "bg-amber-100 text-amber-800",
+  "Work Started": "bg-teal-100 text-teal-800",
+  "Work Completed": "bg-fuchsia-100 text-fuchsia-800",
+  "Feedback Submitted": "bg-blue-100 text-blue-800",
 };
 
 export default function PublicLedger() {

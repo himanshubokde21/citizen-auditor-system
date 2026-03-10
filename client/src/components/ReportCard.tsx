@@ -11,14 +11,14 @@ import { Label } from "@/components/ui/label";
 import { useSubmitFeedback, useUpdateReportStatus } from "@/hooks/use-reports";
 
 const statusColors: Record<string, string> = {
-  "Report Sent": "bg-yellow-100 text-yellow-800 hover:bg-yellow-100",
+  "Report Sent": "bg-pink-100 text-pink-800 hover:bg-pink-100",
   "Received": "bg-blue-100 text-blue-800 hover:bg-blue-100",
   "Admin Verified": "bg-purple-100 text-purple-800 hover:bg-purple-100",
-  "Budget Allocated": "bg-indigo-100 text-indigo-800 hover:bg-indigo-100",
-  "Contractor Selected": "bg-orange-100 text-orange-800 hover:bg-orange-100",
-  "Work Started": "bg-cyan-100 text-cyan-800 hover:bg-cyan-100",
-  "Work Completed": "bg-green-100 text-green-800 hover:bg-green-100",
-  "Feedback Submitted": "bg-gray-100 text-gray-800 hover:bg-gray-100",
+  "Budget Allocated": "bg-red-100 text-red-800 hover:bg-red-100",
+  "Contractor Selected": "bg-amber-100 text-amber-800 hover:bg-amber-100",
+  "Work Started": "bg-teal-100 text-teal-800 hover:bg-teal-100",
+  "Work Completed": "bg-fuchsia-100 text-fuchsia-800 hover:bg-fuchsia-100",
+  "Feedback Submitted": "bg-blue-100 text-blue-800 hover:bg-blue-100",
 };
 
 const STATUS_STEPS = [
