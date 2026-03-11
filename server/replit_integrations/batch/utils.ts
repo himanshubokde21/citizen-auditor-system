@@ -55,28 +55,6 @@ export function isRateLimitError(error: unknown): boolean {
   );
 }
 
-/**
- * Process items in batches with rate limiting and automatic retries.
- *
- * @param items - Array of items to process
- * @param processor - Async function to process each item (write your LLM logic here)
- * @param options - Concurrency and retry settings
- * @returns Promise resolving to array of results in the same order as input
- *
- * @example
- * // Process CSV artwork data with custom categorization
- * const categorized = await batchProcess(
- *   csvRows,
- *   async (row) => {
- *     const response = await openai.chat.completions.create({
- *       model: "gpt-5.1", // the newest OpenAI model
- *       messages: [{ role: "user", content: `Categorize artwork: ${row.name}` }],
- *       response_format: { type: "json_object" },
- *     });
- *     return { ...row, category: JSON.parse(response.choices[0]?.message?.content || "{}") };
- *   }
- * );
- */
 export async function batchProcess<T, R>(
   items: T[],
   processor: (item: T, index: number) => Promise<R>,
