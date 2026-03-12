@@ -27,6 +27,9 @@ export interface IStorage {
   assignContractor(id: number, data: AssignContractorRequest): Promise<Report>;
   submitFeedback(id: number, data: SubmitFeedbackRequest): Promise<Report>;
 
+  // Translation
+  updateReportTranslation(id: number, data: { descriptionOriginal: string; descriptionTranslated: string; languageCode: string }): Promise<Report>;
+
   // Blockchain
   getLatestReport(): Promise<Report | undefined>;
 }
@@ -139,6 +142,18 @@ export class DatabaseStorage implements IStorage {
         citizenRating: data.rating,
         citizenFeedback: data.feedback,
         status: "Feedback Submitted"
+      })
+      .where(eq(reports.id, id))
+      .returning();
+    return updated;
+  }
+
+  async updateReportTranslation(id: number, data: { descriptionOriginal: string; descriptionTranslated: string; languageCode: string }): Promise<Report> {
+    const [updated] = await db.update(reports)
+      .set({
+        descriptionOriginal: data.descriptionOriginal,
+        descriptionTranslated: data.descriptionTranslated,
+        languageCode: data.languageCode,
       })
       .where(eq(reports.id, id))
       .returning();

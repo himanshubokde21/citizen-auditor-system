@@ -6,7 +6,7 @@ import { z } from "zod";
 import { setupAuth, isAuthenticated, registerAuthRoutes, authStorage } from "./replit_integrations/auth";
 import { seedDatabase } from "./seed";
 import ai from "./ai"; // Gemini client
-import { detectLanguage, translateText } from "./utils/translate";
+import { detectLanguage, translateText, getLanguageName } from "./utils/translate";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -242,48 +242,48 @@ Return ONLY valid JSON.
         return res.status(404).json({ message: "Report not found" });
       }
 
-      // Use the stored original text (pre-translation), fall back to current description
+      // Use the stored original text (before any translation), fall back to current description
       const originalText = report.descriptionOriginal || report.description;
 
-      // If we already have a stored translation from creation time, use it
-      if (report.descriptionTranslated && report.descriptionOriginal) {
+      // If a reliable translation is already saved in the DB, return it from cache
+      if (report.descriptionTranslated && report.descriptionOriginal && report.languageCode && report.languageCode !== "en") {
         return res.json({
           translatedDescription: report.descriptionTranslated,
           originalDescription: report.descriptionOriginal,
-          languageCode: report.languageCode || "unknown",
+          languageCode: report.languageCode,
+          languageName: getLanguageName(report.languageCode),
           fromCache: true,
         });
       }
 
-      // Always detect fresh from the actual text — never trust a stored "en" code
+      // Always run fresh detection — never trust stored "en" which may be a fallback default
       const detectedLang = await detectLanguage(originalText);
 
       if (detectedLang === "en") {
-        // Double-check by asking Gemini to translate anyway — if truly English it returns same text
-        const translated = await translateText(originalText, "English");
-        const isUnchanged = translated.trim().toLowerCase() === originalText.trim().toLowerCase();
-        if (isUnchanged) {
-          return res.json({
-            translatedDescription: originalText,
-            originalDescription: originalText,
-            languageCode: "en",
-            alreadyEnglish: true,
-          });
-        }
         return res.json({
-          translatedDescription: translated,
+          translatedDescription: originalText,
           originalDescription: originalText,
-          languageCode: detectedLang,
-          fromCache: false,
+          languageCode: "en",
+          languageName: "English",
+          alreadyEnglish: true,
         });
       }
 
+      // Translate to English
       const translated = await translateText(originalText, "English");
+
+      // Save translation to DB so future requests use cache
+      await storage.updateReportTranslation(Number(req.params.id), {
+        descriptionOriginal: originalText,
+        descriptionTranslated: translated,
+        languageCode: detectedLang,
+      });
 
       res.json({
         translatedDescription: translated,
         originalDescription: originalText,
         languageCode: detectedLang,
+        languageName: getLanguageName(detectedLang),
         fromCache: false,
       });
     } catch (err) {

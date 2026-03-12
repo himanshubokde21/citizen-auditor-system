@@ -1,6 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 
-const SUPPORTED_LANGUAGES: Record<string, string> = {
+export const SUPPORTED_LANGUAGES: Record<string, string> = {
   en: "English",
   hi: "Hindi",
   mr: "Marathi",
@@ -16,39 +16,61 @@ const SUPPORTED_LANGUAGES: Record<string, string> = {
   ur: "Urdu",
   ne: "Nepali",
   sa: "Sanskrit",
+  sd: "Sindhi",
+  ks: "Kashmiri",
+  mai: "Maithili",
+  doi: "Dogri",
+  kok: "Konkani",
+  mni: "Manipuri",
+  sat: "Santali",
+  bo: "Bodo",
 };
 
-let geminiClient: GoogleGenAI | null = null;
+function getClient(): GoogleGenAI {
+  return new GoogleGenAI({
+    apiKey: process.env.AI_INTEGRATIONS_GEMINI_API_KEY,
+    httpOptions: {
+      apiVersion: "",
+      baseUrl: process.env.AI_INTEGRATIONS_GEMINI_BASE_URL,
+    },
+  });
+}
 
-function getClient(): GoogleGenAI | null {
-  if (!geminiClient) {
-    geminiClient = new GoogleGenAI({
-      apiKey: process.env.AI_INTEGRATIONS_GEMINI_API_KEY,
-      httpOptions: {
-        apiVersion: "",
-        baseUrl: process.env.AI_INTEGRATIONS_GEMINI_BASE_URL,
-      },
-    });
-  }
-  return geminiClient;
+export function getLanguageName(code: string): string {
+  return SUPPORTED_LANGUAGES[code] || code.toUpperCase();
 }
 
 export async function detectLanguage(text: string): Promise<string> {
   const client = getClient();
-  if (!client) return "en";
 
   try {
-    const prompt = `Detect the language of the following text and respond ONLY with the ISO 639-1 language code (e.g., "en", "hi", "mr", "bn", "ta", "te", "gu", "kn", "ml", "pa", "ur"). No explanation, just the code.
+    const prompt = `You are a language detection expert specializing in Indian languages.
 
-Text: "${text.substring(0, 300)}"`;
+Detect the language of the following text. You MUST respond with ONLY the ISO 639-1 language code — nothing else, no punctuation, no explanation.
+
+Supported codes: en, hi, mr, bn, ta, te, gu, kn, ml, pa, or, as, ur, ne, sa
+
+If the text contains Indian script characters (Devanagari, Tamil script, Telugu script, Bengali script, etc.) it is NOT English. Identify the exact language.
+
+Text: "${text.substring(0, 500)}"
+
+Respond with ONLY the language code (e.g.: mr)`;
 
     const response = await client.models.generateContent({
-      model: "gemini-1.5-flash",
+      model: "gemini-2.5-flash",
       contents: prompt,
     });
 
-    const code = (response.text || "en").trim().toLowerCase().replace(/[^a-z]/g, "");
-    return SUPPORTED_LANGUAGES[code] ? code : "en";
+    const raw = (response.text || "en").trim().toLowerCase().replace(/[^a-z]/g, "").substring(0, 5);
+
+    // Exact match first
+    if (SUPPORTED_LANGUAGES[raw]) return raw;
+
+    // 3-char codes (mai, doi, kok, mni, sat)
+    const threeChar = raw.substring(0, 3);
+    if (SUPPORTED_LANGUAGES[threeChar]) return threeChar;
+
+    return "en";
   } catch {
     return "en";
   }
@@ -59,15 +81,21 @@ export async function translateText(
   targetLanguage: string = "English"
 ): Promise<string> {
   const client = getClient();
-  if (!client) return text;
 
   try {
-    const prompt = `Translate the following text to ${targetLanguage}. Respond ONLY with the translated text, no explanation or quotation marks.
+    const prompt = `You are a professional translator specializing in Indian languages.
 
-Text: "${text}"`;
+Translate the following text into ${targetLanguage}.
+- Respond with ONLY the translated text.
+- Do NOT include quotation marks, explanations, or notes.
+- Preserve the meaning, tone, and any proper nouns or place names.
+- If the text is already in ${targetLanguage}, return it as-is.
+
+Text to translate:
+${text}`;
 
     const response = await client.models.generateContent({
-      model: "gemini-1.5-flash",
+      model: "gemini-2.5-flash",
       contents: prompt,
     });
 
@@ -76,5 +104,3 @@ Text: "${text}"`;
     return text;
   }
 }
-
-export { SUPPORTED_LANGUAGES };

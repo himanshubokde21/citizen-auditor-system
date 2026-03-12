@@ -1,0 +1,79 @@
+You are a senior full-stack engineer debugging a GovTech Civic Complaint platform built with Node.js, Express, React, and PostgreSQL.
+
+The system supports multilingual complaints submitted by citizens in any Indian language.
+
+Current problems:
+
+1. AI translation is not displayed correctly in the UI.
+2. Language detection sometimes incorrectly marks non-English text as "en".
+3. The UI always renders `description` instead of translated text.
+4. The translation API does not always store translated text in the database.
+5. The system must support ALL Indian languages (Hindi, Marathi, Tamil, Telugu, Bengali, Kannada, Gujarati, Punjabi, Malayalam, Odia, etc.).
+
+Your task is to fix the entire multilingual system.
+
+BACKEND REQUIREMENTS:
+
+1. Implement reliable language detection using an AI or language detection library.
+   It must correctly detect Indian languages and return ISO codes like:
+   hi, mr, ta, te, bn, kn, gu, pa, ml, or, etc.
+
+2. Update the API endpoint:
+
+POST /api/reports/:id/translate
+
+It should:
+
+* Detect the original language.
+* Save the original text in `descriptionOriginal`.
+* Translate the text into English.
+* Save translation in `descriptionTranslated`.
+* Store detected language in `languageCode`.
+
+Example DB fields:
+descriptionOriginal
+descriptionTranslated
+languageCode
+
+3. Use an AI translation service (Gemini / OpenAI / HuggingFace / Google Translate API).
+
+4. Ensure the translated text is stored in the database.
+
+FRONTEND REQUIREMENTS:
+
+1. Fix the report card component so it displays translated text properly.
+
+Use logic:
+
+const displayText =
+report.descriptionTranslated ||
+report.descriptionOriginal ||
+report.description;
+
+2. Add a language toggle UI:
+
+[ English ] [ Original Language ]
+
+English → show descriptionTranslated
+Original → show descriptionOriginal
+
+3. Ensure UTF-8 encoding so Indian scripts display correctly.
+
+ADDITIONAL FEATURE:
+
+Add a small language badge in the report card showing detected language.
+
+Example:
+Language: Marathi (mr)
+Language: Hindi (hi)
+Language: Tamil (ta)
+
+OUTPUT REQUIRED:
+
+* Fixed Express API route
+* Language detection function
+* Translation function
+* Updated React component
+* Database update logic
+
+The final solution must work on Replit and support all Indian languages.

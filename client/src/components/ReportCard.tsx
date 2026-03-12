@@ -4,13 +4,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Calendar, MapPin, Activity, History, CheckCircle2, ShieldCheck, Languages, Loader2 } from "lucide-react";
 import { format } from "date-fns";
-import { Dialog, DialogTrigger, DialogContent, DialogTitle, DialogHeader, DialogDescription } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle, DialogHeader, DialogDescription } from "@/components/ui/dialog";
 import { useState } from "react";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useSubmitFeedback, useUpdateReportStatus } from "@/hooks/use-reports";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import { DialogTrigger } from "@radix-ui/react-dialog";
 
 const statusColors: Record<string, string> = {
   "Report Sent": "bg-pink-100 text-pink-800 hover:bg-pink-100",
@@ -35,23 +36,20 @@ const STATUS_STEPS = [
 
 const ProgressTracker = ({ currentStatus }: { currentStatus: string }) => {
   const currentIndex = STATUS_STEPS.indexOf(currentStatus);
-  const effectiveIndex = currentIndex === -1 && currentStatus === "Feedback Submitted" 
-    ? STATUS_STEPS.length - 1 
+  const effectiveIndex = currentIndex === -1 && currentStatus === "Feedback Submitted"
+    ? STATUS_STEPS.length - 1
     : currentIndex;
 
   return (
     <div className="relative flex justify-between w-full mt-4 mb-8">
-      {/* Connector Line */}
       <div className="absolute top-4 left-0 w-full h-0.5 bg-gray-200 -z-10" />
-      <div 
-        className="absolute top-4 left-0 h-0.5 bg-primary transition-all duration-500 -z-10" 
+      <div
+        className="absolute top-4 left-0 h-0.5 bg-primary transition-all duration-500 -z-10"
         style={{ width: `${Math.max(0, (effectiveIndex / (STATUS_STEPS.length - 1)) * 100)}%` }}
       />
-      
       {STATUS_STEPS.map((step, index) => {
         const isCompleted = index < effectiveIndex;
         const isCurrent = index === effectiveIndex;
-        
         return (
           <div key={step} className="flex flex-col items-center gap-2">
             <div className={`
@@ -79,34 +77,63 @@ const ProgressTracker = ({ currentStatus }: { currentStatus: string }) => {
   );
 };
 
-export function ReportCard({ 
-  report, 
-  userRole, 
-  onAssignClick 
-}: { 
-  report: Report; 
+type TranslationResult = {
+  translatedDescription: string;
+  originalDescription: string;
+  languageCode: string;
+  languageName: string;
+  alreadyEnglish?: boolean;
+  fromCache?: boolean;
+};
+
+export function ReportCard({
+  report,
+  userRole,
+  onAssignClick
+}: {
+  report: Report;
   userRole?: string;
   onAssignClick?: () => void;
 }) {
   const { mutate: updateStatus, isPending: isUpdating } = useUpdateReportStatus();
   const { mutate: submitFeedback, isPending: isSubmittingFeedback } = useSubmitFeedback();
-  
+
   const [feedback, setFeedback] = useState("");
   const [rating, setRating] = useState(5);
   const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
   const [isTranslationOpen, setIsTranslationOpen] = useState(false);
-  const [translationResult, setTranslationResult] = useState<{
-    translatedDescription: string;
-    originalDescription: string;
-    languageCode: string;
-    alreadyEnglish?: boolean;
-    fromCache?: boolean;
-  } | null>(null);
+  const [translationResult, setTranslationResult] = useState<TranslationResult | null>(null);
+  const [showOriginal, setShowOriginal] = useState(false);
+
+  // Seed pre-existing translation data from the report itself
+  const initialTranslation: TranslationResult | null =
+    report.descriptionTranslated && report.descriptionOriginal && report.languageCode && report.languageCode !== "en"
+      ? {
+          translatedDescription: report.descriptionTranslated,
+          originalDescription: report.descriptionOriginal,
+          languageCode: report.languageCode,
+          languageName: report.languageCode.toUpperCase(),
+          fromCache: true,
+        }
+      : null;
+
+  const activeTranslation = translationResult ?? initialTranslation;
+
+  // The text shown on the card: prefer translated (English), fall back to description
+  const displayText = showOriginal
+    ? (activeTranslation?.originalDescription ?? report.descriptionOriginal ?? report.description)
+    : (activeTranslation?.translatedDescription ?? report.descriptionTranslated ?? report.description);
+
+  const hasNonEnglish =
+    activeTranslation && !activeTranslation.alreadyEnglish;
+  const detectedLangCode = activeTranslation?.languageCode;
+  const detectedLangName = activeTranslation?.languageName
+    ?? (detectedLangCode ? detectedLangCode.toUpperCase() : null);
 
   const { mutate: translateReport, isPending: isTranslating } = useMutation({
     mutationFn: async () => {
       const res = await apiRequest("POST", `/api/reports/${report.id}/translate`);
-      return res.json();
+      return res.json() as Promise<TranslationResult>;
     },
     onSuccess: (data) => {
       setTranslationResult(data);
@@ -153,7 +180,7 @@ export function ReportCard({
           </div>
         </div>
       </CardHeader>
-      
+
       <CardContent className="pb-3 text-sm flex-1 space-y-4">
         <div className="flex items-center gap-3 text-muted-foreground bg-gray-50/50 p-2 rounded-lg border border-gray-100/50">
           <div className="flex items-center gap-1.5">
@@ -165,10 +192,42 @@ export function ReportCard({
             <Calendar className="w-4 h-4 text-primary/60" />
             <span>{format(new Date(report.timestamp), 'MMM d')}</span>
           </div>
+          {hasNonEnglish && detectedLangCode && (
+            <>
+              <span className="text-gray-300">|</span>
+              <div className="flex items-center gap-1 text-primary/70">
+                <Languages className="w-3.5 h-3.5" />
+                <span className="text-[11px] font-semibold">{detectedLangName} ({detectedLangCode})</span>
+              </div>
+            </>
+          )}
         </div>
-        
-        <p className="text-foreground/70 leading-relaxed line-clamp-3 italic">"{report.description}"</p>
-        
+
+        {/* Description with language toggle */}
+        <div className="space-y-1.5">
+          {hasNonEnglish && (
+            <div className="flex items-center gap-1 rounded-lg overflow-hidden border border-primary/20 w-fit text-[11px] font-semibold">
+              <button
+                onClick={() => setShowOriginal(false)}
+                className={`px-2.5 py-1 transition-colors ${!showOriginal ? "bg-primary text-white" : "bg-transparent text-primary/70 hover:bg-primary/5"}`}
+                data-testid={`toggle-english-${report.id}`}
+              >
+                English
+              </button>
+              <button
+                onClick={() => setShowOriginal(true)}
+                className={`px-2.5 py-1 transition-colors ${showOriginal ? "bg-primary text-white" : "bg-transparent text-primary/70 hover:bg-primary/5"}`}
+                data-testid={`toggle-original-${report.id}`}
+              >
+                {detectedLangName ?? "Original"}
+              </button>
+            </div>
+          )}
+          <p className="text-foreground/70 leading-relaxed line-clamp-3 italic" style={{ unicodeBidi: "plaintext" }}>
+            "{displayText}"
+          </p>
+        </div>
+
         {report.aiSummary && (
           <div className="bg-gradient-to-br from-primary/5 to-transparent p-3 rounded-lg border border-primary/10 shadow-sm">
             <p className="text-[10px] font-bold text-primary mb-1.5 flex items-center gap-1 uppercase tracking-tighter">
@@ -189,16 +248,16 @@ export function ReportCard({
         )}
 
         {report.budget && (
-           <div className="mt-4 grid grid-cols-2 gap-3">
-             <div className="bg-primary/5 p-2.5 rounded-lg border border-primary/10 group-hover:bg-primary/10 transition-colors">
-               <span className="text-[10px] text-primary/60 block font-bold uppercase tracking-tighter">Allocated Budget</span>
-               <span className="font-mono font-bold text-lg text-primary">${report.budget.toLocaleString()}</span>
-             </div>
-             <div className="bg-gray-50 p-2.5 rounded-lg border border-gray-100">
-               <span className="text-[10px] text-muted-foreground block font-bold uppercase tracking-tighter">Target Timeline</span>
-               <span className="font-mono font-bold text-gray-700">{report.duration}</span>
-             </div>
-           </div>
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            <div className="bg-primary/5 p-2.5 rounded-lg border border-primary/10 group-hover:bg-primary/10 transition-colors">
+              <span className="text-[10px] text-primary/60 block font-bold uppercase tracking-tighter">Allocated Budget</span>
+              <span className="font-mono font-bold text-lg text-primary">${report.budget.toLocaleString()}</span>
+            </div>
+            <div className="bg-gray-50 p-2.5 rounded-lg border border-gray-100">
+              <span className="text-[10px] text-muted-foreground block font-bold uppercase tracking-tighter">Target Timeline</span>
+              <span className="font-mono font-bold text-gray-700">{report.duration}</span>
+            </div>
+          </div>
         )}
       </CardContent>
 
@@ -218,34 +277,44 @@ export function ReportCard({
             {isTranslating && (
               <div className="flex items-center justify-center gap-3 py-8 text-muted-foreground">
                 <Loader2 className="w-5 h-5 animate-spin text-primary" />
-                <span className="text-sm font-medium">Translating with Gemini AI...</span>
+                <span className="text-sm font-medium">Detecting language and translating with Gemini AI...</span>
               </div>
             )}
-            {!isTranslating && translationResult && (
+            {!isTranslating && activeTranslation && (
               <>
-                {translationResult.alreadyEnglish ? (
-                  <div className="bg-green-50 border border-green-200 rounded-lg p-4 text-sm text-green-800">
+                {activeTranslation.alreadyEnglish ? (
+                  <div className="bg-green-50 border border-green-200 rounded-lg p-4 text-sm text-green-800 flex items-center gap-2">
+                    <Languages className="w-4 h-4 shrink-0" />
                     This report was already written in English — no translation needed.
                   </div>
                 ) : (
                   <>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Detected Language:</span>
+                      <Badge variant="outline" className="text-primary border-primary/30 bg-primary/5 text-xs font-bold">
+                        <Languages className="w-3 h-3 mr-1" />
+                        {activeTranslation.languageName} ({activeTranslation.languageCode.toUpperCase()})
+                      </Badge>
+                      {activeTranslation.fromCache && (
+                        <span className="text-[10px] text-muted-foreground">(cached)</span>
+                      )}
+                    </div>
+
                     <div className="space-y-1.5">
                       <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                        Original ({translationResult.languageCode.toUpperCase()})
+                        Original ({activeTranslation.languageName})
                       </p>
-                      <div className="bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm text-foreground/80 leading-relaxed italic">
-                        "{translationResult.originalDescription}"
+                      <div className="bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm text-foreground/80 leading-relaxed" style={{ unicodeBidi: "plaintext", fontFamily: "system-ui, sans-serif" }}>
+                        {activeTranslation.originalDescription}
                       </div>
                     </div>
+
                     <div className="space-y-1.5">
                       <p className="text-[11px] font-bold uppercase tracking-wider text-primary flex items-center gap-1">
                         <Languages className="w-3 h-3" /> English Translation
-                        {translationResult.fromCache && (
-                          <span className="ml-1 text-[10px] font-normal text-muted-foreground normal-case tracking-normal">(cached)</span>
-                        )}
                       </p>
                       <div className="bg-primary/5 border border-primary/15 rounded-lg p-3 text-sm text-foreground leading-relaxed">
-                        "{translationResult.translatedDescription}"
+                        {activeTranslation.translatedDescription}
                       </div>
                     </div>
                   </>
@@ -266,10 +335,15 @@ export function ReportCard({
             disabled={isTranslating}
             data-testid={`button-ai-translate-${report.id}`}
           >
-            <Languages className="w-3.5 h-3.5 mr-1.5" />
+            {isTranslating ? (
+              <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+            ) : (
+              <Languages className="w-3.5 h-3.5 mr-1.5" />
+            )}
             AI Translation
           </Button>
         )}
+
         {userRole === "citizen" && report.status === "Work Completed" && !report.citizenRating && (
           <Dialog open={isFeedbackOpen} onOpenChange={setIsFeedbackOpen}>
             <DialogTrigger asChild>
@@ -300,9 +374,9 @@ export function ReportCard({
                 </div>
                 <div className="space-y-2">
                   <Label>Feedback</Label>
-                  <Textarea 
-                    value={feedback} 
-                    onChange={(e) => setFeedback(e.target.value)} 
+                  <Textarea
+                    value={feedback}
+                    onChange={(e) => setFeedback(e.target.value)}
                     placeholder="Was the work done satisfactorily?"
                   />
                 </div>
