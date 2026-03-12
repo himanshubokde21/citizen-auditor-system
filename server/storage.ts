@@ -1,36 +1,44 @@
 import { db } from "./db";
 import {
-  reports,
-  type Report,
-  type InsertReport,
-  type UpdateReportStatusRequest,
-  type AssignContractorRequest,
-  type SubmitFeedbackRequest,
-  userProfiles,
-  type UserProfile
+  reports, bids,
+  type Report, type InsertReport, type Bid, type BidWithContractor,
+  type UpdateReportStatusRequest, type AssignContractorRequest, type SubmitFeedbackRequest,
+  userProfiles, type UserProfile
 } from "@shared/schema";
-import { eq, desc, isNull, or, and } from "drizzle-orm";
+import { users } from "@shared/models/auth";
+import { eq, desc, isNull, isNotNull, or, and } from "drizzle-orm";
 import crypto from "crypto";
 
 export interface IStorage {
-  // Profiles
   getUserProfile(userId: string): Promise<UserProfile | undefined>;
   setUserProfileRole(userId: string, role: string): Promise<UserProfile>;
+  clearUserProfileRole(userId: string): Promise<void>;
 
-  // Reports
   getAllReports(): Promise<Report[]>;
   getReportsByUser(userId: string): Promise<Report[]>;
   getAvailableContracts(): Promise<Report[]>;
   getReport(id: number): Promise<Report | undefined>;
-  createReport(report: InsertReport & { userId: string, previousHash?: string, currentHash?: string, descriptionOriginal?: string | null, descriptionTranslated?: string | null, languageCode?: string | null }): Promise<Report>;
+  createReport(report: InsertReport & {
+    userId: string;
+    previousHash?: string;
+    currentHash?: string;
+    descriptionOriginal?: string | null;
+    descriptionTranslated?: string | null;
+    languageCode?: string | null;
+  }): Promise<Report>;
   updateReportStatus(id: number, status: string): Promise<Report>;
   assignContractor(id: number, data: AssignContractorRequest): Promise<Report>;
   submitFeedback(id: number, data: SubmitFeedbackRequest): Promise<Report>;
-
-  // Translation
   updateReportTranslation(id: number, data: { descriptionOriginal: string; descriptionTranslated: string; languageCode: string }): Promise<Report>;
+  updateProgress(reportId: number, contractorId: string, progressNote: string): Promise<Report>;
 
-  // Blockchain
+  // Bids
+  submitBid(data: { reportId: number; contractorId: string; bidAmount: number; completionTime: string; notes?: string }): Promise<Bid>;
+  getBidsForReport(reportId: number): Promise<BidWithContractor[]>;
+  getMyBids(contractorId: string): Promise<(Bid & { report: Report })[]>;
+  getExistingBid(reportId: number, contractorId: string): Promise<Bid | undefined>;
+  acceptBid(bidId: number): Promise<Report>;
+
   getLatestReport(): Promise<Report | undefined>;
 }
 
@@ -66,7 +74,6 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAvailableContracts(): Promise<Report[]> {
-    // Return reports that are "Budget Allocated", have a budget (published), and no contractor assigned
     return await db.select().from(reports)
       .where(and(eq(reports.status, "Budget Allocated"), isNotNull(reports.budget), isNull(reports.contractorId)))
       .orderBy(desc(reports.timestamp));
@@ -83,14 +90,9 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createReport(insertReport: InsertReport & { userId: string }): Promise<Report> {
-    // 1. Calculate Severity Score based on keyword logic
     const score = calculateSeverityScore(insertReport);
-
-    // 2. Hash chaining (Blockchain simulation)
     const latest = await this.getLatestReport();
     const previousHash = latest?.currentHash || "0";
-    
-    // Hash = SHA256(all fields + previous_hash)
     const dataString = `${insertReport.area}${insertReport.complaintType}${insertReport.description}${insertReport.estimatedImpact}${score}${previousHash}`;
     const currentHash = crypto.createHash('sha256').update(dataString).digest('hex');
 
@@ -100,18 +102,15 @@ export class DatabaseStorage implements IStorage {
       previousHash,
       currentHash,
       status: "Report Sent",
-      latitude: (Math.random() * (35 - 8) + 8).toFixed(6), // Random India lat
-      longitude: (Math.random() * (97 - 68) + 68).toFixed(6), // Random India lng
+      latitude: (Math.random() * (35 - 8) + 8).toFixed(6) as any,
+      longitude: (Math.random() * (97 - 68) + 68).toFixed(6) as any,
     }).returning();
-    
+
     return report;
   }
 
   async updateReportStatus(id: number, status: string): Promise<Report> {
-    const [updated] = await db.update(reports)
-      .set({ status })
-      .where(eq(reports.id, id))
-      .returning();
+    const [updated] = await db.update(reports).set({ status }).where(eq(reports.id, id)).returning();
     return updated;
   }
 
@@ -121,42 +120,128 @@ export class DatabaseStorage implements IStorage {
       duration: data.duration || undefined,
       requiredSkills: data.requiredSkills || undefined,
     };
-
     if (data.contractorId && data.contractorId.trim() !== "") {
       updateData.contractorId = data.contractorId;
       updateData.status = "Contractor Selected";
     } else {
-      updateData.status = "Budget Allocated"; // Update status to reflect publication
+      updateData.status = "Budget Allocated";
     }
-
-    const [updated] = await db.update(reports)
-      .set(updateData)
-      .where(eq(reports.id, id))
-      .returning();
+    const [updated] = await db.update(reports).set(updateData).where(eq(reports.id, id)).returning();
     return updated;
   }
 
   async submitFeedback(id: number, data: SubmitFeedbackRequest): Promise<Report> {
     const [updated] = await db.update(reports)
-      .set({
-        citizenRating: data.rating,
-        citizenFeedback: data.feedback,
-        status: "Feedback Submitted"
-      })
-      .where(eq(reports.id, id))
-      .returning();
+      .set({ citizenRating: data.rating, citizenFeedback: data.feedback, status: "Feedback Submitted" })
+      .where(eq(reports.id, id)).returning();
     return updated;
   }
 
   async updateReportTranslation(id: number, data: { descriptionOriginal: string; descriptionTranslated: string; languageCode: string }): Promise<Report> {
     const [updated] = await db.update(reports)
-      .set({
-        descriptionOriginal: data.descriptionOriginal,
-        descriptionTranslated: data.descriptionTranslated,
-        languageCode: data.languageCode,
+      .set({ descriptionOriginal: data.descriptionOriginal, descriptionTranslated: data.descriptionTranslated, languageCode: data.languageCode })
+      .where(eq(reports.id, id)).returning();
+    return updated;
+  }
+
+  async updateProgress(reportId: number, contractorId: string, progressNote: string): Promise<Report> {
+    const [report] = await db.select().from(reports).where(eq(reports.id, reportId));
+    if (!report || report.contractorId !== contractorId) {
+      throw new Error("Unauthorized or report not found");
+    }
+    const [updated] = await db.update(reports)
+      .set({ progressNote })
+      .where(eq(reports.id, reportId)).returning();
+    return updated;
+  }
+
+  // ---- Bids ----
+
+  async submitBid(data: { reportId: number; contractorId: string; bidAmount: number; completionTime: string; notes?: string }): Promise<Bid> {
+    const [bid] = await db.insert(bids).values({
+      reportId: data.reportId,
+      contractorId: data.contractorId,
+      bidAmount: data.bidAmount,
+      completionTime: data.completionTime,
+      notes: data.notes || null,
+      status: "pending",
+    }).returning();
+    return bid;
+  }
+
+  async getBidsForReport(reportId: number): Promise<BidWithContractor[]> {
+    const rows = await db
+      .select({
+        id: bids.id,
+        reportId: bids.reportId,
+        contractorId: bids.contractorId,
+        bidAmount: bids.bidAmount,
+        completionTime: bids.completionTime,
+        notes: bids.notes,
+        status: bids.status,
+        timestamp: bids.timestamp,
+        contractorFirstName: users.firstName,
+        contractorLastName: users.lastName,
+        contractorEmail: users.email,
       })
-      .where(eq(reports.id, id))
+      .from(bids)
+      .leftJoin(users, eq(bids.contractorId, users.id))
+      .where(eq(bids.reportId, reportId))
+      .orderBy(bids.bidAmount);
+
+    return rows.map(r => ({
+      id: r.id,
+      reportId: r.reportId,
+      contractorId: r.contractorId,
+      bidAmount: r.bidAmount,
+      completionTime: r.completionTime,
+      notes: r.notes,
+      status: r.status,
+      timestamp: r.timestamp,
+      contractorName: [r.contractorFirstName, r.contractorLastName].filter(Boolean).join(" ") || r.contractorEmail || "Unknown",
+      contractorEmail: r.contractorEmail,
+    }));
+  }
+
+  async getMyBids(contractorId: string): Promise<(Bid & { report: Report })[]> {
+    const myBids = await db.select().from(bids).where(eq(bids.contractorId, contractorId)).orderBy(desc(bids.timestamp));
+    const result: (Bid & { report: Report })[] = [];
+    for (const bid of myBids) {
+      const [report] = await db.select().from(reports).where(eq(reports.id, bid.reportId));
+      if (report) result.push({ ...bid, report });
+    }
+    return result;
+  }
+
+  async getExistingBid(reportId: number, contractorId: string): Promise<Bid | undefined> {
+    const [bid] = await db.select().from(bids)
+      .where(and(eq(bids.reportId, reportId), eq(bids.contractorId, contractorId)));
+    return bid;
+  }
+
+  async acceptBid(bidId: number): Promise<Report> {
+    const [bid] = await db.select().from(bids).where(eq(bids.id, bidId));
+    if (!bid) throw new Error("Bid not found");
+
+    // Mark this bid accepted
+    await db.update(bids).set({ status: "accepted" }).where(eq(bids.id, bidId));
+
+    // Reject all other bids for this report
+    await db.update(bids)
+      .set({ status: "rejected" })
+      .where(and(eq(bids.reportId, bid.reportId), eq(bids.status, "pending")));
+
+    // Assign contractor and update report
+    const [updated] = await db.update(reports)
+      .set({
+        contractorId: bid.contractorId,
+        budget: bid.bidAmount,
+        duration: bid.completionTime,
+        status: "Contractor Selected",
+      })
+      .where(eq(reports.id, bid.reportId))
       .returning();
+
     return updated;
   }
 }
@@ -164,34 +249,21 @@ export class DatabaseStorage implements IStorage {
 export const storage = new DatabaseStorage();
 
 function calculateSeverityScore(report: InsertReport): number {
-  let score = 10; // Base score
+  let score = 10;
   const content = `${report.complaintType} ${report.description}`.toLowerCase();
-  
-  // Critical/High weights (Safety/Health)
-  if (content.includes('collapse') || content.includes('danger') || content.includes('hazardous')) {
-    score += 60;
-  } else if (content.includes('sewage') || content.includes('contamination') || content.includes('overflow')) {
-    score += 50;
-  }
-  
-  // Medium weights (Infrastructure/Environment)
-  if (content.includes('broken') || content.includes('pothole') || content.includes('leakage')) {
-    score += 30;
-  } else if (content.includes('garbage') || content.includes('waste')) {
-    score += 20;
-  }
-  
-  // Low weights (Administrative/General)
-  if (content.includes('delay') || content.includes('slow') || content.includes('noise')) {
-    score += 10;
-  }
 
-  // Adding urgency base value depending on estimated impact
+  if (content.includes('collapse') || content.includes('danger') || content.includes('hazardous')) score += 60;
+  else if (content.includes('sewage') || content.includes('contamination') || content.includes('overflow')) score += 50;
+
+  if (content.includes('broken') || content.includes('pothole') || content.includes('leakage')) score += 30;
+  else if (content.includes('garbage') || content.includes('waste')) score += 20;
+
+  if (content.includes('delay') || content.includes('slow') || content.includes('noise')) score += 10;
+
   const impact = report.estimatedImpact.toLowerCase();
   if (impact.includes('high') || impact.includes('critical')) score += 30;
   else if (impact.includes('medium') || impact.includes('moderate')) score += 15;
   else if (impact.includes('low')) score += 5;
-  
-  // Cap score at 100
+
   return Math.min(score, 100);
 }

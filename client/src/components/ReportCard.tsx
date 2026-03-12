@@ -2,16 +2,20 @@ import { Report } from "@shared/schema";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Calendar, MapPin, Activity, History, CheckCircle2, ShieldCheck, Languages, Loader2 } from "lucide-react";
+import {
+  Calendar, MapPin, Activity, History, CheckCircle2, ShieldCheck,
+  Languages, Loader2, Gavel, ClipboardList, Pencil, RefreshCw
+} from "lucide-react";
 import { format } from "date-fns";
 import { Dialog, DialogContent, DialogTitle, DialogHeader, DialogDescription } from "@/components/ui/dialog";
 import { useState } from "react";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { useSubmitFeedback, useUpdateReportStatus } from "@/hooks/use-reports";
+import { useSubmitFeedback, useUpdateReportStatus, useUpdateProgress, useReportBids } from "@/hooks/use-reports";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { DialogTrigger } from "@radix-ui/react-dialog";
+import { BidsDialog } from "./BidsDialog";
 
 const statusColors: Record<string, string> = {
   "Report Sent": "bg-pink-100 text-pink-800 hover:bg-pink-100",
@@ -25,20 +29,14 @@ const statusColors: Record<string, string> = {
 };
 
 const STATUS_STEPS = [
-  "Report Sent",
-  "Received",
-  "Admin Verified",
-  "Budget Allocated",
-  "Contractor Selected",
-  "Work Started",
-  "Work Completed"
+  "Report Sent", "Received", "Admin Verified", "Budget Allocated",
+  "Contractor Selected", "Work Started", "Work Completed"
 ];
 
 const ProgressTracker = ({ currentStatus }: { currentStatus: string }) => {
   const currentIndex = STATUS_STEPS.indexOf(currentStatus);
   const effectiveIndex = currentIndex === -1 && currentStatus === "Feedback Submitted"
-    ? STATUS_STEPS.length - 1
-    : currentIndex;
+    ? STATUS_STEPS.length - 1 : currentIndex;
 
   return (
     <div className="relative flex justify-between w-full mt-4 mb-8">
@@ -58,16 +56,12 @@ const ProgressTracker = ({ currentStatus }: { currentStatus: string }) => {
               ${isCompleted ? "bg-primary text-white" : "text-gray-400"}
               ${isCurrent ? "ring-4 ring-primary/20" : ""}
             `}>
-              {isCompleted ? (
-                <CheckCircle2 className="w-5 h-5" />
-              ) : (
+              {isCompleted ? <CheckCircle2 className="w-5 h-5" /> : (
                 <div className={`w-2.5 h-2.5 rounded-full ${isCurrent ? "bg-primary" : "bg-gray-300"}`} />
               )}
             </div>
-            <span className={`
-              text-[10px] absolute -bottom-6 text-center font-medium max-w-[60px] leading-tight
-              ${isCurrent ? "text-primary font-bold" : "text-muted-foreground"}
-            `}>
+            <span className={`text-[10px] absolute -bottom-6 text-center font-medium max-w-[60px] leading-tight
+              ${isCurrent ? "text-primary font-bold" : "text-muted-foreground"}`}>
               {step}
             </span>
           </div>
@@ -97,15 +91,24 @@ export function ReportCard({
 }) {
   const { mutate: updateStatus, isPending: isUpdating } = useUpdateReportStatus();
   const { mutate: submitFeedback, isPending: isSubmittingFeedback } = useSubmitFeedback();
+  const { mutate: updateProgress, isPending: isUpdatingProgress } = useUpdateProgress();
 
   const [feedback, setFeedback] = useState("");
   const [rating, setRating] = useState(5);
   const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
   const [isTranslationOpen, setIsTranslationOpen] = useState(false);
+  const [isBidsOpen, setIsBidsOpen] = useState(false);
+  const [isProgressOpen, setIsProgressOpen] = useState(false);
+  const [progressText, setProgressText] = useState(report.progressNote || "");
   const [translationResult, setTranslationResult] = useState<TranslationResult | null>(null);
   const [showOriginal, setShowOriginal] = useState(false);
 
-  // Seed pre-existing translation data from the report itself
+  // Bids count for admin badge
+  const { data: bids } = useReportBids(
+    userRole === "admin" && report.status === "Budget Allocated" ? report.id : null
+  );
+  const bidCount = (bids as any[] | undefined)?.length ?? 0;
+
   const initialTranslation: TranslationResult | null =
     report.descriptionTranslated && report.descriptionOriginal && report.languageCode && report.languageCode !== "en"
       ? {
@@ -119,37 +122,36 @@ export function ReportCard({
 
   const activeTranslation = translationResult ?? initialTranslation;
 
-  // The text shown on the card: prefer translated (English), fall back to description
   const displayText = showOriginal
     ? (activeTranslation?.originalDescription ?? report.descriptionOriginal ?? report.description)
     : (activeTranslation?.translatedDescription ?? report.descriptionTranslated ?? report.description);
 
-  const hasNonEnglish =
-    activeTranslation && !activeTranslation.alreadyEnglish;
+  const hasNonEnglish = activeTranslation && !activeTranslation.alreadyEnglish;
   const detectedLangCode = activeTranslation?.languageCode;
-  const detectedLangName = activeTranslation?.languageName
-    ?? (detectedLangCode ? detectedLangCode.toUpperCase() : null);
+  const detectedLangName = activeTranslation?.languageName ?? (detectedLangCode ? detectedLangCode.toUpperCase() : null);
 
   const { mutate: translateReport, isPending: isTranslating } = useMutation({
     mutationFn: async () => {
       const res = await apiRequest("POST", `/api/reports/${report.id}/translate`);
       return res.json() as Promise<TranslationResult>;
     },
-    onSuccess: (data) => {
-      setTranslationResult(data);
-    },
+    onSuccess: (data) => setTranslationResult(data),
   });
 
   const handleTranslateClick = () => {
     setIsTranslationOpen(true);
-    if (!translationResult) {
-      translateReport();
-    }
+    if (!translationResult) translateReport();
   };
 
   const handleFeedbackSubmit = () => {
     submitFeedback({ id: report.id, rating, feedback }, {
       onSuccess: () => setIsFeedbackOpen(false)
+    });
+  };
+
+  const handleProgressSubmit = () => {
+    updateProgress({ reportId: report.id, progressNote: progressText }, {
+      onSuccess: () => setIsProgressOpen(false)
     });
   };
 
@@ -162,7 +164,7 @@ export function ReportCard({
       <CardHeader className="pb-3 relative">
         <div className="flex justify-between items-start gap-4">
           <div>
-            <Badge variant="outline" className={`${statusColors[report.status]} border-none mb-2 px-3 py-1 font-semibold animate-in fade-in zoom-in duration-500`}>
+            <Badge variant="outline" className={`${statusColors[report.status]} border-none mb-2 px-3 py-1 font-semibold`}>
               {report.status}
             </Badge>
             <h3 className="font-serif font-bold text-xl leading-tight group-hover:text-primary transition-colors">{report.complaintType}</h3>
@@ -182,7 +184,7 @@ export function ReportCard({
       </CardHeader>
 
       <CardContent className="pb-3 text-sm flex-1 space-y-4">
-        <div className="flex items-center gap-3 text-muted-foreground bg-gray-50/50 p-2 rounded-lg border border-gray-100/50">
+        <div className="flex items-center gap-3 text-muted-foreground bg-gray-50/50 p-2 rounded-lg border border-gray-100/50 flex-wrap">
           <div className="flex items-center gap-1.5">
             <MapPin className="w-4 h-4 text-primary/60" />
             <span className="font-medium text-foreground/80 truncate max-w-[120px]">{report.area}</span>
@@ -229,11 +231,21 @@ export function ReportCard({
         </div>
 
         {report.aiSummary && (
-          <div className="bg-gradient-to-br from-primary/5 to-transparent p-3 rounded-lg border border-primary/10 shadow-sm">
+          <div className="bg-gradient-to-br from-primary/5 to-transparent p-3 rounded-lg border border-primary/10">
             <p className="text-[10px] font-bold text-primary mb-1.5 flex items-center gap-1 uppercase tracking-tighter">
               <Activity className="w-3 h-3" /> AI Verification Note
             </p>
             <p className="text-xs text-foreground/80 leading-snug">{report.aiSummary}</p>
+          </div>
+        )}
+
+        {/* Progress note */}
+        {report.progressNote && (
+          <div className="bg-teal-50 border border-teal-200 rounded-lg p-3">
+            <p className="text-[10px] font-bold text-teal-700 mb-1 flex items-center gap-1 uppercase tracking-wider">
+              <ClipboardList className="w-3 h-3" /> Contractor Progress Update
+            </p>
+            <p className="text-xs text-teal-800 leading-snug">{report.progressNote}</p>
           </div>
         )}
 
@@ -261,23 +273,20 @@ export function ReportCard({
         )}
       </CardContent>
 
-      {/* AI Translation Dialog */}
+      {/* ── AI Translation Dialog ─────────────────────────────────────────── */}
       <Dialog open={isTranslationOpen} onOpenChange={setIsTranslationOpen}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Languages className="w-5 h-5 text-primary" />
-              AI Translation
+              <Languages className="w-5 h-5 text-primary" /> AI Translation
             </DialogTitle>
-            <DialogDescription>
-              Report description translated to English using Gemini AI
-            </DialogDescription>
+            <DialogDescription>Report description translated to English using Gemini AI</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
             {isTranslating && (
               <div className="flex items-center justify-center gap-3 py-8 text-muted-foreground">
                 <Loader2 className="w-5 h-5 animate-spin text-primary" />
-                <span className="text-sm font-medium">Detecting language and translating with Gemini AI...</span>
+                <span className="text-sm font-medium">Detecting language and translating...</span>
               </div>
             )}
             {!isTranslating && activeTranslation && (
@@ -299,16 +308,15 @@ export function ReportCard({
                         <span className="text-[10px] text-muted-foreground">(cached)</span>
                       )}
                     </div>
-
                     <div className="space-y-1.5">
                       <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                         Original ({activeTranslation.languageName})
                       </p>
-                      <div className="bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm text-foreground/80 leading-relaxed" style={{ unicodeBidi: "plaintext", fontFamily: "system-ui, sans-serif" }}>
+                      <div className="bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm text-foreground/80 leading-relaxed"
+                        style={{ unicodeBidi: "plaintext", fontFamily: "system-ui, sans-serif" }}>
                         {activeTranslation.originalDescription}
                       </div>
                     </div>
-
                     <div className="space-y-1.5">
                       <p className="text-[11px] font-bold uppercase tracking-wider text-primary flex items-center gap-1">
                         <Languages className="w-3 h-3" /> English Translation
@@ -325,29 +333,139 @@ export function ReportCard({
         </DialogContent>
       </Dialog>
 
-      <CardFooter className="pt-0 flex gap-2 justify-end flex-wrap border-t bg-gray-50/30 mt-auto p-4 group-hover:bg-gray-50/50 transition-colors">
+      {/* ── Bids Dialog (admin) ───────────────────────────────────────────── */}
+      <BidsDialog report={report} open={isBidsOpen} onOpenChange={setIsBidsOpen} />
+
+      {/* ── Progress Dialog (contractor) ──────────────────────────────────── */}
+      <Dialog open={isProgressOpen} onOpenChange={setIsProgressOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <ClipboardList className="w-5 h-5 text-teal-600" /> Log Progress Update
+            </DialogTitle>
+            <DialogDescription>
+              Describe the current state of work. This will be visible on all dashboards and the Public Ledger.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            {report.progressNote && (
+              <div className="text-xs text-muted-foreground bg-gray-50 p-2 rounded border italic">
+                Current: "{report.progressNote}"
+              </div>
+            )}
+            <Textarea
+              value={progressText}
+              onChange={(e) => setProgressText(e.target.value)}
+              rows={4}
+              placeholder="e.g. Road surface cleared and initial preparation complete. Equipment on site."
+              className="resize-none"
+              data-testid="input-progress-note"
+            />
+            <Button
+              onClick={handleProgressSubmit}
+              disabled={isUpdatingProgress || !progressText.trim()}
+              className="w-full font-bold bg-teal-600 hover:bg-teal-700"
+              data-testid="button-submit-progress"
+            >
+              {isUpdatingProgress ? (
+                <><Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> Logging to Blockchain...</>
+              ) : (
+                <><ClipboardList className="w-4 h-4 mr-1.5" /> Submit Progress Update</>
+              )}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <CardFooter className="pt-0 flex flex-col gap-2 justify-end border-t bg-gray-50/30 mt-auto p-4 group-hover:bg-gray-50/50 transition-colors">
+        {/* ─── Admin actions ───────────────────────────────────── */}
         {userRole === "admin" && (
           <Button
             size="sm"
             variant="outline"
-            className="w-full font-semibold border-primary/30 text-primary hover:bg-primary/5 hover:text-primary"
+            className="w-full font-semibold border-primary/30 text-primary hover:bg-primary/5"
             onClick={handleTranslateClick}
             disabled={isTranslating}
             data-testid={`button-ai-translate-${report.id}`}
           >
-            {isTranslating ? (
-              <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
-            ) : (
-              <Languages className="w-3.5 h-3.5 mr-1.5" />
-            )}
+            {isTranslating ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <Languages className="w-3.5 h-3.5 mr-1.5" />}
             AI Translation
           </Button>
         )}
 
+        {userRole === "admin" && report.status === "Report Sent" && (
+          <Button size="sm" className="w-full font-bold" onClick={() => handleStatusChange("Received")} disabled={isUpdating}>
+            Acknowledge Receipt
+          </Button>
+        )}
+        {userRole === "admin" && report.status === "Received" && (
+          <Button size="sm" className="w-full font-bold" onClick={() => handleStatusChange("Admin Verified")} disabled={isUpdating}>
+            Verify Authenticity
+          </Button>
+        )}
+        {userRole === "admin" && report.status === "Admin Verified" && !report.budget && (
+          <Button size="sm" className="w-full font-bold bg-primary hover:bg-primary/90" onClick={() => onAssignClick && onAssignClick()}>
+            Publish to Marketplace
+          </Button>
+        )}
+
+        {/* View bids button for Budget Allocated */}
+        {userRole === "admin" && report.status === "Budget Allocated" && (
+          <Button
+            size="sm"
+            className="w-full font-bold gap-2"
+            variant="default"
+            onClick={() => setIsBidsOpen(true)}
+            data-testid={`button-view-bids-${report.id}`}
+          >
+            <Gavel className="w-3.5 h-3.5" />
+            View Bids {bidCount > 0 && `(${bidCount})`}
+          </Button>
+        )}
+
+        {userRole === "admin" && report.status === "Budget Allocated" && report.budget && !report.contractorId && bidCount === 0 && (
+          <div className="text-xs font-bold text-primary/70 bg-primary/5 border border-primary/10 p-2.5 rounded-lg w-full text-center flex items-center justify-center gap-2 animate-pulse">
+            <History className="w-3 h-3" />
+            Awaiting Contractor Bids
+          </div>
+        )}
+
+        {userRole === "admin" && report.status === "Contractor Selected" && (
+          <div className="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 p-2.5 rounded-lg w-full text-center">
+            Contractor assigned — awaiting work start
+          </div>
+        )}
+
+        {/* ─── Contractor actions ──────────────────────────────── */}
+        {userRole === "contractor" && report.status === "Contractor Selected" && (
+          <Button size="sm" className="w-full font-bold" onClick={() => handleStatusChange("Work Started")} disabled={isUpdating}>
+            Start Work
+          </Button>
+        )}
+        {userRole === "contractor" && report.status === "Work Started" && (
+          <>
+            <Button
+              size="sm"
+              variant="outline"
+              className="w-full font-semibold border-teal-300 text-teal-700 hover:bg-teal-50"
+              onClick={() => setIsProgressOpen(true)}
+              data-testid={`button-log-progress-${report.id}`}
+            >
+              <ClipboardList className="w-3.5 h-3.5 mr-1.5" />
+              {report.progressNote ? "Update Progress" : "Log Progress"}
+            </Button>
+            <Button size="sm" className="w-full font-bold" onClick={() => handleStatusChange("Work Completed")} disabled={isUpdating}>
+              <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />
+              Mark as Complete
+            </Button>
+          </>
+        )}
+
+        {/* ─── Citizen actions ────────────────────────────────── */}
         {userRole === "citizen" && report.status === "Work Completed" && !report.citizenRating && (
           <Dialog open={isFeedbackOpen} onOpenChange={setIsFeedbackOpen}>
             <DialogTrigger asChild>
-              <Button size="sm" variant="default" className="w-full shadow-md hover:shadow-lg transition-all font-bold">
+              <Button size="sm" variant="default" className="w-full shadow-md font-bold">
                 Rate Completion & Close
               </Button>
             </DialogTrigger>
@@ -360,13 +478,7 @@ export function ReportCard({
                   <Label>Rating (1-5)</Label>
                   <div className="flex gap-2">
                     {[1, 2, 3, 4, 5].map((r) => (
-                      <Button
-                        key={r}
-                        variant={rating === r ? "default" : "outline"}
-                        size="icon"
-                        onClick={() => setRating(r)}
-                        className="w-10 h-10"
-                      >
+                      <Button key={r} variant={rating === r ? "default" : "outline"} size="icon" onClick={() => setRating(r)} className="w-10 h-10">
                         {r}
                       </Button>
                     ))}
@@ -374,11 +486,7 @@ export function ReportCard({
                 </div>
                 <div className="space-y-2">
                   <Label>Feedback</Label>
-                  <Textarea
-                    value={feedback}
-                    onChange={(e) => setFeedback(e.target.value)}
-                    placeholder="Was the work done satisfactorily?"
-                  />
+                  <Textarea value={feedback} onChange={(e) => setFeedback(e.target.value)} placeholder="Was the work done satisfactorily?" />
                 </div>
                 <Button onClick={handleFeedbackSubmit} disabled={isSubmittingFeedback} className="w-full">
                   {isSubmittingFeedback ? "Submitting..." : "Submit Rating"}
@@ -388,41 +496,8 @@ export function ReportCard({
           </Dialog>
         )}
 
-        {userRole === "contractor" && report.status === "Contractor Selected" && (
-          <Button size="sm" className="w-full" onClick={() => handleStatusChange("Work Started")} disabled={isUpdating}>
-            Start Work
-          </Button>
-        )}
-        {userRole === "contractor" && report.status === "Work Started" && (
-          <Button size="sm" className="w-full" onClick={() => handleStatusChange("Work Completed")} disabled={isUpdating}>
-            Complete Work
-          </Button>
-        )}
-
-        {userRole === "admin" && report.status === "Report Sent" && (
-          <Button size="sm" className="w-full font-bold shadow-sm" onClick={() => handleStatusChange("Received")} disabled={isUpdating}>
-            Acknowledge Receipt
-          </Button>
-        )}
-        {userRole === "admin" && report.status === "Received" && (
-          <Button size="sm" className="w-full font-bold shadow-sm" onClick={() => handleStatusChange("Admin Verified")} disabled={isUpdating}>
-            Verify Authenticity
-          </Button>
-        )}
-        {userRole === "admin" && report.status === "Admin Verified" && !report.budget && (
-          <Button size="sm" className="w-full font-bold shadow-sm bg-primary hover:bg-primary/90" onClick={() => onAssignClick && onAssignClick()}>
-            Publish to Marketplace
-          </Button>
-        )}
-        {userRole === "admin" && (report.status === "Admin Verified" || report.status === "Budget Allocated") && report.budget && !report.contractorId && (
-          <div className="text-xs font-bold text-primary/70 bg-primary/5 border border-primary/10 p-3 rounded-lg w-full text-center flex items-center justify-center gap-2 animate-pulse">
-            <History className="w-3 h-3" />
-            Awaiting Contractor Claim
-          </div>
-        )}
-
         {userRole === "citizen" && report.status !== "Work Completed" && report.status !== "Feedback Submitted" && (
-          <div className="flex items-center justify-center gap-2 text-[10px] text-muted-foreground/60 font-mono w-full text-center mt-2">
+          <div className="flex items-center justify-center gap-2 text-[10px] text-muted-foreground/60 font-mono w-full text-center mt-1">
             <ShieldCheck className="w-3 h-3" />
             IMMUTABLE_LEDGER_SYNC_ACTIVE
           </div>

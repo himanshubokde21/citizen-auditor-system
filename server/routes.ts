@@ -5,7 +5,7 @@ import { api } from "@shared/routes";
 import { z } from "zod";
 import { setupAuth, isAuthenticated, registerAuthRoutes, authStorage } from "./replit_integrations/auth";
 import { seedDatabase } from "./seed";
-import ai from "./ai"; // Gemini client
+import ai from "./ai";
 import { detectLanguage, translateText, getLanguageName } from "./utils/translate";
 
 export async function registerRoutes(
@@ -13,26 +13,19 @@ export async function registerRoutes(
   app: Express
 ): Promise<Server> {
 
-  // Seed the database with demo data
   await seedDatabase();
-
-  // Setup authentication
   await setupAuth(app);
   registerAuthRoutes(app);
 
-  // User profile
+  // ─── User Profile ───────────────────────────────────────────────────────────
+
   app.get(api.users.me.path, isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
       const user = await authStorage.getUser(userId);
       const profile = await storage.getUserProfile(userId);
-
-      res.status(200).json({
-        user,
-        profile: profile || null
-      });
-    } catch (error) {
-      console.error(error);
+      res.status(200).json({ user, profile: profile || null });
+    } catch {
       res.status(500).json({ message: "Internal error" });
     }
   });
@@ -41,15 +34,10 @@ export async function registerRoutes(
     try {
       const input = api.users.updateRole.input.parse(req.body);
       const userId = req.user.claims.sub;
-
       await storage.setUserProfileRole(userId, input.role);
-
       res.status(200).json({ success: true });
     } catch (error) {
-      if (error instanceof z.ZodError) {
-        return res.status(400).json({ message: error.errors[0].message });
-      }
-
+      if (error instanceof z.ZodError) return res.status(400).json({ message: error.errors[0].message });
       res.status(500).json({ message: "Internal error" });
     }
   });
@@ -58,37 +46,29 @@ export async function registerRoutes(
     try {
       const userId = req.user.claims.sub;
       await storage.clearUserProfileRole(userId);
-
       res.status(200).json({ success: true });
     } catch {
       res.status(500).json({ message: "Internal error" });
     }
   });
 
-  // Reports
-  app.get(api.reports.list.path, isAuthenticated, async (req, res) => {
-    const reports = await storage.getAllReports();
-    res.json(reports);
+  // ─── Reports ────────────────────────────────────────────────────────────────
+
+  app.get(api.reports.list.path, isAuthenticated, async (_req, res) => {
+    res.json(await storage.getAllReports());
   });
 
   app.get(api.reports.listMyReports.path, isAuthenticated, async (req: any, res) => {
-    const userId = req.user.claims.sub;
-    const reports = await storage.getReportsByUser(userId);
-    res.json(reports);
+    res.json(await storage.getReportsByUser(req.user.claims.sub));
   });
 
-  app.get(api.reports.listAvailableContracts.path, isAuthenticated, async (req, res) => {
-    const contracts = await storage.getAvailableContracts();
-    res.json(contracts);
+  app.get(api.reports.listAvailableContracts.path, isAuthenticated, async (_req, res) => {
+    res.json(await storage.getAvailableContracts());
   });
 
   app.get(api.reports.get.path, isAuthenticated, async (req, res) => {
     const report = await storage.getReport(Number(req.params.id));
-
-    if (!report) {
-      return res.status(404).json({ message: "Report not found" });
-    }
-
+    if (!report) return res.status(404).json({ message: "Report not found" });
     res.json(report);
   });
 
@@ -97,19 +77,13 @@ export async function registerRoutes(
       const input = api.reports.create.input.parse(req.body);
       const userId = req.user.claims.sub;
 
-      // --- AI Translation ---
       const originalDescription = input.description;
       let translatedDescription = originalDescription;
       let detectedLang = "en";
-
       try {
         detectedLang = await detectLanguage(originalDescription);
-        if (detectedLang !== "en") {
-          translatedDescription = await translateText(originalDescription, "English");
-        }
-      } catch {
-        // Translation failure is non-fatal; use original text
-      }
+        if (detectedLang !== "en") translatedDescription = await translateText(originalDescription, "English");
+      } catch { /* non-fatal */ }
 
       const report = await storage.createReport({
         ...input,
@@ -119,16 +93,9 @@ export async function registerRoutes(
         descriptionTranslated: detectedLang !== "en" ? translatedDescription : null,
         languageCode: detectedLang,
       });
-
       res.status(201).json(report);
     } catch (err) {
-      if (err instanceof z.ZodError) {
-        return res.status(400).json({
-          message: err.errors[0].message,
-          field: err.errors[0].path.join("."),
-        });
-      }
-
+      if (err instanceof z.ZodError) return res.status(400).json({ message: err.errors[0].message, field: err.errors[0].path.join(".") });
       res.status(500).json({ message: "Internal Server Error" });
     }
   });
@@ -136,12 +103,7 @@ export async function registerRoutes(
   app.patch(api.reports.updateStatus.path, isAuthenticated, async (req, res) => {
     try {
       const input = api.reports.updateStatus.input.parse(req.body);
-
-      const report = await storage.updateReportStatus(
-        Number(req.params.id),
-        input.status
-      );
-
+      const report = await storage.updateReportStatus(Number(req.params.id), input.status);
       res.status(200).json(report);
     } catch {
       res.status(400).json({ message: "Invalid request" });
@@ -151,12 +113,7 @@ export async function registerRoutes(
   app.post(api.reports.assignContractor.path, isAuthenticated, async (req, res) => {
     try {
       const input = api.reports.assignContractor.input.parse(req.body);
-
-      const report = await storage.assignContractor(
-        Number(req.params.id),
-        input as any
-      );
-
+      const report = await storage.assignContractor(Number(req.params.id), input as any);
       res.status(200).json(report);
     } catch {
       res.status(400).json({ message: "Invalid request" });
@@ -166,50 +123,34 @@ export async function registerRoutes(
   app.post(api.reports.submitFeedback.path, isAuthenticated, async (req, res) => {
     try {
       const input = api.reports.submitFeedback.input.parse(req.body);
-
-      const report = await storage.submitFeedback(
-        Number(req.params.id),
-        input
-      );
-
+      const report = await storage.submitFeedback(Number(req.params.id), input);
       res.status(200).json(report);
     } catch {
       res.status(400).json({ message: "Invalid request" });
     }
   });
 
-  // AI Generation (Gemini)
+  // Progress update by contractor
+  app.patch(api.reports.updateProgress.path, isAuthenticated, async (req: any, res) => {
+    try {
+      const input = api.reports.updateProgress.input.parse(req.body);
+      const contractorId = req.user.claims.sub;
+      const report = await storage.updateProgress(Number(req.params.id), contractorId, input.progressNote);
+      res.status(200).json(report);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message || "Invalid request" });
+    }
+  });
+
+  // ─── AI Generation ──────────────────────────────────────────────────────────
+
   app.post(api.reports.generateAi.path, isAuthenticated, async (req, res) => {
     try {
       const { prompt } = api.reports.generateAi.input.parse(req.body);
-
-      const aiPrompt = `
-You are a civic audit assistant.
-
-Extract details from the user's report into JSON format with these keys:
-area
-complaintType
-description
-estimatedImpact
-fundMisuseEstimate
-
-If something is unclear, estimate reasonably.
-
-User Report:
-${prompt}
-
-Return ONLY valid JSON.
-`;
-
-      const response = await ai.models.generateContent({
-        model: "gemini-1.5-flash",
-        contents: aiPrompt
-      });
-
-      const text = response.text || "{}";
-
+      const aiPrompt = `You are a civic audit assistant.\n\nExtract details from the user's report into JSON format with these exact keys:\narea\ncomplaintType\ndescription\nestimatedImpact\nfundMisuseEstimate\n\nIf something is unclear, estimate reasonably.\n\nUser Report:\n${prompt}\n\nReturn ONLY valid JSON, no markdown.`;
+      const response = await ai.models.generateContent({ model: "gemini-2.5-flash", contents: aiPrompt });
+      const text = (response.text || "{}").replace(/```json|```/g, "").trim();
       const data = JSON.parse(text);
-
       res.json({
         area: data.area || "Unknown",
         complaintType: data.complaintType || "General",
@@ -217,35 +158,25 @@ Return ONLY valid JSON.
         estimatedImpact: data.estimatedImpact || "Medium",
         fundMisuseEstimate: data.fundMisuseEstimate || "None"
       });
-
     } catch (err) {
       console.error("AI Generation Error", err);
-
-      res.status(500).json({
-        message: "Failed to generate report using AI."
-      });
+      res.status(500).json({ message: "Failed to generate report using AI." });
     }
   });
 
-  // AI Translation for a specific report
+  // ─── AI Translation ──────────────────────────────────────────────────────────
+
   app.post("/api/reports/:id/translate", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
       const profile = await storage.getUserProfile(userId);
-
-      if (!profile || profile.role !== "admin") {
-        return res.status(403).json({ message: "Admin access required" });
-      }
+      if (!profile || profile.role !== "admin") return res.status(403).json({ message: "Admin access required" });
 
       const report = await storage.getReport(Number(req.params.id));
-      if (!report) {
-        return res.status(404).json({ message: "Report not found" });
-      }
+      if (!report) return res.status(404).json({ message: "Report not found" });
 
-      // Use the stored original text (before any translation), fall back to current description
       const originalText = report.descriptionOriginal || report.description;
 
-      // If a reliable translation is already saved in the DB, return it from cache
       if (report.descriptionTranslated && report.descriptionOriginal && report.languageCode && report.languageCode !== "en") {
         return res.json({
           translatedDescription: report.descriptionTranslated,
@@ -256,9 +187,7 @@ Return ONLY valid JSON.
         });
       }
 
-      // Always run fresh detection — never trust stored "en" which may be a fallback default
       const detectedLang = await detectLanguage(originalText);
-
       if (detectedLang === "en") {
         return res.json({
           translatedDescription: originalText,
@@ -269,10 +198,7 @@ Return ONLY valid JSON.
         });
       }
 
-      // Translate to English
       const translated = await translateText(originalText, "English");
-
-      // Save translation to DB so future requests use cache
       await storage.updateReportTranslation(Number(req.params.id), {
         descriptionOriginal: originalText,
         descriptionTranslated: translated,
@@ -292,43 +218,93 @@ Return ONLY valid JSON.
     }
   });
 
-  // Admin
-  app.get("/api/admin/complaints", isAuthenticated, async (req: any, res) => {
+  // ─── Bids ────────────────────────────────────────────────────────────────────
+
+  // Contractor: submit a bid on a published contract
+  app.post(api.bids.submit.path, isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const input = api.bids.submit.input.parse(req.body);
+      const contractorId = req.user.claims.sub;
+      const reportId = Number(req.params.id);
 
-      const profile = await storage.getUserProfile(userId);
+      const report = await storage.getReport(reportId);
+      if (!report) return res.status(404).json({ message: "Report not found" });
+      if (report.status !== "Budget Allocated") return res.status(400).json({ message: "Contract not open for bids" });
 
-      if (!profile || profile.role !== "admin") {
-        return res.status(403).json({
-          message: "Admin access required"
-        });
-      }
+      const existing = await storage.getExistingBid(reportId, contractorId);
+      if (existing) return res.status(400).json({ message: "You have already submitted a bid on this contract" });
 
-      const reports = await storage.getAllReports();
-
-      res.json(reports);
-    } catch {
-      res.status(500).json({ message: "Internal error" });
+      const bid = await storage.submitBid({ ...input, reportId, contractorId });
+      res.status(201).json(bid);
+    } catch (err) {
+      if (err instanceof z.ZodError) return res.status(400).json({ message: err.errors[0].message });
+      res.status(500).json({ message: "Failed to submit bid" });
     }
   });
 
-  // Blockchain verification
-  app.get(api.reports.verifyBlockchain.path, async (req, res) => {
-    const reports = await storage.getAllReports();
+  // Admin: list all bids for a specific report
+  app.get(api.bids.listForReport.path, isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const profile = await storage.getUserProfile(userId);
+      if (!profile || profile.role !== "admin") return res.status(403).json({ message: "Admin access required" });
 
+      const bids = await storage.getBidsForReport(Number(req.params.id));
+      res.json(bids);
+    } catch {
+      res.status(500).json({ message: "Failed to fetch bids" });
+    }
+  });
+
+  // Admin: accept a bid → assigns contractor
+  app.post(api.bids.accept.path, isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const profile = await storage.getUserProfile(userId);
+      if (!profile || profile.role !== "admin") return res.status(403).json({ message: "Admin access required" });
+
+      const report = await storage.acceptBid(Number(req.params.bidId));
+      res.json(report);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message || "Failed to accept bid" });
+    }
+  });
+
+  // Contractor: get their own bids (across all contracts)
+  app.get(api.bids.myBids.path, isAuthenticated, async (req: any, res) => {
+    try {
+      const contractorId = req.user.claims.sub;
+      const myBids = await storage.getMyBids(contractorId);
+      res.json(myBids);
+    } catch {
+      res.status(500).json({ message: "Failed to fetch your bids" });
+    }
+  });
+
+  // Check if contractor already bid on a specific report
+  app.get("/api/reports/:id/bids/mine", isAuthenticated, async (req: any, res) => {
+    try {
+      const contractorId = req.user.claims.sub;
+      const bid = await storage.getExistingBid(Number(req.params.id), contractorId);
+      res.json(bid || null);
+    } catch {
+      res.status(500).json({ message: "Failed to check bid" });
+    }
+  });
+
+  // ─── Blockchain Verification ──────────────────────────────────────────────────
+
+  app.get(api.reports.verifyBlockchain.path, async (_req, res) => {
+    const reports = await storage.getAllReports();
     reports.sort((a, b) => a.id - b.id);
 
     let isValid = true;
-    let invalidBlocks: number[] = [];
+    const invalidBlocks: number[] = [];
 
     for (let i = 1; i < reports.length; i++) {
-      const current = reports[i];
-      const previous = reports[i - 1];
-
-      if (current.previousHash !== previous.currentHash) {
+      if (reports[i].previousHash !== reports[i - 1].currentHash) {
         isValid = false;
-        invalidBlocks.push(current.id);
+        invalidBlocks.push(reports[i].id);
       }
     }
 

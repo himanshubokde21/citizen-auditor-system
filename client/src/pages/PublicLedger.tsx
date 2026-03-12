@@ -1,10 +1,12 @@
-import { useReports, useBlockchainVerification } from "@/hooks/use-reports";
+import { useReports, useBlockchainVerification, useMyBids } from "@/hooks/use-reports";
 import { BlockchainVisualizer } from "@/components/BlockchainVisualizer";
-import { Loader2, ShieldCheck, AlertTriangle } from "lucide-react";
+import { Loader2, ShieldCheck, AlertTriangle, Gavel, DollarSign, Clock, ClipboardList, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { format } from "date-fns";
 import { Badge } from "@/components/ui/badge";
+import { format } from "date-fns";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useQuery } from "@tanstack/react-query";
+import { Report } from "@shared/schema";
 
 const statusColors: Record<string, string> = {
   "Report Sent": "bg-pink-100 text-pink-800",
@@ -17,10 +19,53 @@ const statusColors: Record<string, string> = {
   "Feedback Submitted": "bg-blue-100 text-blue-800",
 };
 
+const bidStatusStyles: Record<string, string> = {
+  pending: "bg-amber-100 text-amber-800",
+  accepted: "bg-green-100 text-green-700",
+  rejected: "bg-red-100 text-red-700",
+};
+
+function useBidsForReport(reportId: number) {
+  return useQuery({
+    queryKey: ["/api/reports/:id/bids", reportId],
+    queryFn: async () => {
+      const res = await fetch(`/api/reports/${reportId}/bids`, { credentials: "include" });
+      if (!res.ok) return [];
+      return res.json();
+    },
+  });
+}
+
+function useAllBids() {
+  return useQuery({
+    queryKey: ["/api/all-bids"],
+    queryFn: async () => {
+      const res = await fetch("/api/bids/mine", { credentials: "include" });
+      if (!res.ok) return [];
+      return res.json();
+    },
+  });
+}
+
+type LedgerEvent = {
+  id: string;
+  type: "report_status" | "budget_allocated" | "bid_submitted" | "contractor_assigned" | "progress_update" | "feedback";
+  timestamp: Date;
+  reportId: number;
+  reportType: string;
+  area: string;
+  description: string;
+  actor?: string;
+  amount?: number;
+};
+
 export default function PublicLedger() {
   const { t } = useLanguage();
   const { data: reports, isLoading } = useReports();
   const { data: verification, refetch, isFetching: isVerifying } = useBlockchainVerification();
+
+  // Build a complete timeline of all events from reports
+  const ledgerEvents = buildLedgerEvents(reports || []);
 
   if (isLoading) {
     return (
@@ -37,32 +82,24 @@ export default function PublicLedger() {
           <h1 className="text-3xl font-serif font-bold text-gray-900">{t("publicTransparencyLedger")}</h1>
           <p className="text-muted-foreground mt-1">{t("immutableRecord")}</p>
         </div>
-        <Button 
-          variant="outline" 
-          onClick={() => refetch()} 
+        <Button
+          variant="outline"
+          onClick={() => refetch()}
           disabled={isVerifying}
           className="gap-2"
         >
-          {isVerifying ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
-          ) : (
-            <ShieldCheck className="w-4 h-4 text-green-600" />
-          )}
+          {isVerifying ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4 text-green-600" />}
           {isVerifying ? t("verifying") : t("verifyIntegrity")}
         </Button>
       </div>
 
       {verification && (
         <div className={`p-4 rounded-lg border flex items-center gap-3 ${
-          verification.isValid 
-            ? "bg-green-50 border-green-200 text-green-800" 
+          verification.isValid
+            ? "bg-green-50 border-green-200 text-green-800"
             : "bg-red-50 border-red-200 text-red-800"
         }`}>
-          {verification.isValid ? (
-            <ShieldCheck className="w-5 h-5" />
-          ) : (
-            <AlertTriangle className="w-5 h-5" />
-          )}
+          {verification.isValid ? <ShieldCheck className="w-5 h-5" /> : <AlertTriangle className="w-5 h-5" />}
           <div>
             <p className="font-semibold">
               {verification.isValid ? t("blockchainVerified") : t("tamperingDetected")}
@@ -76,10 +113,12 @@ export default function PublicLedger() {
         </div>
       )}
 
+      {/* Blockchain visualizer */}
       <div className="bg-gray-50/50 p-6 rounded-xl border">
         <BlockchainVisualizer reports={reports || []} />
       </div>
 
+      {/* Raw ledger table */}
       <div className="mt-8">
         <h2 className="text-xl font-serif font-bold mb-4">{t("rawLedgerData")}</h2>
         <div className="bg-white border rounded-lg overflow-hidden shadow-sm">
@@ -90,7 +129,9 @@ export default function PublicLedger() {
                 <th className="p-4 font-medium text-muted-foreground uppercase tracking-wider text-[10px]">{t("timestampLabel")}</th>
                 <th className="p-4 font-medium text-muted-foreground uppercase tracking-wider text-[10px]">{t("typeLabel")}</th>
                 <th className="p-4 font-medium text-muted-foreground uppercase tracking-wider text-[10px]">{t("areaLabel")}</th>
+                <th className="p-4 font-medium text-muted-foreground uppercase tracking-wider text-[10px]">Budget</th>
                 <th className="p-4 font-medium text-muted-foreground uppercase tracking-wider text-[10px]">{t("status")}</th>
+                <th className="p-4 font-medium text-muted-foreground uppercase tracking-wider text-[10px]">Progress</th>
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -105,9 +146,25 @@ export default function PublicLedger() {
                   </td>
                   <td className="p-4 text-foreground/70">{report.area}</td>
                   <td className="p-4">
+                    {report.budget ? (
+                      <span className="font-mono font-bold text-primary">${report.budget.toLocaleString()}</span>
+                    ) : (
+                      <span className="text-muted-foreground/40 text-xs">—</span>
+                    )}
+                  </td>
+                  <td className="p-4">
                     <Badge variant="outline" className={`${statusColors[report.status] || "bg-gray-100"} border-none shadow-sm`}>
                       {report.status}
                     </Badge>
+                  </td>
+                  <td className="p-4">
+                    {report.progressNote ? (
+                      <span className="text-xs text-teal-700 bg-teal-50 px-2 py-1 rounded border border-teal-100 max-w-[160px] truncate block" title={report.progressNote}>
+                        {report.progressNote}
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground/40 text-xs">—</span>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -115,6 +172,248 @@ export default function PublicLedger() {
           </table>
         </div>
       </div>
+
+      {/* Bids Ledger */}
+      <div>
+        <h2 className="text-xl font-serif font-bold mb-4 flex items-center gap-2">
+          <Gavel className="w-5 h-5 text-primary" />
+          Contractor Bids Ledger
+        </h2>
+        <p className="text-sm text-muted-foreground mb-4">
+          All bids submitted by contractors are recorded here for public transparency.
+        </p>
+
+        {/* Render bids per report that has them */}
+        <ReportBidsTables reports={(reports || []).filter(r => r.budget && r.status !== "Admin Verified" && r.status !== "Report Sent" && r.status !== "Received")} />
+      </div>
+
+      {/* Activity timeline */}
+      <div>
+        <h2 className="text-xl font-serif font-bold mb-4">Blockchain Activity Timeline</h2>
+        <div className="space-y-2">
+          {ledgerEvents.map((event) => (
+            <div key={event.id} className="flex items-start gap-4 p-4 bg-white border rounded-lg hover:bg-gray-50 transition-colors">
+              <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
+                event.type === "bid_submitted" ? "bg-amber-100 text-amber-700" :
+                event.type === "contractor_assigned" ? "bg-green-100 text-green-700" :
+                event.type === "budget_allocated" ? "bg-primary/10 text-primary" :
+                event.type === "progress_update" ? "bg-teal-100 text-teal-700" :
+                event.type === "feedback" ? "bg-blue-100 text-blue-700" :
+                "bg-gray-100 text-gray-600"
+              }`}>
+                {event.type === "bid_submitted" && <Gavel className="w-4 h-4" />}
+                {event.type === "contractor_assigned" && <ShieldCheck className="w-4 h-4" />}
+                {event.type === "budget_allocated" && <DollarSign className="w-4 h-4" />}
+                {event.type === "progress_update" && <ClipboardList className="w-4 h-4" />}
+                {event.type === "feedback" && <User className="w-4 h-4" />}
+                {event.type === "report_status" && <ShieldCheck className="w-4 h-4" />}
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <p className="text-sm font-semibold">{event.description}</p>
+                  <span className="text-[10px] font-mono text-muted-foreground whitespace-nowrap">
+                    {format(event.timestamp, "MMM d, HH:mm")}
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  <span className="font-mono text-primary">#{event.reportId}</span>
+                  {" · "}{event.reportType} · {event.area}
+                  {event.amount && <span className="font-mono font-bold text-primary ml-2">${event.amount.toLocaleString()}</span>}
+                </p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
+}
+
+function ReportBidsTables({ reports }: { reports: Report[] }) {
+  if (reports.length === 0) {
+    return (
+      <div className="text-center py-10 bg-gray-50 rounded-xl border-2 border-dashed">
+        <Gavel className="w-8 h-8 text-muted-foreground/30 mx-auto mb-2" />
+        <p className="text-muted-foreground text-sm">No contracts published to marketplace yet</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {reports.map(report => (
+        <ReportBidsTable key={report.id} report={report} />
+      ))}
+    </div>
+  );
+}
+
+function ReportBidsTable({ report }: { report: Report }) {
+  const { data: bids, isLoading } = useBidsForReport(report.id);
+
+  if (isLoading) return (
+    <div className="h-16 flex items-center justify-center bg-gray-50 rounded-lg border">
+      <Loader2 className="w-4 h-4 animate-spin text-primary" />
+    </div>
+  );
+
+  const bidList = bids as any[] | undefined;
+
+  return (
+    <div className="bg-white border rounded-xl overflow-hidden shadow-sm">
+      <div className="p-4 bg-gray-50 border-b flex items-center justify-between">
+        <div>
+          <span className="font-mono text-primary font-bold text-sm">#{report.id}</span>
+          <span className="mx-2 text-gray-300">·</span>
+          <span className="font-semibold text-sm">{report.complaintType}</span>
+          <span className="mx-2 text-gray-300">·</span>
+          <span className="text-muted-foreground text-sm">{report.area}</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <Badge variant="outline" className={`${
+            {"Budget Allocated": "bg-red-100 text-red-800 border-red-200",
+             "Contractor Selected": "bg-amber-100 text-amber-800 border-amber-200",
+             "Work Started": "bg-teal-100 text-teal-800 border-teal-200",
+             "Work Completed": "bg-fuchsia-100 text-fuchsia-800 border-fuchsia-200"}[report.status] || "bg-gray-100"
+          } border text-[11px] font-bold`}>
+            {report.status}
+          </Badge>
+          <span className="font-mono text-primary font-bold text-sm">${report.budget?.toLocaleString()}</span>
+        </div>
+      </div>
+
+      {!bidList || bidList.length === 0 ? (
+        <div className="p-6 text-center text-sm text-muted-foreground">
+          No bids submitted yet
+        </div>
+      ) : (
+        <table className="w-full text-sm">
+          <thead className="border-b bg-gray-50/50">
+            <tr>
+              <th className="p-3 text-left font-semibold text-muted-foreground text-[10px] uppercase tracking-wider">Contractor</th>
+              <th className="p-3 text-left font-semibold text-muted-foreground text-[10px] uppercase tracking-wider">Bid Amount</th>
+              <th className="p-3 text-left font-semibold text-muted-foreground text-[10px] uppercase tracking-wider">Timeline</th>
+              <th className="p-3 text-left font-semibold text-muted-foreground text-[10px] uppercase tracking-wider">Notes</th>
+              <th className="p-3 text-left font-semibold text-muted-foreground text-[10px] uppercase tracking-wider">Status</th>
+              <th className="p-3 text-left font-semibold text-muted-foreground text-[10px] uppercase tracking-wider">Submitted</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {bidList.map((bid: any) => (
+              <tr key={bid.id} className={`hover:bg-gray-50 transition-colors ${bid.status === "accepted" ? "bg-green-50/40" : bid.status === "rejected" ? "opacity-60" : ""}`}>
+                <td className="p-3">
+                  <div className="flex items-center gap-2">
+                    <div className="w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center">
+                      <User className="w-3 h-3 text-primary" />
+                    </div>
+                    <div>
+                      <p className="font-semibold text-xs">{bid.contractorName}</p>
+                      {bid.contractorEmail && <p className="text-[10px] text-muted-foreground">{bid.contractorEmail}</p>}
+                    </div>
+                  </div>
+                </td>
+                <td className="p-3">
+                  <span className="font-mono font-bold text-primary">${bid.bidAmount.toLocaleString()}</span>
+                  {report.budget && bid.bidAmount <= report.budget && (
+                    <span className="text-[10px] text-green-600 block font-semibold">
+                      {Math.round(((report.budget - bid.bidAmount) / report.budget) * 100)}% under
+                    </span>
+                  )}
+                </td>
+                <td className="p-3 font-mono text-sm">{bid.completionTime}</td>
+                <td className="p-3 max-w-[160px]">
+                  {bid.notes ? (
+                    <span className="text-xs text-foreground/70 italic truncate block" title={bid.notes}>"{bid.notes}"</span>
+                  ) : (
+                    <span className="text-muted-foreground/40 text-xs">—</span>
+                  )}
+                </td>
+                <td className="p-3">
+                  <Badge className={`${bidStatusStyles[bid.status]} border-none text-[10px] font-bold capitalize`}>
+                    {bid.status}
+                  </Badge>
+                </td>
+                <td className="p-3 text-muted-foreground text-xs whitespace-nowrap">
+                  {format(new Date(bid.timestamp), "MMM d, HH:mm")}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
+function buildLedgerEvents(reports: Report[]): LedgerEvent[] {
+  const events: LedgerEvent[] = [];
+
+  for (const report of reports) {
+    // Report submitted
+    events.push({
+      id: `report-${report.id}-submitted`,
+      type: "report_status",
+      timestamp: new Date(report.timestamp),
+      reportId: report.id,
+      reportType: report.complaintType,
+      area: report.area,
+      description: `New civic issue reported: ${report.complaintType}`,
+    });
+
+    // Budget allocated
+    if (report.budget && (report.status === "Budget Allocated" || report.status === "Contractor Selected" || report.status === "Work Started" || report.status === "Work Completed" || report.status === "Feedback Submitted")) {
+      events.push({
+        id: `report-${report.id}-budget`,
+        type: "budget_allocated",
+        timestamp: new Date(new Date(report.timestamp).getTime() + 1000 * 60),
+        reportId: report.id,
+        reportType: report.complaintType,
+        area: report.area,
+        description: `Admin allocated budget and published to marketplace`,
+        amount: report.budget,
+      });
+    }
+
+    // Contractor selected
+    if (report.contractorId && (report.status === "Contractor Selected" || report.status === "Work Started" || report.status === "Work Completed" || report.status === "Feedback Submitted")) {
+      events.push({
+        id: `report-${report.id}-assigned`,
+        type: "contractor_assigned",
+        timestamp: new Date(new Date(report.timestamp).getTime() + 1000 * 60 * 2),
+        reportId: report.id,
+        reportType: report.complaintType,
+        area: report.area,
+        description: `Contractor bid accepted — contractor assigned to project`,
+        amount: report.budget ?? undefined,
+      });
+    }
+
+    // Progress update
+    if (report.progressNote) {
+      events.push({
+        id: `report-${report.id}-progress`,
+        type: "progress_update",
+        timestamp: new Date(new Date(report.timestamp).getTime() + 1000 * 60 * 3),
+        reportId: report.id,
+        reportType: report.complaintType,
+        area: report.area,
+        description: `Progress update: ${report.progressNote}`,
+      });
+    }
+
+    // Citizen feedback
+    if (report.citizenRating) {
+      events.push({
+        id: `report-${report.id}-feedback`,
+        type: "feedback",
+        timestamp: new Date(new Date(report.timestamp).getTime() + 1000 * 60 * 4),
+        reportId: report.id,
+        reportType: report.complaintType,
+        area: report.area,
+        description: `Citizen rated work: ${report.citizenRating}/5 stars`,
+      });
+    }
+  }
+
+  return events.sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
 }

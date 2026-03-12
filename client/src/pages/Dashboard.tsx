@@ -1,16 +1,88 @@
 import { useCurrentUser } from "@/hooks/use-user-profile";
-import { useReports, useMyReports } from "@/hooks/use-reports";
+import { useReports, useMyReports, useMyBids } from "@/hooks/use-reports";
 import { ReportCard } from "@/components/ReportCard";
 import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
-import { Plus, Loader2, Filter, X } from "lucide-react";
+import { Plus, Loader2, Filter, X, Gavel, Hourglass, CheckCircle2, AlertCircle } from "lucide-react";
 import { AssignContractorDialog } from "@/components/AssignContractorDialog";
 import { useState, useMemo } from "react";
 import { Report } from "@shared/schema";
 import { AdminAnalytics } from "@/components/AdminAnalytics";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { format } from "date-fns";
+
+const BID_STATUS_STYLES: Record<string, string> = {
+  pending: "bg-amber-50 border-amber-200 text-amber-800",
+  accepted: "bg-green-50 border-green-200 text-green-800",
+  rejected: "bg-red-50 border-red-200 text-red-600",
+};
+
+const BID_STATUS_ICON: Record<string, React.ReactNode> = {
+  pending: <Hourglass className="w-3.5 h-3.5" />,
+  accepted: <CheckCircle2 className="w-3.5 h-3.5" />,
+  rejected: <AlertCircle className="w-3.5 h-3.5" />,
+};
+
+function ContractorBidsSection() {
+  const { data: myBids, isLoading } = useMyBids();
+
+  if (isLoading) return null;
+  if (!myBids || (myBids as any[]).length === 0) return null;
+
+  return (
+    <div>
+      <h2 className="text-xl font-serif font-semibold mb-4 flex items-center gap-2">
+        <Gavel className="w-5 h-5 text-primary" />
+        My Submitted Bids
+      </h2>
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        {(myBids as any[]).map((bid: any) => (
+          <div
+            key={bid.id}
+            className={`rounded-xl border p-4 space-y-3 ${BID_STATUS_STYLES[bid.status]}`}
+            data-testid={`my-bid-card-${bid.id}`}
+          >
+            <div className="flex items-center justify-between">
+              <Badge className={`text-[10px] font-bold flex items-center gap-1 border ${BID_STATUS_STYLES[bid.status]}`}>
+                {BID_STATUS_ICON[bid.status]}
+                {bid.status === "pending" ? "Under Review" :
+                 bid.status === "accepted" ? "Bid Accepted!" : "Not Selected"}
+              </Badge>
+              <span className="text-[10px] font-mono text-muted-foreground">
+                {format(new Date(bid.timestamp), "MMM d, HH:mm")}
+              </span>
+            </div>
+
+            <div>
+              <p className="font-serif font-bold text-sm">{bid.report?.complaintType}</p>
+              <p className="text-xs text-muted-foreground">{bid.report?.area}</p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">Your Bid</span>
+                <span className="font-mono font-bold text-base">${bid.bidAmount.toLocaleString()}</span>
+              </div>
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">Timeline</span>
+                <span className="font-mono font-bold">{bid.completionTime}</span>
+              </div>
+            </div>
+
+            {bid.status === "accepted" && (
+              <p className="text-xs font-semibold text-green-700">
+                Your bid was selected! Check your active contracts below.
+              </p>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export default function Dashboard() {
   const { data: userData, isLoading: isUserLoading } = useCurrentUser();
@@ -23,12 +95,8 @@ export default function Dashboard() {
   const [selectedReport, setSelectedReport] = useState<Report | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [filters, setFilters] = useState({
-    category: 'all',
-    severity: 'all',
-    status: 'all',
-    dateSort: 'recent',
-    budgetMin: 0,
-    budgetMax: 1000000
+    category: 'all', severity: 'all', status: 'all', dateSort: 'recent',
+    budgetMin: 0, budgetMax: 1000000
   });
 
   if (isUserLoading) {
@@ -40,23 +108,22 @@ export default function Dashboard() {
   }
 
   const isLoading = role === "admin" ? isAllLoading : isMyLoading;
-  const baseReports = role === "admin" ? allReports : (role === "contractor" ? allReports?.filter(r => (r.status === "Admin Verified" && !r.contractorId) || r.contractorId === userData?.user?.id) : myReports);
 
-  const categories = useMemo(() => {
-    if (!baseReports) return [];
-    const unique = Array.from(new Set(baseReports.map(r => r.complaintType)));
-    return unique.sort();
-  }, [baseReports]);
+  // Contractor: show only their active/assigned work in the main report grid
+  const baseReports = useMemo(() => {
+    if (role === "admin") return allReports;
+    if (role === "contractor") {
+      const userId = userData?.user?.id;
+      return allReports?.filter(r => r.contractorId === userId);
+    }
+    return myReports;
+  }, [role, allReports, myReports, userData]);
 
-  const statuses = useMemo(() => {
-    if (!baseReports) return [];
-    const unique = Array.from(new Set(baseReports.map(r => r.status)));
-    return unique.sort();
-  }, [baseReports]);
+  const categories = useMemo(() => Array.from(new Set((baseReports || []).map(r => r.complaintType))).sort(), [baseReports]);
+  const statuses = useMemo(() => Array.from(new Set((baseReports || []).map(r => r.status))).sort(), [baseReports]);
 
   const filteredReports = useMemo(() => {
     if (!baseReports) return [];
-    
     let filtered = baseReports.filter(report => {
       const matchCategory = filters.category === 'all' || report.complaintType === filters.category;
       const matchSeverity = filters.severity === 'all' ||
@@ -65,16 +132,13 @@ export default function Dashboard() {
         (filters.severity === 'low' && report.severityScore <= 35);
       const matchStatus = filters.status === 'all' || report.status === filters.status;
       const matchBudget = (report.budget || 0) >= filters.budgetMin && (report.budget || 0) <= filters.budgetMax;
-      
       return matchCategory && matchSeverity && matchStatus && matchBudget;
     });
-
     if (filters.dateSort === 'recent') {
       filtered.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
     } else {
       filtered.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
     }
-
     return filtered;
   }, [baseReports, filters]);
 
@@ -93,17 +157,17 @@ export default function Dashboard() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-serif font-bold text-gray-900">
-            {role === "admin" ? t("adminDashboard") : 
-             role === "contractor" ? t("contractorWorkspace") : 
+            {role === "admin" ? t("adminDashboard") :
+             role === "contractor" ? t("contractorWorkspace") :
              t("myReports")}
           </h1>
           <p className="text-muted-foreground mt-1">
-            {role === "admin" ? t("adminSubtitle") : 
-             role === "contractor" ? t("contractorSubtitle") : 
+            {role === "admin" ? t("adminSubtitle") :
+             role === "contractor" ? "Your active contracts and submitted bids" :
              t("citizenSubtitle")}
           </p>
         </div>
-        
+
         {role === "citizen" && (
           <Link href="/create-report">
             <Button className="gap-2 shadow-lg shadow-primary/20 hover:shadow-primary/30 transition-all">
@@ -112,13 +176,14 @@ export default function Dashboard() {
             </Button>
           </Link>
         )}
-        
+
         {role === "contractor" && (
-           <Link href="/contracts">
-             <Button variant="outline" className="gap-2">
-               {t("browseOpenContracts")}
-             </Button>
-           </Link>
+          <Link href="/contracts">
+            <Button className="gap-2 shadow-lg shadow-primary/20">
+              <Gavel className="w-4 h-4" />
+              Browse & Bid on Contracts
+            </Button>
+          </Link>
         )}
       </div>
 
@@ -129,12 +194,17 @@ export default function Dashboard() {
         </div>
       )}
 
+      {/* Contractor: Bids section */}
+      {role === "contractor" && <ContractorBidsSection />}
+
       <div>
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
           <h2 className="text-xl font-serif font-semibold">
-            {role === "admin" ? t("reports") : t("activeItems")}
+            {role === "admin" ? t("reports") :
+             role === "contractor" ? "My Active Contracts" :
+             t("activeItems")}
           </h2>
-          
+
           {role === "admin" && (
             <Button
               variant={showFilters ? "default" : "outline"}
@@ -153,23 +223,11 @@ export default function Dashboard() {
             <CardHeader className="pb-3">
               <div className="flex justify-between items-center">
                 <CardTitle className="text-base">{t("advancedFilters")}</CardTitle>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setFilters({
-                      category: 'all',
-                      severity: 'all',
-                      status: 'all',
-                      dateSort: 'recent',
-                      budgetMin: 0,
-                      budgetMax: 1000000
-                    });
-                    setShowFilters(false);
-                  }}
-                >
-                  <X className="w-4 h-4 mr-1" />
-                  {t("clearAll")}
+                <Button variant="ghost" size="sm" onClick={() => {
+                  setFilters({ category: 'all', severity: 'all', status: 'all', dateSort: 'recent', budgetMin: 0, budgetMax: 1000000 });
+                  setShowFilters(false);
+                }}>
+                  <X className="w-4 h-4 mr-1" /> {t("clearAll")}
                 </Button>
               </div>
             </CardHeader>
@@ -178,24 +236,17 @@ export default function Dashboard() {
                 <div className="space-y-2">
                   <label className="text-sm font-medium">{t("category")}</label>
                   <Select value={filters.category} onValueChange={(v) => setFilters(f => ({ ...f, category: v }))}>
-                    <SelectTrigger className="bg-white">
-                      <SelectValue placeholder={t("allCategories")} />
-                    </SelectTrigger>
+                    <SelectTrigger className="bg-white"><SelectValue placeholder={t("allCategories")} /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">{t("allCategories")}</SelectItem>
-                      {categories.map(cat => (
-                        <SelectItem key={cat} value={cat}>{cat}</SelectItem>
-                      ))}
+                      {categories.map(cat => <SelectItem key={cat} value={cat}>{cat}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
-
                 <div className="space-y-2">
                   <label className="text-sm font-medium">{t("severity")}</label>
                   <Select value={filters.severity} onValueChange={(v) => setFilters(f => ({ ...f, severity: v }))}>
-                    <SelectTrigger className="bg-white">
-                      <SelectValue placeholder={t("allSeverity")} />
-                    </SelectTrigger>
+                    <SelectTrigger className="bg-white"><SelectValue placeholder={t("allSeverity")} /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">{t("allSeverity")}</SelectItem>
                       <SelectItem value="high">{t("high")} ({">"}70)</SelectItem>
@@ -204,55 +255,37 @@ export default function Dashboard() {
                     </SelectContent>
                   </Select>
                 </div>
-
                 <div className="space-y-2">
                   <label className="text-sm font-medium">{t("status")}</label>
                   <Select value={filters.status} onValueChange={(v) => setFilters(f => ({ ...f, status: v }))}>
-                    <SelectTrigger className="bg-white">
-                      <SelectValue placeholder={t("allStatus")} />
-                    </SelectTrigger>
+                    <SelectTrigger className="bg-white"><SelectValue placeholder={t("allStatus")} /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">{t("allStatus")}</SelectItem>
-                      {statuses.map(status => (
-                        <SelectItem key={status} value={status}>{status}</SelectItem>
-                      ))}
+                      {statuses.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
-
                 <div className="space-y-2">
                   <label className="text-sm font-medium">{t("sortByDate")}</label>
                   <Select value={filters.dateSort} onValueChange={(v) => setFilters(f => ({ ...f, dateSort: v }))}>
-                    <SelectTrigger className="bg-white">
-                      <SelectValue placeholder={t("recentFirst")} />
-                    </SelectTrigger>
+                    <SelectTrigger className="bg-white"><SelectValue placeholder={t("recentFirst")} /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="recent">{t("recentFirst")}</SelectItem>
                       <SelectItem value="old">{t("oldestFirst")}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
-
                 <div className="space-y-2">
                   <label className="text-sm font-medium">{t("minBudget")}</label>
-                  <input
-                    type="number"
-                    value={filters.budgetMin}
+                  <input type="number" value={filters.budgetMin}
                     onChange={(e) => setFilters(f => ({ ...f, budgetMin: Number(e.target.value) }))}
-                    placeholder="0"
-                    className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
-                  />
+                    placeholder="0" className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-primary/20" />
                 </div>
-
                 <div className="space-y-2">
                   <label className="text-sm font-medium">{t("maxBudget")}</label>
-                  <input
-                    type="number"
-                    value={filters.budgetMax}
+                  <input type="number" value={filters.budgetMax}
                     onChange={(e) => setFilters(f => ({ ...f, budgetMax: Number(e.target.value) }))}
-                    placeholder="1000000"
-                    className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
-                  />
+                    placeholder="1000000" className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-primary/20" />
                 </div>
               </div>
               <p className="text-xs text-muted-foreground mt-4">
@@ -261,22 +294,33 @@ export default function Dashboard() {
             </CardContent>
           </Card>
         )}
-        
+
         {reports?.length === 0 ? (
           <div className="text-center py-12 bg-gray-50 rounded-xl border-2 border-dashed">
-            <p className="text-muted-foreground">{t("noReportsFound")}</p>
+            <p className="text-muted-foreground">
+              {role === "contractor"
+                ? "No active contracts yet. Go to the marketplace to find and bid on available contracts."
+                : t("noReportsFound")}
+            </p>
             {role === "citizen" && (
               <Link href="/create-report" className="text-primary font-medium hover:underline mt-2 inline-block">
                 {t("submitFirstReport")}
+              </Link>
+            )}
+            {role === "contractor" && (
+              <Link href="/contracts">
+                <Button variant="outline" className="mt-3 gap-2">
+                  <Gavel className="w-4 h-4" /> Browse Contracts
+                </Button>
               </Link>
             )}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
             {reports?.map((report: Report) => (
-              <ReportCard 
-                key={report.id} 
-                report={report} 
+              <ReportCard
+                key={report.id}
+                report={report}
                 userRole={role}
                 onAssignClick={() => setSelectedReport(report)}
               />
@@ -285,10 +329,10 @@ export default function Dashboard() {
         )}
       </div>
 
-      <AssignContractorDialog 
-        report={selectedReport} 
-        open={!!selectedReport} 
-        onOpenChange={(open) => !open && setSelectedReport(null)} 
+      <AssignContractorDialog
+        report={selectedReport}
+        open={!!selectedReport}
+        onOpenChange={(open) => !open && setSelectedReport(null)}
       />
     </div>
   );
