@@ -287,6 +287,30 @@ export function useAcceptBid() {
   });
 }
 
+export type TextTranslationResult = {
+  originalText: string;
+  language: string;
+  languageName: string;
+  translatedText: string;
+  alreadyEnglish: boolean;
+  translationStatus?: "ok" | "pending";
+};
+
+export function useTranslateText() {
+  return useMutation({
+    mutationFn: async (text: string): Promise<TextTranslationResult> => {
+      const res = await fetch("/api/reports/translate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text }),
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Translation failed");
+      return res.json();
+    },
+  });
+}
+
 export function useUpdateProgress() {
   const queryClient = useQueryClient();
   const { toast } = useToast();

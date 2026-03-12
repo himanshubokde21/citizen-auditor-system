@@ -164,13 +164,54 @@ export async function registerRoutes(
     }
   });
 
+  // ─── Standalone Text Translation ─────────────────────────────────────────────
+  // POST /api/reports/translate — detect language and translate any free-form text
+
+  app.post("/api/reports/translate", isAuthenticated, async (req: any, res) => {
+    try {
+      const { text } = req.body;
+      if (!text || typeof text !== "string" || !text.trim()) {
+        return res.status(400).json({ message: "text is required" });
+      }
+
+      const detectedLang = await detectLanguage(text.trim());
+      const langName = getLanguageName(detectedLang);
+
+      if (detectedLang === "en") {
+        return res.json({
+          originalText: text.trim(),
+          language: "en",
+          languageName: "English",
+          translatedText: text.trim(),
+          alreadyEnglish: true,
+        });
+      }
+
+      let translatedText = text.trim();
+      let translationStatus: "ok" | "pending" = "ok";
+      try {
+        translatedText = await translateText(text.trim(), "English");
+      } catch {
+        translationStatus = "pending";
+      }
+
+      return res.json({
+        originalText: text.trim(),
+        language: detectedLang,
+        languageName: langName,
+        translatedText,
+        alreadyEnglish: false,
+        translationStatus,
+      });
+    } catch {
+      res.status(500).json({ message: "Translation failed" });
+    }
+  });
+
   // ─── AI Translation ──────────────────────────────────────────────────────────
 
   app.post("/api/reports/:id/translate", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
-      const profile = await storage.getUserProfile(userId);
-      if (!profile || profile.role !== "admin") return res.status(403).json({ message: "Admin access required" });
 
       const report = await storage.getReport(Number(req.params.id));
       if (!report) return res.status(404).json({ message: "Report not found" });

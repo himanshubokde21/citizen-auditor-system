@@ -140,7 +140,10 @@ export function ReportCard({
 
   const handleTranslateClick = () => {
     setIsTranslationOpen(true);
-    if (!translationResult) translateReport();
+    // If cached DB data exists or we already have a result, use it directly
+    if (translationResult || initialTranslation) return;
+    // If no language data and report was never translated, trigger API
+    translateReport();
   };
 
   const handleFeedbackSubmit = () => {
@@ -378,20 +381,20 @@ export function ReportCard({
       </Dialog>
 
       <CardFooter className="pt-0 flex flex-col gap-2 justify-end border-t bg-gray-50/30 mt-auto p-4 group-hover:bg-gray-50/50 transition-colors">
+        {/* ─── AI Translation — visible to all roles ────────────── */}
+        <Button
+          size="sm"
+          variant="outline"
+          className="w-full font-semibold border-primary/30 text-primary hover:bg-primary/5"
+          onClick={handleTranslateClick}
+          disabled={isTranslating}
+          data-testid={`button-ai-translate-${report.id}`}
+        >
+          {isTranslating ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <Languages className="w-3.5 h-3.5 mr-1.5" />}
+          View Translation
+        </Button>
+
         {/* ─── Admin actions ───────────────────────────────────── */}
-        {userRole === "admin" && (
-          <Button
-            size="sm"
-            variant="outline"
-            className="w-full font-semibold border-primary/30 text-primary hover:bg-primary/5"
-            onClick={handleTranslateClick}
-            disabled={isTranslating}
-            data-testid={`button-ai-translate-${report.id}`}
-          >
-            {isTranslating ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <Languages className="w-3.5 h-3.5 mr-1.5" />}
-            AI Translation
-          </Button>
-        )}
 
         {userRole === "admin" && report.status === "Report Sent" && (
           <Button size="sm" className="w-full font-bold" onClick={() => handleStatusChange("Received")} disabled={isUpdating}>
