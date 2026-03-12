@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   Map as MapIcon,
   Menu,
+  BarChart2,
 } from "lucide-react";
 import { useState } from "react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
@@ -68,6 +69,7 @@ export function Layout({ children }: { children: ReactNode }) {
           <NavLink href="/contracts" icon={Briefcase}>{t("findContracts")}</NavLink>
         )}
         
+        <NavLink href="/transparency" icon={BarChart2}>Transparency Analytics</NavLink>
         <NavLink href="/public-ledger" icon={ShieldCheck}>{t("publicLedger")}</NavLink>
       </nav>
 

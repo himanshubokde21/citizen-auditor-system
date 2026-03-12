@@ -11,6 +11,7 @@ Key features:
 - **AI-assisted** report generation using Google Gemini API
 - **Blockchain visualization** with SHA-256 hash chaining for immutability
 - **Public ledger** for transparent audit trail with integrity verification
+- **Transparency Analytics Dashboard** — public dashboard showing government project performance with budget inflation %, delay days, contractor/admin stats, filters, and color-coded risk indicators
 
 ## User Preferences
 
@@ -46,6 +47,7 @@ The frontend lives in `client/src/` with pages in `pages/`, reusable components 
   - `sessions` - Session storage (required for Replit Auth)
   - `user_profiles` - Role assignment (citizen/contractor/admin)
   - `reports` - Civic reports with blockchain fields (previousHash, currentHash), AI fields (aiSummary, severityScore), status tracking, contractor assignment, and feedback
+  - `transparency_projects` - Government project records for the Transparency Analytics Dashboard (estimated/final budgets, dates, contractor/admin references)
   - `conversations` / `messages` - Chat/AI conversation storage
 
 ### Shared Code Pattern

@@ -292,6 +292,32 @@ export async function registerRoutes(
     }
   });
 
+  // ─── Transparency Analytics ──────────────────────────────────────────────────
+
+  app.get("/api/transparency/projects", isAuthenticated, async (_req, res) => {
+    try {
+      res.json(await storage.getTransparencyProjects());
+    } catch {
+      res.status(500).json({ message: "Failed to fetch transparency projects" });
+    }
+  });
+
+  app.get("/api/transparency/contractors", isAuthenticated, async (_req, res) => {
+    try {
+      res.json(await storage.getTransparencyContractorStats());
+    } catch {
+      res.status(500).json({ message: "Failed to fetch contractor stats" });
+    }
+  });
+
+  app.get("/api/transparency/admins", isAuthenticated, async (_req, res) => {
+    try {
+      res.json(await storage.getTransparencyAdminStats());
+    } catch {
+      res.status(500).json({ message: "Failed to fetch admin stats" });
+    }
+  });
+
   // ─── Blockchain Verification ──────────────────────────────────────────────────
 
   app.get(api.reports.verifyBlockchain.path, async (_req, res) => {

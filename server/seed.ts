@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { userProfiles, reports } from "@shared/schema";
+import { userProfiles, reports, transparencyProjects } from "@shared/schema";
 import { users } from "@shared/models/auth";
 import { eq } from "drizzle-orm";
 import crypto from "crypto";
@@ -202,6 +202,133 @@ export async function seedDatabase() {
     });
 
     lastHash = currentHash;
+  }
+
+  // -------------------------------
+  // 5️⃣ Transparency Projects Seed
+  // -------------------------------
+
+  const [existingTp] = await db.select().from(transparencyProjects).limit(1);
+  if (!existingTp) {
+    const admin = createdUsers[2];
+    const contractorUser = createdUsers[1];
+
+    const demoProjects = [
+      {
+        projectName: "Shastri Nagar Road Repair",
+        department: "Public Works",
+        contractorId: contractorUser.id!,
+        adminId: admin.id!,
+        estimatedBudget: 800000,
+        finalCost: 1040000,
+        startDate: "2024-01-15",
+        expectedCompletionDate: "2024-03-15",
+        actualCompletionDate: "2024-04-20",
+      },
+      {
+        projectName: "Goregaon Pothole Restoration",
+        department: "Municipal Engineering",
+        contractorId: contractorUser.id!,
+        adminId: admin.id!,
+        estimatedBudget: 350000,
+        finalCost: 360000,
+        startDate: "2024-02-01",
+        expectedCompletionDate: "2024-03-01",
+        actualCompletionDate: "2024-03-05",
+      },
+      {
+        projectName: "Rohini Pipeline Burst Repair",
+        department: "Water Supply",
+        contractorId: contractorUser.id!,
+        adminId: admin.id!,
+        estimatedBudget: 500000,
+        finalCost: 750000,
+        startDate: "2024-03-01",
+        expectedCompletionDate: "2024-04-01",
+        actualCompletionDate: "2024-05-15",
+      },
+      {
+        projectName: "Bellandur Waste Management",
+        department: "Sanitation",
+        contractorId: contractorUser.id!,
+        adminId: admin.id!,
+        estimatedBudget: 250000,
+        finalCost: 255000,
+        startDate: "2024-04-10",
+        expectedCompletionDate: "2024-05-08",
+        actualCompletionDate: "2024-05-10",
+      },
+      {
+        projectName: "Banjara Hills Street Light Upgrade",
+        department: "Electrical",
+        contractorId: contractorUser.id!,
+        adminId: admin.id!,
+        estimatedBudget: 45000,
+        finalCost: 47000,
+        startDate: "2024-05-01",
+        expectedCompletionDate: "2024-05-08",
+        actualCompletionDate: "2024-05-07",
+      },
+      {
+        projectName: "Adyar Drainage Restoration",
+        department: "Sanitation",
+        contractorId: contractorUser.id!,
+        adminId: admin.id!,
+        estimatedBudget: 120000,
+        finalCost: 195000,
+        startDate: "2024-06-01",
+        expectedCompletionDate: "2024-06-15",
+        actualCompletionDate: "2024-08-01",
+      },
+      {
+        projectName: "Victoria Memorial Bench Repair",
+        department: "Parks & Recreation",
+        contractorId: contractorUser.id!,
+        adminId: admin.id!,
+        estimatedBudget: 15000,
+        finalCost: 14500,
+        startDate: "2024-07-01",
+        expectedCompletionDate: "2024-07-04",
+        actualCompletionDate: "2024-07-03",
+      },
+      {
+        projectName: "Shaniwar Wada Graffiti Removal",
+        department: "Heritage Conservation",
+        contractorId: contractorUser.id!,
+        adminId: admin.id!,
+        estimatedBudget: 8000,
+        finalCost: 9200,
+        startDate: "2024-08-05",
+        expectedCompletionDate: "2024-08-07",
+        actualCompletionDate: "2024-08-09",
+      },
+      {
+        projectName: "Delhi Metro Footpath Widening",
+        department: "Urban Development",
+        contractorId: contractorUser.id!,
+        adminId: admin.id!,
+        estimatedBudget: 1200000,
+        finalCost: null,
+        startDate: "2024-09-01",
+        expectedCompletionDate: "2025-03-01",
+        actualCompletionDate: null,
+      },
+      {
+        projectName: "Mumbai Coastal Road Lighting",
+        department: "Electrical",
+        contractorId: contractorUser.id!,
+        adminId: admin.id!,
+        estimatedBudget: 2500000,
+        finalCost: null,
+        startDate: "2024-10-01",
+        expectedCompletionDate: "2025-06-01",
+        actualCompletionDate: null,
+      },
+    ];
+
+    for (const p of demoProjects) {
+      await db.insert(transparencyProjects).values(p as any);
+    }
   }
 
   console.log("Database seeding completed.");
