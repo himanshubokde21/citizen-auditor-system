@@ -19,11 +19,13 @@ import {
   TrendingUp,
   Activity
 } from "lucide-react";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 const COLORS = ['#3b82f6', '#cc3b86', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ee7cff'];
 
 export function AdminAnalytics({ reports }: { reports: Report[] }) {
-  // 1. Status Distribution
+  const { t } = useLanguage();
+
   const statusCounts = reports.reduce((acc, curr) => {
     acc[curr.status] = (acc[curr.status] || 0) + 1;
     return acc;
@@ -31,7 +33,6 @@ export function AdminAnalytics({ reports }: { reports: Report[] }) {
 
   const statusData = Object.entries(statusCounts).map(([name, value]) => ({ name, value }));
 
-  // 2. Severity by Type
   const severityByType = reports.reduce((acc, curr) => {
     if (!acc[curr.complaintType]) {
       acc[curr.complaintType] = { total: 0, count: 0 };
@@ -46,8 +47,6 @@ export function AdminAnalytics({ reports }: { reports: Report[] }) {
     avgSeverity: Math.round(total / count)
   }));
 
-  // 3. Key Metrics
-  const totalBudget = reports.reduce((sum, r) => sum + (r.budget || 0), 0);
   const completedReports = reports.filter(r => r.status === "Work Completed" || r.status === "Feedback Submitted").length;
   const activeProjects = reports.filter(r => ["Budget Allocated", "Contractor Selected", "Work Started"].includes(r.status)).length;
   const avgSeverity = reports.length > 0 
@@ -56,48 +55,47 @@ export function AdminAnalytics({ reports }: { reports: Report[] }) {
 
   return (
     <div className="space-y-8 animate-in fade-in duration-700">
-      {/* Metric Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="hover:shadow-md transition-shadow border-t-4 border-t-muted">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Reports</CardTitle>
+            <CardTitle className="text-sm font-medium">{t("totalReports")}</CardTitle>
             <AlertCircle className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{reports.length}</div>
-            <p className="text-xs text-muted-foreground mt-1">Across all categories</p>
+            <p className="text-xs text-muted-foreground mt-1">{t("acrossAllCategories")}</p>
           </CardContent>
         </Card>
         <Card className="hover:shadow-md transition-shadow border-t-4 border-t-green-500">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Completed</CardTitle>
+            <CardTitle className="text-sm font-medium">{t("completedLabel")}</CardTitle>
             <CheckCircle2 className="h-4 w-4 text-green-500" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{completedReports}</div>
             <p className="text-xs text-muted-foreground mt-1">
-              {reports.length > 0 ? Math.round((completedReports / reports.length) * 100) : 0}% success rate
+              {reports.length > 0 ? Math.round((completedReports / reports.length) * 100) : 0}% {t("successRate")}
             </p>
           </CardContent>
         </Card>
         <Card className="hover:shadow-md transition-shadow border-t-4 border-t-blue-500">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Active Projects</CardTitle>
+            <CardTitle className="text-sm font-medium">{t("activeProjectsCard")}</CardTitle>
             <Clock className="h-4 w-4 text-blue-500" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{activeProjects}</div>
-            <p className="text-xs text-muted-foreground mt-1">In progress or published</p>
+            <p className="text-xs text-muted-foreground mt-1">{t("inProgressPublished")}</p>
           </CardContent>
         </Card>
         <Card className="hover:shadow-md transition-shadow border-t-4 border-t-orange-500">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Avg Severity</CardTitle>
+            <CardTitle className="text-sm font-medium">{t("avgSeverityLabel")}</CardTitle>
             <TrendingUp className="h-4 w-4 text-orange-500" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{avgSeverity}/100</div>
-            <p className="text-xs text-muted-foreground mt-1">Priority index</p>
+            <p className="text-xs text-muted-foreground mt-1">{t("priorityIndex")}</p>
           </CardContent>
         </Card>
       </div>
@@ -106,7 +104,7 @@ export function AdminAnalytics({ reports }: { reports: Report[] }) {
         <Card className="shadow-sm">
           <CardHeader className="border-b bg-gray-50/50">
             <CardTitle className="text-base font-serif flex items-center gap-2">
-              <Activity className="w-4 h-4 text-primary" /> Workflow Status
+              <Activity className="w-4 h-4 text-primary" /> {t("workflowStatus")}
             </CardTitle>
           </CardHeader>
           <CardContent className="h-[300px]">
@@ -132,10 +130,9 @@ export function AdminAnalytics({ reports }: { reports: Report[] }) {
           </CardContent>
         </Card>
 
-        {/* Severity Chart */}
         <Card>
           <CardHeader>
-            <CardTitle className="text-base font-serif">Severity by Category</CardTitle>
+            <CardTitle className="text-base font-serif">{t("severityByCategory")}</CardTitle>
           </CardHeader>
           <CardContent className="h-[300px]">
             <ResponsiveContainer width="100%" height="100%">

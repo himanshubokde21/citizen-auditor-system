@@ -4,6 +4,7 @@ import { Loader2, ShieldCheck, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { format } from "date-fns";
 import { Badge } from "@/components/ui/badge";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 const statusColors: Record<string, string> = {
   "Report Sent": "bg-pink-100 text-pink-800",
@@ -17,6 +18,7 @@ const statusColors: Record<string, string> = {
 };
 
 export default function PublicLedger() {
+  const { t } = useLanguage();
   const { data: reports, isLoading } = useReports();
   const { data: verification, refetch, isFetching: isVerifying } = useBlockchainVerification();
 
@@ -32,10 +34,8 @@ export default function PublicLedger() {
     <div className="space-y-8">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-serif font-bold text-gray-900">Public Transparency Ledger</h1>
-          <p className="text-muted-foreground mt-1">
-            Immutable record of all civic complaints and resolutions. Verified by SHA-256 hash chaining.
-          </p>
+          <h1 className="text-3xl font-serif font-bold text-gray-900">{t("publicTransparencyLedger")}</h1>
+          <p className="text-muted-foreground mt-1">{t("immutableRecord")}</p>
         </div>
         <Button 
           variant="outline" 
@@ -48,7 +48,7 @@ export default function PublicLedger() {
           ) : (
             <ShieldCheck className="w-4 h-4 text-green-600" />
           )}
-          Verify Integrity
+          {isVerifying ? t("verifying") : t("verifyIntegrity")}
         </Button>
       </div>
 
@@ -65,11 +65,11 @@ export default function PublicLedger() {
           )}
           <div>
             <p className="font-semibold">
-              {verification.isValid ? "Blockchain Integrity Verified" : "Tampering Detected"}
+              {verification.isValid ? t("blockchainVerified") : t("tamperingDetected")}
             </p>
             {!verification.isValid && (
               <p className="text-sm mt-1">
-                Invalid blocks found at indices: {verification.invalidBlocks.join(", ")}
+                {t("invalidBlocksAt")} {verification.invalidBlocks.join(", ")}
               </p>
             )}
           </div>
@@ -81,16 +81,16 @@ export default function PublicLedger() {
       </div>
 
       <div className="mt-8">
-        <h2 className="text-xl font-serif font-bold mb-4">Raw Ledger Data</h2>
+        <h2 className="text-xl font-serif font-bold mb-4">{t("rawLedgerData")}</h2>
         <div className="bg-white border rounded-lg overflow-hidden shadow-sm">
           <table className="w-full text-sm text-left">
             <thead className="bg-gray-50 border-b">
               <tr>
-                <th className="p-4 font-medium text-muted-foreground uppercase tracking-wider text-[10px]">Block ID</th>
-                <th className="p-4 font-medium text-muted-foreground uppercase tracking-wider text-[10px]">Timestamp</th>
-                <th className="p-4 font-medium text-muted-foreground uppercase tracking-wider text-[10px]">Type</th>
-                <th className="p-4 font-medium text-muted-foreground uppercase tracking-wider text-[10px]">Area</th>
-                <th className="p-4 font-medium text-muted-foreground uppercase tracking-wider text-[10px]">Status</th>
+                <th className="p-4 font-medium text-muted-foreground uppercase tracking-wider text-[10px]">{t("blockId")}</th>
+                <th className="p-4 font-medium text-muted-foreground uppercase tracking-wider text-[10px]">{t("timestampLabel")}</th>
+                <th className="p-4 font-medium text-muted-foreground uppercase tracking-wider text-[10px]">{t("typeLabel")}</th>
+                <th className="p-4 font-medium text-muted-foreground uppercase tracking-wider text-[10px]">{t("areaLabel")}</th>
+                <th className="p-4 font-medium text-muted-foreground uppercase tracking-wider text-[10px]">{t("status")}</th>
               </tr>
             </thead>
             <tbody className="divide-y">

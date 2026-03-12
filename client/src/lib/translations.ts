@@ -60,9 +60,12 @@ export type TranslationKey =
   // Contract Marketplace
   | "civicContractMarketplace" | "browseAndClaim" | "noOpenContracts"
   | "openForBids" | "proposedBudget" | "durationLabel" | "requiredSkills"
-  | "claimContract" | "flexible" | "generalLabel";
+  | "claimContract" | "flexible" | "generalLabel"
+  // Geo Map
+  | "geoLocationMap" | "realtimeVisualization" | "refresh" | "markers"
+  | "heatmap" | "filtersLabel" | "allStatuses" | "updatingMap" | "complaintsShown";
 
-export type Translations = Record<TranslationKey, string>;
+export type Translations = Partial<Record<TranslationKey, string>>;
 
 const t: Record<string, Translations> = {
   en: {
@@ -114,6 +117,11 @@ const t: Record<string, Translations> = {
     openForBids: "Open for Bids", proposedBudget: "Proposed Budget",
     durationLabel: "Duration", requiredSkills: "Required Skills",
     claimContract: "Claim Contract", flexible: "Flexible", generalLabel: "General",
+    geoLocationMap: "Geo-Location Map",
+    realtimeVisualization: "Real-time complaint visualization with live updates",
+    refresh: "Refresh", markers: "Markers", heatmap: "Heatmap",
+    filtersLabel: "Filters", allStatuses: "All Statuses",
+    updatingMap: "Updating map...", complaintsShown: "complaints shown",
   },
   hi: {
     dashboard: "डैशबोर्ड", geoMap: "भौगोलिक मानचित्र", createReport: "रिपोर्ट बनाएं",
@@ -1218,7 +1226,7 @@ const t: Record<string, Translations> = {
 };
 
 export function getTranslation(lang: string, key: TranslationKey): string {
-  return t[lang]?.[key] ?? t["en"][key];
+  return t[lang]?.[key] ?? t["en"]?.[key] ?? key;
 }
 
 export { t as translations };

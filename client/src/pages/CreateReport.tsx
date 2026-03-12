@@ -9,13 +9,15 @@ import { useState } from "react";
 import { Sparkles, Loader2, ArrowLeft } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function CreateReport() {
   const [, setLocation] = useLocation();
+  const { t } = useLanguage();
   const { mutate: createReport, isPending: isCreating } = useCreateReport();
   const { mutate: generateAi, isPending: isGenerating } = useGenerateAiReport();
 
-  const { register, handleSubmit, setValue, watch } = useForm({
+  const { register, handleSubmit, setValue } = useForm({
     defaultValues: {
       area: "",
       complaintType: "",
@@ -41,7 +43,6 @@ export default function CreateReport() {
   };
 
   const onSubmit = (data: any) => {
-    // Ensure all required fields are strings and trimmed
     const reportData = {
       area: String(data.area || "").trim(),
       complaintType: String(data.complaintType || "").trim(),
@@ -63,29 +64,27 @@ export default function CreateReport() {
     <div className="max-w-2xl mx-auto py-6">
       <Link href="/">
         <Button variant="ghost" className="mb-4 pl-0 gap-2 hover:bg-transparent hover:text-primary">
-          <ArrowLeft className="w-4 h-4" /> Back to Dashboard
+          <ArrowLeft className="w-4 h-4" /> {t("backToDashboard")}
         </Button>
       </Link>
 
       <div className="mb-8">
-        <h1 className="text-3xl font-serif font-bold text-gray-900">New Civic Report</h1>
-        <p className="text-muted-foreground mt-2">
-          Submit a new issue to the blockchain ledger. You can fill the form manually or use our AI assistant.
-        </p>
+        <h1 className="text-3xl font-serif font-bold text-gray-900">{t("newCivicReport")}</h1>
+        <p className="text-muted-foreground mt-2">{t("reportPageSubtitle")}</p>
       </div>
 
       <Tabs defaultValue="ai" className="w-full">
         <TabsList className="grid w-full grid-cols-2 mb-8">
           <TabsTrigger value="ai" className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4" /> AI Assistant
+            <Sparkles className="w-4 h-4" /> {t("aiAssistant")}
           </TabsTrigger>
-          <TabsTrigger value="manual">Manual Entry</TabsTrigger>
+          <TabsTrigger value="manual">{t("manualEntry")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="ai" className="space-y-6">
           <Card className="border-primary/20 shadow-md">
             <CardContent className="pt-6">
-              <Label className="text-lg font-medium mb-2 block">Tell us what happened</Label>
+              <Label className="text-lg font-medium mb-2 block">{t("tellUsWhatHappened")}</Label>
               <Textarea
                 placeholder="E.g., There is a huge pothole on Main Street near the school. It's causing traffic jams and looks dangerous for kids."
                 className="min-h-[150px] text-base mb-4"
@@ -100,12 +99,12 @@ export default function CreateReport() {
                 {isGenerating ? (
                   <>
                     <Loader2 className="w-5 h-5 animate-spin mr-2" />
-                    Analyzing...
+                    {t("analyzing")}
                   </>
                 ) : (
                   <>
                     <Sparkles className="w-5 h-5 mr-2" />
-                    Generate Report
+                    {t("generateReport")}
                   </>
                 )}
               </Button>
@@ -117,30 +116,29 @@ export default function CreateReport() {
               <span className="w-full border-t" />
             </div>
             <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-gray-50 px-2 text-muted-foreground">Then review below</span>
+              <span className="bg-gray-50 px-2 text-muted-foreground">{t("thenReviewBelow")}</span>
             </div>
           </div>
         </TabsContent>
 
         <TabsContent value="manual">
-          {/* Just empty content, form is always visible below */}
         </TabsContent>
       </Tabs>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 bg-white p-8 rounded-xl border shadow-sm mt-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="space-y-2">
-            <Label>Area / Ward</Label>
+            <Label>{t("areaWard")}</Label>
             <Input {...register("area", { required: true })} placeholder="e.g. North Ward" />
           </div>
           <div className="space-y-2">
-            <Label>Complaint Type</Label>
+            <Label>{t("complaintTypeLabel")}</Label>
             <Input {...register("complaintType", { required: true })} placeholder="e.g. Broken Road" />
           </div>
         </div>
 
         <div className="space-y-2">
-          <Label>Description</Label>
+          <Label>{t("descriptionLabel")}</Label>
           <Textarea 
             {...register("description", { required: true })} 
             placeholder="Detailed description of the issue..." 
@@ -149,17 +147,17 @@ export default function CreateReport() {
         </div>
 
         <div className="space-y-2">
-          <Label>Estimated Impact</Label>
+          <Label>{t("estimatedImpactLabel")}</Label>
           <Input {...register("estimatedImpact", { required: true })} placeholder="High traffic area, safety risk" />
         </div>
 
         <div className="space-y-2">
-          <Label>Potential Fund Misuse Estimate (Optional)</Label>
+          <Label>{t("potentialFundMisuse")} ({t("optional")})</Label>
           <Input {...register("fundMisuseEstimate")} placeholder="e.g. $5000 wasted" />
         </div>
 
         <Button type="submit" size="lg" className="w-full" disabled={isCreating}>
-          {isCreating ? "Submitting to Blockchain..." : "Submit Report"}
+          {isCreating ? t("submittingToBlockchain") : t("submitReport")}
         </Button>
       </form>
     </div>

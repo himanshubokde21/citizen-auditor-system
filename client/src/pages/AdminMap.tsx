@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loader2, Filter, Map as MapIcon, Layers, RefreshCw } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface Complaint {
   id: number;
@@ -21,6 +21,7 @@ interface Complaint {
 }
 
 export default function AdminMap() {
+  const { t } = useLanguage();
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const markers = useRef<maplibregl.Marker[]>([]);
@@ -37,18 +38,14 @@ export default function AdminMap() {
     refetchOnWindowFocus: true,
   });
 
-  // Extract unique categories from complaints data
   const categories = React.useMemo(() => {
     if (!complaints) return [];
-    const uniqueCategories = Array.from(new Set(complaints.map(c => c.complaintType)));
-    return uniqueCategories.sort();
+    return Array.from(new Set(complaints.map(c => c.complaintType))).sort();
   }, [complaints]);
 
-  // Extract unique statuses from complaints data
   const statuses = React.useMemo(() => {
     if (!complaints) return [];
-    const uniqueStatuses = Array.from(new Set(complaints.map(c => c.status)));
-    return uniqueStatuses.sort();
+    return Array.from(new Set(complaints.map(c => c.status))).sort();
   }, [complaints]);
 
   const filteredComplaints = React.useMemo(() => {
@@ -68,7 +65,6 @@ export default function AdminMap() {
     if (!mapContainer.current || isLoading) return;
 
     if (map.current) {
-      // Map already initialized, just update it
       updateMapLayers();
       return;
     }
@@ -114,7 +110,6 @@ export default function AdminMap() {
     }
   }, [filteredComplaints, viewMode]);
 
-  // Helper function to get status-specific colors
   const getStatusColor = (status: string) => {
     const statusColorMap: Record<string, { bg: string; text: string }> = {
       "Report Sent": { bg: "#fce7f3", text: "#be185d" },
@@ -129,7 +124,6 @@ export default function AdminMap() {
     return statusColorMap[status] || { bg: "#f3f4f6", text: "#374151" };
   };
 
-  // Helper function to get severity-specific colors
   const getSeverityColor = (score: number) => {
     if (score > 70) return { bg: "#fee2e2", text: "#991b1b" };
     if (score > 35) return { bg: "#fef3c7", text: "#92400e" };
@@ -139,11 +133,9 @@ export default function AdminMap() {
   const updateMapLayers = () => {
     if (!map.current) return;
 
-    // Clear existing markers
     markers.current.forEach(m => m.remove());
     markers.current = [];
 
-    // Remove heatmap layers if they exist
     if (map.current.getLayer('complaints-heat')) map.current.removeLayer('complaints-heat');
     if (map.current.getSource('complaints')) map.current.removeSource('complaints');
 
@@ -241,8 +233,8 @@ export default function AdminMap() {
     <div className="space-y-4 p-4">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <h1 className="text-2xl font-bold">Geo-Location Map</h1>
-          <p className="text-sm text-muted-foreground mt-1">Real-time complaint visualization with live updates</p>
+          <h1 className="text-2xl font-bold">{t("geoLocationMap")}</h1>
+          <p className="text-sm text-muted-foreground mt-1">{t("realtimeVisualization")}</p>
         </div>
         <div className="flex items-center gap-2">
           <Button 
@@ -253,21 +245,21 @@ export default function AdminMap() {
             className="gap-2"
           >
             <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} />
-            Refresh
+            {t("refresh")}
           </Button>
           <Button 
             variant={viewMode === 'markers' ? 'default' : 'outline'} 
             onClick={() => setViewMode('markers')}
             size="sm"
           >
-            <MapIcon className="w-4 h-4 mr-2" /> Markers
+            <MapIcon className="w-4 h-4 mr-2" /> {t("markers")}
           </Button>
           <Button 
             variant={viewMode === 'heatmap' ? 'default' : 'outline'} 
             onClick={() => setViewMode('heatmap')}
             size="sm"
           >
-            <Layers className="w-4 h-4 mr-2" /> Heatmap
+            <Layers className="w-4 h-4 mr-2" /> {t("heatmap")}
           </Button>
         </div>
       </div>
@@ -276,18 +268,18 @@ export default function AdminMap() {
         <Card className="lg:col-span-1">
           <CardHeader>
             <CardTitle className="flex items-center text-lg">
-              <Filter className="w-4 h-4 mr-2" /> Filters
+              <Filter className="w-4 h-4 mr-2" /> {t("filtersLabel")}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <label className="text-sm font-medium">Status</label>
+              <label className="text-sm font-medium">{t("status")}</label>
               <Select value={filters.status} onValueChange={(v) => setFilters(f => ({ ...f, status: v }))}>
                 <SelectTrigger>
-                  <SelectValue placeholder="All Statuses" />
+                  <SelectValue placeholder={t("allStatuses")} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Statuses</SelectItem>
+                  <SelectItem value="all">{t("allStatuses")}</SelectItem>
                   {statuses.map(status => (
                     <SelectItem key={status} value={status}>{status}</SelectItem>
                   ))}
@@ -295,45 +287,45 @@ export default function AdminMap() {
               </Select>
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium">Category</label>
+              <label className="text-sm font-medium">{t("category")}</label>
               <Select value={filters.category} onValueChange={(v) => setFilters(f => ({ ...f, category: v }))}>
                 <SelectTrigger>
-                  <SelectValue placeholder="All Categories" />
+                  <SelectValue placeholder={t("allCategories")} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Categories</SelectItem>
+                  <SelectItem value="all">{t("allCategories")}</SelectItem>
                   {categories.map(category => (
                     <SelectItem key={category} value={category}>{category}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground mt-2">
-                {filteredComplaints.length} complaint{filteredComplaints.length !== 1 ? 's' : ''} shown
+                {filteredComplaints.length} {t("complaintsShown")}
               </p>
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium">Severity</label>
+              <label className="text-sm font-medium">{t("severity")}</label>
               <Select value={filters.severity} onValueChange={(v) => setFilters(f => ({ ...f, severity: v }))}>
                 <SelectTrigger>
-                  <SelectValue placeholder="All Severity" />
+                  <SelectValue placeholder={t("allSeverity")} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Severity</SelectItem>
-                  <SelectItem value="high">High ({">"}70)</SelectItem>
-                  <SelectItem value="medium">Medium (36-70)</SelectItem>
-                  <SelectItem value="low">Low ({"≤"}35)</SelectItem>
+                  <SelectItem value="all">{t("allSeverity")}</SelectItem>
+                  <SelectItem value="high">{t("high")} ({">"}70)</SelectItem>
+                  <SelectItem value="medium">{t("medium")} (36-70)</SelectItem>
+                  <SelectItem value="low">{t("low")} ({"≤"}35)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="lg:col-span-3">
+        <Card className="lg:col-span-3 relative">
           <div ref={mapContainer} className="h-[600px] w-full rounded-md overflow-hidden relative border" />
           {isFetching && (
             <div className="absolute top-4 right-4 bg-white/90 px-3 py-2 rounded-lg flex items-center gap-2 text-sm shadow-sm">
               <Loader2 className="w-3 h-3 animate-spin" />
-              <span>Updating map...</span>
+              <span>{t("updatingMap")}</span>
             </div>
           )}
         </Card>
