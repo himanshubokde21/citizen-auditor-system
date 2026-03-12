@@ -8,6 +8,7 @@ import { AssignContractorDialog } from "@/components/AssignContractorDialog";
 import { useState, useMemo } from "react";
 import { Report } from "@shared/schema";
 import { AdminAnalytics } from "@/components/AdminAnalytics";
+import { AdminTranslationTable } from "@/components/AdminTranslationTable";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";

@@ -6,7 +6,7 @@ import { z } from "zod";
 import { setupAuth, isAuthenticated, registerAuthRoutes, authStorage } from "./replit_integrations/auth";
 import { seedDatabase } from "./seed";
 import ai from "./ai";
-import { detectLanguage, translateText, getLanguageName } from "./utils/translate";
+import { detectLanguage, translateText, getLanguageName, hasNonLatinCharacters } from "./utils/translate";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -78,18 +78,25 @@ export async function registerRoutes(
       const userId = req.user.claims.sub;
 
       const originalDescription = input.description;
-      let translatedDescription = originalDescription;
+      let translatedDescription: string | null = null;
       let detectedLang = "en";
+      let displayDescription = originalDescription;
       try {
         detectedLang = await detectLanguage(originalDescription);
-        if (detectedLang !== "en") translatedDescription = await translateText(originalDescription, "English");
-      } catch { /* non-fatal */ }
+        if (detectedLang !== "en") {
+          translatedDescription = await translateText(originalDescription, "English");
+          displayDescription = translatedDescription ?? originalDescription;
+        }
+      } catch { /* non-fatal — complaint still saves */ }
 
       const report = await storage.createReport({
         ...input,
-        description: translatedDescription,
+        // Main description field: show English if translated, else original
+        description: displayDescription,
         userId,
+        // Always preserve the original text
         descriptionOriginal: originalDescription,
+        // Store translation only when the language is non-English
         descriptionTranslated: detectedLang !== "en" ? translatedDescription : null,
         languageCode: detectedLang,
       });
@@ -180,7 +187,7 @@ export async function registerRoutes(
       if (detectedLang === "en") {
         return res.json({
           originalText: text.trim(),
-          language: "en",
+          languageCode: "en",
           languageName: "English",
           translatedText: text.trim(),
           alreadyEnglish: true,
@@ -197,7 +204,7 @@ export async function registerRoutes(
 
       return res.json({
         originalText: text.trim(),
-        language: detectedLang,
+        languageCode: detectedLang,
         languageName: langName,
         translatedText,
         alreadyEnglish: false,
@@ -218,16 +225,30 @@ export async function registerRoutes(
 
       const originalText = report.descriptionOriginal || report.description;
 
-      if (report.descriptionTranslated && report.descriptionOriginal && report.languageCode && report.languageCode !== "en") {
+      // Use cached translation only when the stored language code is confirmed non-English.
+      // If languageCode === "en" but the text contains non-Latin script characters, the
+      // language was misdetected — bypass the cache and re-detect properly.
+      const cachedLangIsReliable =
+        report.descriptionTranslated &&
+        report.descriptionOriginal &&
+        report.languageCode &&
+        report.languageCode !== "en";
+
+      const wronglyCachedAsEnglish =
+        report.languageCode === "en" && hasNonLatinCharacters(originalText);
+
+      if (cachedLangIsReliable && !wronglyCachedAsEnglish) {
         return res.json({
           translatedDescription: report.descriptionTranslated,
           originalDescription: report.descriptionOriginal,
           languageCode: report.languageCode,
-          languageName: getLanguageName(report.languageCode),
+          languageName: getLanguageName(report.languageCode!),
+          alreadyEnglish: false,
           fromCache: true,
         });
       }
 
+      // Re-detect language (fixes any previously misdetected "en" reports)
       const detectedLang = await detectLanguage(originalText);
       if (detectedLang === "en") {
         return res.json({
@@ -240,6 +261,7 @@ export async function registerRoutes(
       }
 
       const translated = await translateText(originalText, "English");
+      // Persist corrected translation and language code back to the database
       await storage.updateReportTranslation(Number(req.params.id), {
         descriptionOriginal: originalText,
         descriptionTranslated: translated,
@@ -251,6 +273,7 @@ export async function registerRoutes(
         originalDescription: originalText,
         languageCode: detectedLang,
         languageName: getLanguageName(detectedLang),
+        alreadyEnglish: false,
         fromCache: false,
       });
     } catch (err) {

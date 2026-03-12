@@ -80,6 +80,27 @@ type TranslationResult = {
   fromCache?: boolean;
 };
 
+// Client-side check for non-Latin (Indian script) characters
+function textHasNonLatin(text: string): boolean {
+  for (const char of text) {
+    const cp = char.codePointAt(0) ?? 0;
+    if (cp > 0x024F) return true;
+  }
+  return false;
+}
+
+const LANG_NAMES: Record<string, string> = {
+  hi: "Hindi", mr: "Marathi", bn: "Bengali", ta: "Tamil", te: "Telugu",
+  gu: "Gujarati", kn: "Kannada", ml: "Malayalam", pa: "Punjabi", or: "Odia",
+  as: "Assamese", ur: "Urdu", ne: "Nepali", sa: "Sanskrit", sd: "Sindhi",
+  ks: "Kashmiri", mai: "Maithili", doi: "Dogri", kok: "Konkani",
+  mni: "Manipuri", sat: "Santali", bo: "Bodo",
+};
+
+function langName(code: string): string {
+  return LANG_NAMES[code] ?? code.toUpperCase();
+}
+
 export function ReportCard({
   report,
   userRole,
@@ -109,13 +130,24 @@ export function ReportCard({
   );
   const bidCount = (bids as any[] | undefined)?.length ?? 0;
 
+  // Detect if the report text appears to be non-Latin but was cached as "en"
+  // This happens when Gemini misidentified the language at submission time
+  const originalText = report.descriptionOriginal || report.description;
+  const isMisdetectedEnglish =
+    report.languageCode === "en" && textHasNonLatin(originalText);
+
+  // Build initial translation from DB fields — skip if language was misdetected
   const initialTranslation: TranslationResult | null =
-    report.descriptionTranslated && report.descriptionOriginal && report.languageCode && report.languageCode !== "en"
+    report.descriptionTranslated &&
+    report.descriptionOriginal &&
+    report.languageCode &&
+    report.languageCode !== "en" &&
+    !isMisdetectedEnglish
       ? {
           translatedDescription: report.descriptionTranslated,
           originalDescription: report.descriptionOriginal,
           languageCode: report.languageCode,
-          languageName: report.languageCode.toUpperCase(),
+          languageName: langName(report.languageCode),
           fromCache: true,
         }
       : null;
@@ -128,7 +160,7 @@ export function ReportCard({
 
   const hasNonEnglish = activeTranslation && !activeTranslation.alreadyEnglish;
   const detectedLangCode = activeTranslation?.languageCode;
-  const detectedLangName = activeTranslation?.languageName ?? (detectedLangCode ? detectedLangCode.toUpperCase() : null);
+  const detectedLangName = activeTranslation?.languageName ?? (detectedLangCode ? langName(detectedLangCode) : null);
 
   const { mutate: translateReport, isPending: isTranslating } = useMutation({
     mutationFn: async () => {
@@ -140,9 +172,11 @@ export function ReportCard({
 
   const handleTranslateClick = () => {
     setIsTranslationOpen(true);
-    // If cached DB data exists or we already have a result, use it directly
-    if (translationResult || initialTranslation) return;
-    // If no language data and report was never translated, trigger API
+    // If there's already a fresh API result, reuse it
+    if (translationResult) return;
+    // If cached DB data is reliable (not a misdetected "en"), use it directly
+    if (initialTranslation && !isMisdetectedEnglish) return;
+    // Otherwise always call API — this also corrects misdetected "en" reports
     translateReport();
   };
 
@@ -203,6 +237,15 @@ export function ReportCard({
               <div className="flex items-center gap-1 text-primary/70">
                 <Languages className="w-3.5 h-3.5" />
                 <span className="text-[11px] font-semibold">{detectedLangName} ({detectedLangCode})</span>
+              </div>
+            </>
+          )}
+          {isMisdetectedEnglish && !translationResult && (
+            <>
+              <span className="text-gray-300">|</span>
+              <div className="flex items-center gap-1 text-amber-600">
+                <Languages className="w-3.5 h-3.5" />
+                <span className="text-[11px] font-semibold">Non-English</span>
               </div>
             </>
           )}
@@ -385,13 +428,21 @@ export function ReportCard({
         <Button
           size="sm"
           variant="outline"
-          className="w-full font-semibold border-primary/30 text-primary hover:bg-primary/5"
+          className={`w-full font-semibold border-primary/30 hover:bg-primary/5 ${
+            isMisdetectedEnglish && !translationResult
+              ? "text-amber-600 border-amber-300 hover:bg-amber-50"
+              : "text-primary"
+          }`}
           onClick={handleTranslateClick}
           disabled={isTranslating}
           data-testid={`button-ai-translate-${report.id}`}
         >
-          {isTranslating ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <Languages className="w-3.5 h-3.5 mr-1.5" />}
-          View Translation
+          {isTranslating
+            ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+            : <Languages className="w-3.5 h-3.5 mr-1.5" />}
+          {isMisdetectedEnglish && !translationResult
+            ? "Detect & Translate"
+            : "View Translation"}
         </Button>
 
         {/* ─── Admin actions ───────────────────────────────────── */}
