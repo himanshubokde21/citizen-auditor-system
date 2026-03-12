@@ -242,30 +242,39 @@ Return ONLY valid JSON.
         return res.status(404).json({ message: "Report not found" });
       }
 
-      // If we already have a translation stored, return it
-      if (report.descriptionTranslated) {
+      // Use the stored original text (pre-translation), fall back to current description
+      const originalText = report.descriptionOriginal || report.description;
+
+      // If we already have a stored translation from creation time, use it
+      if (report.descriptionTranslated && report.descriptionOriginal) {
         return res.json({
           translatedDescription: report.descriptionTranslated,
-          originalDescription: report.descriptionOriginal || report.description,
+          originalDescription: report.descriptionOriginal,
           languageCode: report.languageCode || "unknown",
           fromCache: true,
         });
       }
 
-      // Otherwise translate now using Gemini
-      const originalText = report.descriptionOriginal || report.description;
-      let detectedLang = report.languageCode || "en";
+      // Always detect fresh from the actual text — never trust a stored "en" code
+      const detectedLang = await detectLanguage(originalText);
 
       if (detectedLang === "en") {
-        detectedLang = await detectLanguage(originalText);
-      }
-
-      if (detectedLang === "en") {
+        // Double-check by asking Gemini to translate anyway — if truly English it returns same text
+        const translated = await translateText(originalText, "English");
+        const isUnchanged = translated.trim().toLowerCase() === originalText.trim().toLowerCase();
+        if (isUnchanged) {
+          return res.json({
+            translatedDescription: originalText,
+            originalDescription: originalText,
+            languageCode: "en",
+            alreadyEnglish: true,
+          });
+        }
         return res.json({
-          translatedDescription: originalText,
+          translatedDescription: translated,
           originalDescription: originalText,
-          languageCode: "en",
-          alreadyEnglish: true,
+          languageCode: detectedLang,
+          fromCache: false,
         });
       }
 

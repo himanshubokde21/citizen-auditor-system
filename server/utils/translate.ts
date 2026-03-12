@@ -21,9 +21,14 @@ const SUPPORTED_LANGUAGES: Record<string, string> = {
 let geminiClient: GoogleGenAI | null = null;
 
 function getClient(): GoogleGenAI | null {
-  if (!process.env.GEMINI_API_KEY) return null;
   if (!geminiClient) {
-    geminiClient = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+    geminiClient = new GoogleGenAI({
+      apiKey: process.env.AI_INTEGRATIONS_GEMINI_API_KEY,
+      httpOptions: {
+        apiVersion: "",
+        baseUrl: process.env.AI_INTEGRATIONS_GEMINI_BASE_URL,
+      },
+    });
   }
   return geminiClient;
 }
