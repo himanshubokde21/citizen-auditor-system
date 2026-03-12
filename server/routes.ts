@@ -227,6 +227,62 @@ Return ONLY valid JSON.
     }
   });
 
+  // AI Translation for a specific report
+  app.post("/api/reports/:id/translate", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const profile = await storage.getUserProfile(userId);
+
+      if (!profile || profile.role !== "admin") {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const report = await storage.getReport(Number(req.params.id));
+      if (!report) {
+        return res.status(404).json({ message: "Report not found" });
+      }
+
+      // If we already have a translation stored, return it
+      if (report.descriptionTranslated) {
+        return res.json({
+          translatedDescription: report.descriptionTranslated,
+          originalDescription: report.descriptionOriginal || report.description,
+          languageCode: report.languageCode || "unknown",
+          fromCache: true,
+        });
+      }
+
+      // Otherwise translate now using Gemini
+      const originalText = report.descriptionOriginal || report.description;
+      let detectedLang = report.languageCode || "en";
+
+      if (detectedLang === "en") {
+        detectedLang = await detectLanguage(originalText);
+      }
+
+      if (detectedLang === "en") {
+        return res.json({
+          translatedDescription: originalText,
+          originalDescription: originalText,
+          languageCode: "en",
+          alreadyEnglish: true,
+        });
+      }
+
+      const translated = await translateText(originalText, "English");
+
+      res.json({
+        translatedDescription: translated,
+        originalDescription: originalText,
+        languageCode: detectedLang,
+        fromCache: false,
+      });
+    } catch (err) {
+      console.error("Translation error", err);
+      res.status(500).json({ message: "Translation failed" });
+    }
+  });
+
   // Admin
   app.get("/api/admin/complaints", isAuthenticated, async (req: any, res) => {
     try {

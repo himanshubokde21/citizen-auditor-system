@@ -2,13 +2,15 @@ import { Report } from "@shared/schema";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Calendar, MapPin, AlertTriangle, Activity, History, CheckCircle2, ShieldCheck } from "lucide-react";
+import { Calendar, MapPin, Activity, History, CheckCircle2, ShieldCheck, Languages, Loader2 } from "lucide-react";
 import { format } from "date-fns";
-import { Dialog, DialogTrigger, DialogContent, DialogTitle, DialogHeader } from "@/components/ui/dialog";
+import { Dialog, DialogTrigger, DialogContent, DialogTitle, DialogHeader, DialogDescription } from "@/components/ui/dialog";
 import { useState } from "react";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useSubmitFeedback, useUpdateReportStatus } from "@/hooks/use-reports";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
 
 const statusColors: Record<string, string> = {
   "Report Sent": "bg-pink-100 text-pink-800 hover:bg-pink-100",
@@ -92,6 +94,31 @@ export function ReportCard({
   const [feedback, setFeedback] = useState("");
   const [rating, setRating] = useState(5);
   const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
+  const [isTranslationOpen, setIsTranslationOpen] = useState(false);
+  const [translationResult, setTranslationResult] = useState<{
+    translatedDescription: string;
+    originalDescription: string;
+    languageCode: string;
+    alreadyEnglish?: boolean;
+    fromCache?: boolean;
+  } | null>(null);
+
+  const { mutate: translateReport, isPending: isTranslating } = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", `/api/reports/${report.id}/translate`);
+      return res.json();
+    },
+    onSuccess: (data) => {
+      setTranslationResult(data);
+    },
+  });
+
+  const handleTranslateClick = () => {
+    setIsTranslationOpen(true);
+    if (!translationResult) {
+      translateReport();
+    }
+  };
 
   const handleFeedbackSubmit = () => {
     submitFeedback({ id: report.id, rating, feedback }, {
@@ -175,7 +202,74 @@ export function ReportCard({
         )}
       </CardContent>
 
+      {/* AI Translation Dialog */}
+      <Dialog open={isTranslationOpen} onOpenChange={setIsTranslationOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Languages className="w-5 h-5 text-primary" />
+              AI Translation
+            </DialogTitle>
+            <DialogDescription>
+              Report description translated to English using Gemini AI
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            {isTranslating && (
+              <div className="flex items-center justify-center gap-3 py-8 text-muted-foreground">
+                <Loader2 className="w-5 h-5 animate-spin text-primary" />
+                <span className="text-sm font-medium">Translating with Gemini AI...</span>
+              </div>
+            )}
+            {!isTranslating && translationResult && (
+              <>
+                {translationResult.alreadyEnglish ? (
+                  <div className="bg-green-50 border border-green-200 rounded-lg p-4 text-sm text-green-800">
+                    This report was already written in English — no translation needed.
+                  </div>
+                ) : (
+                  <>
+                    <div className="space-y-1.5">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                        Original ({translationResult.languageCode.toUpperCase()})
+                      </p>
+                      <div className="bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm text-foreground/80 leading-relaxed italic">
+                        "{translationResult.originalDescription}"
+                      </div>
+                    </div>
+                    <div className="space-y-1.5">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-primary flex items-center gap-1">
+                        <Languages className="w-3 h-3" /> English Translation
+                        {translationResult.fromCache && (
+                          <span className="ml-1 text-[10px] font-normal text-muted-foreground normal-case tracking-normal">(cached)</span>
+                        )}
+                      </p>
+                      <div className="bg-primary/5 border border-primary/15 rounded-lg p-3 text-sm text-foreground leading-relaxed">
+                        "{translationResult.translatedDescription}"
+                      </div>
+                    </div>
+                  </>
+                )}
+              </>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
       <CardFooter className="pt-0 flex gap-2 justify-end flex-wrap border-t bg-gray-50/30 mt-auto p-4 group-hover:bg-gray-50/50 transition-colors">
+        {userRole === "admin" && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="w-full font-semibold border-primary/30 text-primary hover:bg-primary/5 hover:text-primary"
+            onClick={handleTranslateClick}
+            disabled={isTranslating}
+            data-testid={`button-ai-translate-${report.id}`}
+          >
+            <Languages className="w-3.5 h-3.5 mr-1.5" />
+            AI Translation
+          </Button>
+        )}
         {userRole === "citizen" && report.status === "Work Completed" && !report.citizenRating && (
           <Dialog open={isFeedbackOpen} onOpenChange={setIsFeedbackOpen}>
             <DialogTrigger asChild>
