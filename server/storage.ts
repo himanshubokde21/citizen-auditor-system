@@ -22,7 +22,7 @@ export interface IStorage {
   getReportsByUser(userId: string): Promise<Report[]>;
   getAvailableContracts(): Promise<Report[]>;
   getReport(id: number): Promise<Report | undefined>;
-  createReport(report: InsertReport & { userId: string, previousHash?: string, currentHash?: string }): Promise<Report>;
+  createReport(report: InsertReport & { userId: string, previousHash?: string, currentHash?: string, descriptionOriginal?: string | null, descriptionTranslated?: string | null, languageCode?: string | null }): Promise<Report>;
   updateReportStatus(id: number, status: string): Promise<Report>;
   assignContractor(id: number, data: AssignContractorRequest): Promise<Report>;
   submitFeedback(id: number, data: SubmitFeedbackRequest): Promise<Report>;

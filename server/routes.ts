@@ -6,6 +6,7 @@ import { z } from "zod";
 import { setupAuth, isAuthenticated, registerAuthRoutes, authStorage } from "./replit_integrations/auth";
 import { seedDatabase } from "./seed";
 import ai from "./ai"; // Gemini client
+import { detectLanguage, translateText } from "./utils/translate";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -96,7 +97,28 @@ export async function registerRoutes(
       const input = api.reports.create.input.parse(req.body);
       const userId = req.user.claims.sub;
 
-      const report = await storage.createReport({ ...input, userId });
+      // --- AI Translation ---
+      const originalDescription = input.description;
+      let translatedDescription = originalDescription;
+      let detectedLang = "en";
+
+      try {
+        detectedLang = await detectLanguage(originalDescription);
+        if (detectedLang !== "en") {
+          translatedDescription = await translateText(originalDescription, "English");
+        }
+      } catch {
+        // Translation failure is non-fatal; use original text
+      }
+
+      const report = await storage.createReport({
+        ...input,
+        description: translatedDescription,
+        userId,
+        descriptionOriginal: originalDescription,
+        descriptionTranslated: detectedLang !== "en" ? translatedDescription : null,
+        languageCode: detectedLang,
+      });
 
       res.status(201).json(report);
     } catch (err) {

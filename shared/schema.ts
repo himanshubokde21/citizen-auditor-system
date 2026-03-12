@@ -69,6 +69,11 @@ export const reports = pgTable("reports", {
   // Location details
   latitude: doublePrecision("latitude"),
   longitude: doublePrecision("longitude"),
+
+  // Multilingual translation fields
+  descriptionOriginal: text("description_original"),
+  descriptionTranslated: text("description_translated"),
+  languageCode: text("language_code"),
 });
 
 export const insertReportSchema = createInsertSchema(reports).omit({
@@ -85,7 +90,10 @@ export const insertReportSchema = createInsertSchema(reports).omit({
   duration: true,
   requiredSkills: true,
   citizenRating: true,
-  citizenFeedback: true
+  citizenFeedback: true,
+  descriptionOriginal: true,
+  descriptionTranslated: true,
+  languageCode: true,
 });
 
 export type Report = typeof reports.$inferSelect;
