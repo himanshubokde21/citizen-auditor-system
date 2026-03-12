@@ -11,16 +11,18 @@ import {
   ShieldCheck,
   Map as MapIcon,
   Menu,
-  X
 } from "lucide-react";
 import { useState } from "react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { LanguageSelector } from "@/components/LanguageSelector";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export function Layout({ children }: { children: ReactNode }) {
   const [location] = useLocation();
   const { logout } = useAuth();
   const { data: userData } = useCurrentUser();
   const [isOpen, setIsOpen] = useState(false);
+  const { t } = useLanguage();
 
   const role = userData?.profile?.role;
 
@@ -48,41 +50,42 @@ export function Layout({ children }: { children: ReactNode }) {
           <ShieldCheck className="w-8 h-8" />
           CivicAudit
         </h1>
-        <p className="text-sm text-muted-foreground mt-1">Blockchain Transparency</p>
+        <p className="text-sm text-muted-foreground mt-1">{t("blockchainTransparency")}</p>
       </div>
 
       <nav className="flex-1 px-4 space-y-1">
-        <NavLink href="/" icon={LayoutDashboard}>Dashboard</NavLink>
+        <NavLink href="/" icon={LayoutDashboard}>{t("dashboard")}</NavLink>
         
         {role === "admin" && (
-          <NavLink href="/admin/map" icon={MapIcon}>Geo Map</NavLink>
+          <NavLink href="/admin/map" icon={MapIcon}>{t("geoMap")}</NavLink>
         )}
 
         {role === "citizen" && (
-          <NavLink href="/create-report" icon={FileText}>Create Report</NavLink>
+          <NavLink href="/create-report" icon={FileText}>{t("createReport")}</NavLink>
         )}
         
         {role === "contractor" && (
-          <NavLink href="/contracts" icon={Briefcase}>Find Contracts</NavLink>
+          <NavLink href="/contracts" icon={Briefcase}>{t("findContracts")}</NavLink>
         )}
         
-        <NavLink href="/public-ledger" icon={ShieldCheck}>Public Ledger</NavLink>
+        <NavLink href="/public-ledger" icon={ShieldCheck}>{t("publicLedger")}</NavLink>
       </nav>
 
-      <div className="p-4 border-t">
-        <div className="mb-4 px-2">
+      <div className="p-4 border-t space-y-3">
+        <div className="px-2">
           <p className="font-medium truncate">{userData?.user?.email}</p>
-          <p className="text-xs text-muted-foreground capitalize">{role || "No Role"}</p>
+          <p className="text-xs text-muted-foreground capitalize">{role || t("noRole")}</p>
         </div>
+
+        <LanguageSelector />
+
         <Button variant="outline" className="w-full justify-start gap-2" onClick={async () => {
           await logout();
-          // Reset role by calling a reset endpoint or clearing it on the client
-          // Since we want to re-select role, we'll hit the backend to clear it
           await fetch("/api/users/reset-role", { method: "POST" });
           window.location.href = "/";
         }}>
           <LogOut className="w-4 h-4" />
-          Log Out
+          {t("logOut")}
         </Button>
       </div>
     </div>
