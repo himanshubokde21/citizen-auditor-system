@@ -311,6 +311,62 @@ export function useTranslateText() {
   });
 }
 
+// ─── Corruption / Flags ──────────────────────────────────────────────────────
+
+export function useFlagCounts() {
+  return useQuery<Record<string, number>>({
+    queryKey: ["/api/flags/counts"],
+    queryFn: async () => {
+      const res = await fetch("/api/flags/counts", { credentials: "include" });
+      if (!res.ok) return {};
+      return res.json();
+    },
+  });
+}
+
+export function useFlagReport() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  return useMutation({
+    mutationFn: async ({ reportId, category, reason }: { reportId: number; category: string; reason: string }) => {
+      const res = await apiRequest("POST", `/api/reports/${reportId}/flag`, { category, reason });
+      if (res.status === 409) throw new Error("already_flagged");
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.message || "Failed to flag");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/flags/counts"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/corruption-stats"] });
+      toast({
+        title: "Report Flagged",
+        description: "Your whistleblow has been recorded. Authorities have been notified.",
+      });
+    },
+    onError: (err) => {
+      if (err.message === "already_flagged") {
+        toast({ title: "Already Flagged", description: "You have already flagged this report.", variant: "destructive" });
+      } else {
+        toast({ title: "Error", description: err.message, variant: "destructive" });
+      }
+    },
+  });
+}
+
+export function useCorruptionStats() {
+  return useQuery({
+    queryKey: ["/api/admin/corruption-stats"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/corruption-stats", { credentials: "include" });
+      if (!res.ok) return null;
+      return res.json();
+    },
+  });
+}
+
 export function useUpdateProgress() {
   const queryClient = useQueryClient();
   const { toast } = useToast();

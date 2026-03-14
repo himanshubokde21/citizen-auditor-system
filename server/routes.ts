@@ -388,6 +388,64 @@ export async function registerRoutes(
     }
   });
 
+  // ─── Whistleblower / Flags ───────────────────────────────────────────────────
+
+  // Any authenticated user can flag a report (once per report per user)
+  app.post("/api/reports/:id/flag", isAuthenticated, async (req: any, res) => {
+    try {
+      const reportId = Number(req.params.id);
+      const userId = req.user.claims.sub;
+      const { category, reason } = req.body;
+
+      if (!category || !reason) {
+        return res.status(400).json({ message: "Category and reason are required" });
+      }
+      if (reason.trim().length < 10) {
+        return res.status(400).json({ message: "Reason must be at least 10 characters" });
+      }
+
+      const alreadyFlagged = await storage.hasUserFlaggedReport(reportId, userId);
+      if (alreadyFlagged) {
+        return res.status(409).json({ message: "You have already flagged this report" });
+      }
+
+      const report = await storage.getReport(reportId);
+      if (!report) return res.status(404).json({ message: "Report not found" });
+
+      const flag = await storage.flagReport(reportId, userId, category, reason.trim());
+      res.status(201).json(flag);
+    } catch {
+      res.status(500).json({ message: "Failed to submit flag" });
+    }
+  });
+
+  // Check if the current user has flagged a report
+  app.get("/api/reports/:id/flag/mine", isAuthenticated, async (req: any, res) => {
+    const reportId = Number(req.params.id);
+    const userId = req.user.claims.sub;
+    const flagged = await storage.hasUserFlaggedReport(reportId, userId);
+    res.json({ flagged });
+  });
+
+  // All flag counts (any authenticated user — citizens need this to see alert count)
+  app.get("/api/flags/counts", isAuthenticated, async (_req, res) => {
+    res.json(await storage.getFlagCountsAll());
+  });
+
+  // Admin-only: full corruption stats
+  app.get("/api/admin/corruption-stats", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const profile = await storage.getUserProfile(userId);
+      if (profile?.role !== "admin") {
+        return res.status(403).json({ message: "Admin only" });
+      }
+      res.json(await storage.getCorruptionStats());
+    } catch {
+      res.status(500).json({ message: "Failed to compute corruption stats" });
+    }
+  });
+
   // ─── Blockchain Verification ──────────────────────────────────────────────────
 
   app.get(api.reports.verifyBlockchain.path, async (_req, res) => {

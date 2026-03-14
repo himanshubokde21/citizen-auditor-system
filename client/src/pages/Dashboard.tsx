@@ -1,5 +1,5 @@
 import { useCurrentUser } from "@/hooks/use-user-profile";
-import { useReports, useMyReports, useMyBids } from "@/hooks/use-reports";
+import { useReports, useMyReports, useMyBids, useFlagCounts } from "@/hooks/use-reports";
 import { ReportCard } from "@/components/ReportCard";
 import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
@@ -92,6 +92,7 @@ export default function Dashboard() {
 
   const { data: allReports, isLoading: isAllLoading } = useReports();
   const { data: myReports, isLoading: isMyLoading } = useMyReports();
+  const { data: flagCounts } = useFlagCounts();
 
   const [selectedReport, setSelectedReport] = useState<Report | null>(null);
   const [showFilters, setShowFilters] = useState(false);
@@ -324,6 +325,7 @@ export default function Dashboard() {
                 report={report}
                 userRole={role}
                 onAssignClick={() => setSelectedReport(report)}
+                flagCount={(flagCounts as Record<string, number>)?.[report.id] || 0}
               />
             ))}
           </div>

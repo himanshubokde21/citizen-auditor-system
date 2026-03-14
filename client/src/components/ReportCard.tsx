@@ -4,18 +4,21 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Calendar, MapPin, Activity, History, CheckCircle2, ShieldCheck,
-  Languages, Loader2, Gavel, ClipboardList, Pencil, RefreshCw
+  Languages, Loader2, Gavel, ClipboardList, Pencil, RefreshCw,
+  AlertTriangle, Flag, ShieldAlert
 } from "lucide-react";
 import { format } from "date-fns";
 import { Dialog, DialogContent, DialogTitle, DialogHeader, DialogDescription } from "@/components/ui/dialog";
 import { useState } from "react";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { useSubmitFeedback, useUpdateReportStatus, useUpdateProgress, useReportBids } from "@/hooks/use-reports";
+import { useSubmitFeedback, useUpdateReportStatus, useUpdateProgress, useReportBids, useFlagReport } from "@/hooks/use-reports";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { DialogTrigger } from "@radix-ui/react-dialog";
 import { BidsDialog } from "./BidsDialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { FLAG_CATEGORIES, FLAG_CATEGORY_LABELS, type FlagCategory } from "@shared/schema";
 
 const statusColors: Record<string, string> = {
   "Report Sent": "bg-pink-100 text-pink-800 hover:bg-pink-100",
@@ -104,15 +107,18 @@ function langName(code: string): string {
 export function ReportCard({
   report,
   userRole,
-  onAssignClick
+  onAssignClick,
+  flagCount = 0,
 }: {
   report: Report;
   userRole?: string;
   onAssignClick?: () => void;
+  flagCount?: number;
 }) {
   const { mutate: updateStatus, isPending: isUpdating } = useUpdateReportStatus();
   const { mutate: submitFeedback, isPending: isSubmittingFeedback } = useSubmitFeedback();
   const { mutate: updateProgress, isPending: isUpdatingProgress } = useUpdateProgress();
+  const { mutate: flagReport, isPending: isFlagging } = useFlagReport();
 
   const [feedback, setFeedback] = useState("");
   const [rating, setRating] = useState(5);
@@ -120,9 +126,13 @@ export function ReportCard({
   const [isTranslationOpen, setIsTranslationOpen] = useState(false);
   const [isBidsOpen, setIsBidsOpen] = useState(false);
   const [isProgressOpen, setIsProgressOpen] = useState(false);
+  const [isWhistleblowOpen, setIsWhistleblowOpen] = useState(false);
   const [progressText, setProgressText] = useState(report.progressNote || "");
   const [translationResult, setTranslationResult] = useState<TranslationResult | null>(null);
   const [showOriginal, setShowOriginal] = useState(false);
+  const [flagCategory, setFlagCategory] = useState<FlagCategory>("other");
+  const [flagReason, setFlagReason] = useState("");
+  const [hasFlagged, setHasFlagged] = useState(false);
 
   // Bids count for admin badge
   const { data: bids } = useReportBids(
@@ -206,7 +216,7 @@ export function ReportCard({
             </Badge>
             <h3 className="font-serif font-bold text-xl leading-tight group-hover:text-primary transition-colors">{report.complaintType}</h3>
           </div>
-          <div className="text-right">
+          <div className="text-right flex flex-col items-end gap-1.5">
             <div className={`inline-flex items-center gap-1 font-mono text-sm font-bold px-2 py-1 rounded shadow-sm ${
               report.severityScore > 70 ? "bg-red-50 text-red-600 ring-1 ring-red-200" :
               report.severityScore > 35 ? "bg-yellow-50 text-yellow-600 ring-1 ring-yellow-200" :
@@ -215,7 +225,13 @@ export function ReportCard({
               <Activity className="w-3 h-3" />
               {report.severityScore}/100
             </div>
-            <p className="text-[10px] text-muted-foreground mt-1 uppercase font-bold tracking-wider">Severity</p>
+            <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Severity</p>
+            {(flagCount > 0 || hasFlagged) && (
+              <div className="inline-flex items-center gap-1 bg-orange-50 text-orange-700 ring-1 ring-orange-200 font-bold px-2 py-0.5 rounded text-[10px]">
+                <Flag className="w-3 h-3" />
+                {flagCount + (hasFlagged && flagCount === 0 ? 1 : 0)} Flag{(flagCount + (hasFlagged && flagCount === 0 ? 1 : 0)) !== 1 ? "s" : ""}
+              </div>
+            )}
           </div>
         </div>
       </CardHeader>
@@ -388,6 +404,70 @@ export function ReportCard({
                 This report was already written in English — no translation needed.
               </div>
             )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* ── Whistleblow Dialog ────────────────────────────────────────────── */}
+      <Dialog open={isWhistleblowOpen} onOpenChange={setIsWhistleblowOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-orange-700">
+              <ShieldAlert className="w-5 h-5" /> Flag as Suspicious
+            </DialogTitle>
+            <DialogDescription>
+              This report will be flagged for review by higher authorities. Your identity is protected.
+              All flags are permanently recorded on the blockchain.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label className="text-sm font-semibold">Category of Concern</Label>
+              <Select value={flagCategory} onValueChange={(v) => setFlagCategory(v as FlagCategory)}>
+                <SelectTrigger data-testid="select-flag-category">
+                  <SelectValue placeholder="Select category..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {FLAG_CATEGORIES.map(cat => (
+                    <SelectItem key={cat} value={cat}>{FLAG_CATEGORY_LABELS[cat]}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label className="text-sm font-semibold">Your Evidence / Reason</Label>
+              <Textarea
+                value={flagReason}
+                onChange={(e) => setFlagReason(e.target.value)}
+                rows={4}
+                placeholder="Describe what you observed (minimum 10 characters). e.g. Budget is 3x higher than similar projects in the area."
+                className="resize-none"
+                data-testid="input-flag-reason"
+              />
+              <p className="text-[11px] text-muted-foreground">
+                {flagReason.length < 10 ? `${10 - flagReason.length} more characters needed` : "Ready to submit"}
+              </p>
+            </div>
+            <div className="bg-orange-50 border border-orange-200 rounded-lg p-3 text-xs text-orange-700 flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>False flags undermine public trust. Only flag when you have genuine evidence of wrongdoing.</span>
+            </div>
+            <Button
+              onClick={() => {
+                flagReport({ reportId: report.id, category: flagCategory, reason: flagReason }, {
+                  onSuccess: () => { setIsWhistleblowOpen(false); setHasFlagged(true); setFlagReason(""); },
+                });
+              }}
+              disabled={isFlagging || flagReason.trim().length < 10}
+              className="w-full font-bold bg-orange-600 hover:bg-orange-700 text-white"
+              data-testid={`button-submit-flag-${report.id}`}
+            >
+              {isFlagging ? (
+                <><Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> Recording to Blockchain...</>
+              ) : (
+                <><ShieldAlert className="w-4 h-4 mr-1.5" /> Submit Whistleblow Report</>
+              )}
+            </Button>
           </div>
         </DialogContent>
       </Dialog>
@@ -572,6 +652,28 @@ export function ReportCard({
             <ShieldCheck className="w-3 h-3" />
             IMMUTABLE_LEDGER_SYNC_ACTIVE
           </div>
+        )}
+
+        {/* Whistleblow button for citizens + contractors — available once admin has acted */}
+        {(userRole === "citizen" || userRole === "contractor") &&
+          !["Report Sent", "Received"].includes(report.status) && (
+          hasFlagged ? (
+            <div className="flex items-center justify-center gap-1.5 text-[11px] text-orange-600 font-semibold bg-orange-50 border border-orange-200 rounded-lg px-3 py-2 w-full">
+              <Flag className="w-3.5 h-3.5" />
+              You have flagged this report
+            </div>
+          ) : (
+            <Button
+              size="sm"
+              variant="outline"
+              className="w-full border-orange-200 text-orange-600 hover:bg-orange-50 hover:border-orange-400 font-semibold text-xs gap-1.5"
+              onClick={() => setIsWhistleblowOpen(true)}
+              data-testid={`button-flag-${report.id}`}
+            >
+              <ShieldAlert className="w-3.5 h-3.5" />
+              Flag as Suspicious
+            </Button>
+          )
         )}
       </CardFooter>
     </Card>

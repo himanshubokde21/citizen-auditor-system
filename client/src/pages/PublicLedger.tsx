@@ -1,4 +1,4 @@
-import { useReports, useBlockchainVerification, useMyBids } from "@/hooks/use-reports";
+import { useReports, useBlockchainVerification, useMyBids, useFlagCounts } from "@/hooks/use-reports";
 import { BlockchainVisualizer } from "@/components/BlockchainVisualizer";
 import { Loader2, ShieldCheck, AlertTriangle, Gavel, DollarSign, Clock, ClipboardList, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -59,13 +59,32 @@ type LedgerEvent = {
   amount?: number;
 };
 
+function computePublicTrustScore(reports: any[], flagCounts: Record<string, number>) {
+  if (!reports.length) return 100;
+  const completed = reports.filter((r: any) => r.status === "Work Completed" || r.status === "Feedback Submitted").length;
+  const resolutionRate = (completed / reports.length) * 40;
+  const totalFlagged = Object.keys(flagCounts).length;
+  const lowFlagRate = (1 - Math.min(totalFlagged / reports.length, 1)) * 30;
+  const avgRating = reports.filter((r: any) => r.citizenRating).length > 0
+    ? reports.filter((r: any) => r.citizenRating).reduce((s: number, r: any) => s + r.citizenRating, 0)
+      / reports.filter((r: any) => r.citizenRating).length
+    : 3;
+  const satisfactionScore = (avgRating / 5) * 30;
+  return Math.round(resolutionRate + lowFlagRate + satisfactionScore);
+}
+
 export default function PublicLedger() {
   const { t } = useLanguage();
   const { data: reports, isLoading } = useReports();
   const { data: verification, refetch, isFetching: isVerifying } = useBlockchainVerification();
+  const { data: flagCounts } = useFlagCounts();
 
   // Build a complete timeline of all events from reports
   const ledgerEvents = buildLedgerEvents(reports || []);
+
+  const trustScore = reports && flagCounts
+    ? computePublicTrustScore(reports, flagCounts as Record<string, number>)
+    : null;
 
   if (isLoading) {
     return (

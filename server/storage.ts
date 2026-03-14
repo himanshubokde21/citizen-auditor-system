@@ -1,16 +1,25 @@
 import { db } from "./db";
 import {
-  reports, bids,
+  reports, bids, reportFlags,
   type Report, type InsertReport, type Bid, type BidWithContractor,
   type UpdateReportStatusRequest, type AssignContractorRequest, type SubmitFeedbackRequest,
   userProfiles, type UserProfile,
   transparencyProjects, type TransparencyProject, type InsertTransparencyProject,
   type TransparencyProjectRow, type ContractorStats, type AdminStats,
+  type ReportFlag,
 } from "@shared/schema";
 import { users } from "@shared/models/auth";
-import { eq, desc, isNull, isNotNull, or, and } from "drizzle-orm";
+import { eq, desc, isNull, isNotNull, or, and, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import crypto from "crypto";
+
+export type CorruptionStats = {
+  flaggedReports: { report: Report; flagCount: number; topCategory: string }[];
+  singleBidContracts: { report: Report; bidCount: number }[];
+  directAssignments: { report: Report }[];
+  contractorConcentration: { contractorId: string; contractorName: string; count: number }[];
+  trustScore: number;
+};
 
 export interface IStorage {
   getUserProfile(userId: string): Promise<UserProfile | undefined>;
@@ -49,6 +58,13 @@ export interface IStorage {
   getTransparencyContractorStats(): Promise<ContractorStats[]>;
   getTransparencyAdminStats(): Promise<AdminStats[]>;
   seedTransparencyProjects(projects: InsertTransparencyProject[]): Promise<void>;
+
+  // Whistleblower / Flags
+  flagReport(reportId: number, userId: string, category: string, reason: string): Promise<ReportFlag>;
+  hasUserFlaggedReport(reportId: number, userId: string): Promise<boolean>;
+  getFlagCountsAll(): Promise<Record<number, number>>;
+  getAllFlagsWithReports(): Promise<{ flag: ReportFlag; report: Report }[]>;
+  getCorruptionStats(): Promise<CorruptionStats>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -360,6 +376,130 @@ export class DatabaseStorage implements IStorage {
         avgInflationPct: withInflation.length ? withInflation.reduce((s, r) => s + r.inflationPct!, 0) / withInflation.length : 0,
       };
     });
+  }
+
+  // ---- Whistleblower Flags ----
+
+  async flagReport(reportId: number, userId: string, category: string, reason: string): Promise<ReportFlag> {
+    const [flag] = await db.insert(reportFlags).values({ reportId, userId, category, reason }).returning();
+    return flag;
+  }
+
+  async hasUserFlaggedReport(reportId: number, userId: string): Promise<boolean> {
+    const [row] = await db.select().from(reportFlags)
+      .where(and(eq(reportFlags.reportId, reportId), eq(reportFlags.userId, userId)));
+    return !!row;
+  }
+
+  async getFlagCountsAll(): Promise<Record<number, number>> {
+    const rows = await db
+      .select({ reportId: reportFlags.reportId, count: sql<number>`cast(count(*) as int)` })
+      .from(reportFlags)
+      .groupBy(reportFlags.reportId);
+    const result: Record<number, number> = {};
+    for (const row of rows) result[row.reportId] = row.count;
+    return result;
+  }
+
+  async getAllFlagsWithReports(): Promise<{ flag: ReportFlag; report: Report }[]> {
+    const allFlags = await db.select().from(reportFlags).orderBy(desc(reportFlags.timestamp));
+    const result: { flag: ReportFlag; report: Report }[] = [];
+    for (const flag of allFlags) {
+      const [report] = await db.select().from(reports).where(eq(reports.id, flag.reportId));
+      if (report) result.push({ flag, report });
+    }
+    return result;
+  }
+
+  async getCorruptionStats(): Promise<CorruptionStats> {
+    const allReports = await this.getAllReports();
+    const allBids = await db.select().from(bids);
+    const flagCounts = await this.getFlagCountsAll();
+
+    // Group bids by reportId
+    const bidsByReport: Record<number, typeof allBids> = {};
+    for (const bid of allBids) {
+      if (!bidsByReport[bid.reportId]) bidsByReport[bid.reportId] = [];
+      bidsByReport[bid.reportId].push(bid);
+    }
+
+    // Flag top categories per report
+    const flagCategories = await db.select({
+      reportId: reportFlags.reportId,
+      category: reportFlags.category,
+      cnt: sql<number>`cast(count(*) as int)`,
+    }).from(reportFlags).groupBy(reportFlags.reportId, reportFlags.category);
+
+    const topCatByReport: Record<number, string> = {};
+    const catGrouped: Record<number, { category: string; cnt: number }[]> = {};
+    for (const row of flagCategories) {
+      if (!catGrouped[row.reportId]) catGrouped[row.reportId] = [];
+      catGrouped[row.reportId].push({ category: row.category, cnt: row.cnt });
+    }
+    for (const [rId, cats] of Object.entries(catGrouped)) {
+      cats.sort((a, b) => b.cnt - a.cnt);
+      topCatByReport[Number(rId)] = cats[0].category;
+    }
+
+    // Flagged reports (any flags)
+    const flaggedReports = allReports
+      .filter(r => (flagCounts[r.id] || 0) > 0)
+      .sort((a, b) => (flagCounts[b.id] || 0) - (flagCounts[a.id] || 0))
+      .map(r => ({
+        report: r,
+        flagCount: flagCounts[r.id] || 0,
+        topCategory: topCatByReport[r.id] || "other",
+      }));
+
+    // Single-bid contracts: contractor assigned, exactly 1 bid
+    const singleBidContracts = allReports
+      .filter(r => r.contractorId && (bidsByReport[r.id]?.length || 0) === 1)
+      .map(r => ({ report: r, bidCount: 1 }));
+
+    // Direct assignments: contractor assigned, 0 bids (admin skipped marketplace)
+    const directAssignments = allReports
+      .filter(r => r.contractorId && (bidsByReport[r.id]?.length || 0) === 0)
+      .map(r => ({ report: r }));
+
+    // Contractor concentration: frequency of assigned contractor
+    const contractorFreq: Record<string, number> = {};
+    for (const r of allReports) {
+      if (r.contractorId) contractorFreq[r.contractorId] = (contractorFreq[r.contractorId] || 0) + 1;
+    }
+
+    // Get contractor names
+    const contractorConcentration: { contractorId: string; contractorName: string; count: number }[] = [];
+    const sortedContractors = Object.entries(contractorFreq)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 8);
+
+    for (const [cId, count] of sortedContractors) {
+      const [user] = await db.select().from(users).where(eq(users.id, cId));
+      const name = user
+        ? [user.firstName, user.lastName].filter(Boolean).join(" ") || user.email || cId
+        : cId;
+      contractorConcentration.push({ contractorId: cId, contractorName: name, count });
+    }
+
+    // Trust Score calculation:
+    // Resolution rate (40): % completed
+    // Low flag rate (30): % unflagged
+    // Bid competition (30): avg bids per assigned contract
+    const completed = allReports.filter(r => r.status === "Work Completed" || r.status === "Feedback Submitted").length;
+    const resolutionRate = allReports.length > 0 ? (completed / allReports.length) * 40 : 0;
+
+    const totalFlagged = Object.keys(flagCounts).length;
+    const lowFlagRate = allReports.length > 0 ? (1 - totalFlagged / allReports.length) * 30 : 30;
+
+    const assignedWithBids = allReports.filter(r => r.contractorId && (bidsByReport[r.id]?.length || 0) > 0);
+    const avgBids = assignedWithBids.length > 0
+      ? assignedWithBids.reduce((s, r) => s + (bidsByReport[r.id]?.length || 0), 0) / assignedWithBids.length
+      : 0;
+    const bidCompetition = Math.min(avgBids / 3, 1) * 30;
+
+    const trustScore = Math.round(resolutionRate + lowFlagRate + bidCompetition);
+
+    return { flaggedReports, singleBidContracts, directAssignments, contractorConcentration, trustScore };
   }
 }
 
