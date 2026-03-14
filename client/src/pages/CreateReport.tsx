@@ -1,14 +1,12 @@
 import { useForm } from "react-hook-form";
-import { useCreateReport, useGenerateAiReport, useTranslateText } from "@/hooks/use-reports";
-import type { TextTranslationResult } from "@/hooks/use-reports";
+import { useCreateReport, useGenerateAiReport } from "@/hooks/use-reports";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { useState, useRef } from "react";
-import { Sparkles, Loader2, ArrowLeft, Languages, AlertCircle, CheckCircle2 } from "lucide-react";
+import { useState } from "react";
+import { Sparkles, Loader2, ArrowLeft, Languages } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -18,9 +16,8 @@ export default function CreateReport() {
   const { t } = useLanguage();
   const { mutate: createReport, isPending: isCreating } = useCreateReport();
   const { mutate: generateAi, isPending: isGenerating } = useGenerateAiReport();
-  const { mutate: translateText, isPending: isTranslating } = useTranslateText();
 
-  const { register, handleSubmit, setValue, watch } = useForm({
+  const { register, handleSubmit, setValue } = useForm({
     defaultValues: {
       area: "",
       complaintType: "",
@@ -31,9 +28,6 @@ export default function CreateReport() {
   });
 
   const [aiPrompt, setAiPrompt] = useState("");
-  const [translationPreview, setTranslationPreview] = useState<TextTranslationResult | null>(null);
-  const [translationError, setTranslationError] = useState<string | null>(null);
-  const descriptionValue = watch("description");
 
   const onAiAssist = () => {
     if (!aiPrompt.trim()) return;
@@ -44,20 +38,7 @@ export default function CreateReport() {
         setValue("description", data.description);
         setValue("estimatedImpact", data.estimatedImpact);
         if (data.fundMisuseEstimate) setValue("fundMisuseEstimate", data.fundMisuseEstimate);
-        setTranslationPreview(null);
-        setTranslationError(null);
       }
-    });
-  };
-
-  const handlePreviewTranslation = () => {
-    const text = descriptionValue.trim();
-    if (!text) return;
-    setTranslationError(null);
-    setTranslationPreview(null);
-    translateText(text, {
-      onSuccess: (data) => setTranslationPreview(data),
-      onError: () => setTranslationError("Translation failed. Your original complaint will be stored and translated later."),
     });
   };
 
@@ -170,91 +151,15 @@ export default function CreateReport() {
           </div>
         </div>
 
-        {/* Description with translation preview */}
+        {/* Description */}
         <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <Label>{t("descriptionLabel")}</Label>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="text-xs gap-1.5 border-primary/30 text-primary hover:bg-primary/5"
-              onClick={handlePreviewTranslation}
-              disabled={isTranslating || !descriptionValue.trim()}
-              data-testid="button-preview-translation"
-            >
-              {isTranslating ? (
-                <><Loader2 className="w-3 h-3 animate-spin" /> Detecting language...</>
-              ) : (
-                <><Languages className="w-3 h-3" /> Preview Translation</>
-              )}
-            </Button>
-          </div>
+          <Label>{t("descriptionLabel")}</Label>
           <Textarea 
             {...register("description", { required: true })} 
             placeholder="Detailed description of the issue... (any language supported)"
             className="min-h-[100px]"
             data-testid="input-description"
-            onChange={(e) => {
-              register("description").onChange(e);
-              setTranslationPreview(null);
-              setTranslationError(null);
-            }}
           />
-
-          {/* Translation Preview Panel */}
-          {(translationPreview || translationError) && (
-            <div className="rounded-lg border overflow-hidden mt-1" data-testid="translation-preview-panel">
-              {translationError ? (
-                <div className="bg-yellow-50 border-yellow-200 p-3 flex items-start gap-2 text-sm text-yellow-800">
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>{translationError}</span>
-                </div>
-              ) : translationPreview?.alreadyEnglish ? (
-                <div className="bg-green-50 p-3 flex items-center gap-2 text-sm text-green-800">
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
-                  <span>Text is already in English — no translation needed.</span>
-                </div>
-              ) : translationPreview ? (
-                <>
-                  <div className="bg-primary/5 border-b border-primary/10 px-3 py-2 flex items-center gap-2 flex-wrap">
-                    <Languages className="w-3.5 h-3.5 text-primary" />
-                    <span className="text-xs font-bold text-primary uppercase tracking-wide">Translation Preview</span>
-                    <Badge variant="outline" className="text-xs text-primary border-primary/30 bg-primary/5">
-                      {translationPreview.languageName} ({translationPreview.language.toUpperCase()}) → English
-                    </Badge>
-                    {translationPreview.translationStatus === "pending" && (
-                      <Badge variant="outline" className="text-xs text-yellow-700 border-yellow-300 bg-yellow-50">
-                        pending
-                      </Badge>
-                    )}
-                  </div>
-                  <div className="grid md:grid-cols-2 divide-y md:divide-y-0 md:divide-x">
-                    <div className="p-3 bg-gray-50">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
-                        Original ({translationPreview.languageName})
-                      </p>
-                      <p className="text-sm text-foreground/80 leading-relaxed" style={{ unicodeBidi: "plaintext" }}>
-                        {translationPreview.originalText}
-                      </p>
-                    </div>
-                    <div className="p-3 bg-white">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-primary mb-1.5 flex items-center gap-1">
-                        <Languages className="w-3 h-3" /> English Translation
-                      </p>
-                      <p className="text-sm text-foreground leading-relaxed">
-                        {translationPreview.translatedText}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="bg-primary/5 border-t border-primary/10 px-3 py-2 text-[11px] text-primary/70 flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3 h-3" />
-                    Both versions will be saved automatically when you submit.
-                  </div>
-                </>
-              ) : null}
-            </div>
-          )}
         </div>
 
         <div className="space-y-2">

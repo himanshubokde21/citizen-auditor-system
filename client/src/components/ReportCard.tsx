@@ -319,61 +319,74 @@ export function ReportCard({
         )}
       </CardContent>
 
-      {/* ── AI Translation Dialog ─────────────────────────────────────────── */}
+      {/* ── View Details / AI Translation Dialog ─────────────────────────── */}
       <Dialog open={isTranslationOpen} onOpenChange={setIsTranslationOpen}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Languages className="w-5 h-5 text-primary" /> AI Translation
+              {userRole === "admin"
+                ? <><ClipboardList className="w-5 h-5 text-primary" /> Report Details</>
+                : <><Languages className="w-5 h-5 text-primary" /> AI Translation</>}
             </DialogTitle>
-            <DialogDescription>Report description translated to English using Gemini AI</DialogDescription>
+            <DialogDescription>
+              {userRole === "admin"
+                ? "Full report description and translation (if applicable)"
+                : "Report description translated to English using Gemini AI"}
+            </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
+            {userRole === "admin" && (
+              <div className="space-y-1.5">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-primary">Full Description (English)</p>
+                <div className="bg-primary/5 border border-primary/15 rounded-lg p-3 text-sm text-foreground leading-relaxed">
+                  {report.description}
+                </div>
+              </div>
+            )}
             {isTranslating && (
               <div className="flex items-center justify-center gap-3 py-8 text-muted-foreground">
                 <Loader2 className="w-5 h-5 animate-spin text-primary" />
                 <span className="text-sm font-medium">Detecting language and translating...</span>
               </div>
             )}
-            {!isTranslating && activeTranslation && (
+            {!isTranslating && activeTranslation && !activeTranslation.alreadyEnglish && (
               <>
-                {activeTranslation.alreadyEnglish ? (
-                  <div className="bg-green-50 border border-green-200 rounded-lg p-4 text-sm text-green-800 flex items-center gap-2">
-                    <Languages className="w-4 h-4 shrink-0" />
-                    This report was already written in English — no translation needed.
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Detected Language:</span>
+                  <Badge variant="outline" className="text-primary border-primary/30 bg-primary/5 text-xs font-bold">
+                    <Languages className="w-3 h-3 mr-1" />
+                    {activeTranslation.languageName} ({activeTranslation.languageCode.toUpperCase()})
+                  </Badge>
+                  {activeTranslation.fromCache && (
+                    <span className="text-[10px] text-muted-foreground">(cached)</span>
+                  )}
+                </div>
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                    Original ({activeTranslation.languageName})
+                  </p>
+                  <div className="bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm text-foreground/80 leading-relaxed"
+                    style={{ unicodeBidi: "plaintext", fontFamily: "system-ui, sans-serif" }}>
+                    {activeTranslation.originalDescription}
                   </div>
-                ) : (
-                  <>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Detected Language:</span>
-                      <Badge variant="outline" className="text-primary border-primary/30 bg-primary/5 text-xs font-bold">
-                        <Languages className="w-3 h-3 mr-1" />
-                        {activeTranslation.languageName} ({activeTranslation.languageCode.toUpperCase()})
-                      </Badge>
-                      {activeTranslation.fromCache && (
-                        <span className="text-[10px] text-muted-foreground">(cached)</span>
-                      )}
+                </div>
+                {userRole !== "admin" && (
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-primary flex items-center gap-1">
+                      <Languages className="w-3 h-3" /> English Translation
+                    </p>
+                    <div className="bg-primary/5 border border-primary/15 rounded-lg p-3 text-sm text-foreground leading-relaxed">
+                      {activeTranslation.translatedDescription}
                     </div>
-                    <div className="space-y-1.5">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                        Original ({activeTranslation.languageName})
-                      </p>
-                      <div className="bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm text-foreground/80 leading-relaxed"
-                        style={{ unicodeBidi: "plaintext", fontFamily: "system-ui, sans-serif" }}>
-                        {activeTranslation.originalDescription}
-                      </div>
-                    </div>
-                    <div className="space-y-1.5">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-primary flex items-center gap-1">
-                        <Languages className="w-3 h-3" /> English Translation
-                      </p>
-                      <div className="bg-primary/5 border border-primary/15 rounded-lg p-3 text-sm text-foreground leading-relaxed">
-                        {activeTranslation.translatedDescription}
-                      </div>
-                    </div>
-                  </>
+                  </div>
                 )}
               </>
+            )}
+            {!isTranslating && activeTranslation?.alreadyEnglish && userRole !== "admin" && (
+              <div className="bg-green-50 border border-green-200 rounded-lg p-4 text-sm text-green-800 flex items-center gap-2">
+                <Languages className="w-4 h-4 shrink-0" />
+                This report was already written in English — no translation needed.
+              </div>
             )}
           </div>
         </DialogContent>
@@ -424,12 +437,12 @@ export function ReportCard({
       </Dialog>
 
       <CardFooter className="pt-0 flex flex-col gap-2 justify-end border-t bg-gray-50/30 mt-auto p-4 group-hover:bg-gray-50/50 transition-colors">
-        {/* ─── AI Translation — visible to all roles ────────────── */}
+        {/* ─── View Details (admin) / AI Translation (others) ───── */}
         <Button
           size="sm"
           variant="outline"
           className={`w-full font-semibold border-primary/30 hover:bg-primary/5 ${
-            isMisdetectedEnglish && !translationResult
+            isMisdetectedEnglish && !translationResult && userRole !== "admin"
               ? "text-amber-600 border-amber-300 hover:bg-amber-50"
               : "text-primary"
           }`}
@@ -439,10 +452,14 @@ export function ReportCard({
         >
           {isTranslating
             ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
-            : <Languages className="w-3.5 h-3.5 mr-1.5" />}
-          {isMisdetectedEnglish && !translationResult
-            ? "Detect & Translate"
-            : "View Translation"}
+            : userRole === "admin"
+              ? <ClipboardList className="w-3.5 h-3.5 mr-1.5" />
+              : <Languages className="w-3.5 h-3.5 mr-1.5" />}
+          {userRole === "admin"
+            ? "View Details"
+            : isMisdetectedEnglish && !translationResult
+              ? "Detect & Translate"
+              : "View Translation"}
         </Button>
 
         {/* ─── Admin actions ───────────────────────────────────── */}

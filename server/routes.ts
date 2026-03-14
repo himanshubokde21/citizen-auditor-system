@@ -81,16 +81,26 @@ export async function registerRoutes(
       let translatedDescription: string | null = null;
       let detectedLang = "en";
       let displayDescription = originalDescription;
+      let displayArea = input.area;
+      let displayComplaintType = input.complaintType;
       try {
         detectedLang = await detectLanguage(originalDescription);
         if (detectedLang !== "en") {
-          translatedDescription = await translateText(originalDescription, "English");
+          [translatedDescription, displayArea, displayComplaintType] = await Promise.all([
+            translateText(originalDescription, "English"),
+            translateText(input.area, "English"),
+            translateText(input.complaintType, "English"),
+          ]);
           displayDescription = translatedDescription ?? originalDescription;
+          displayArea = displayArea ?? input.area;
+          displayComplaintType = displayComplaintType ?? input.complaintType;
         }
       } catch { /* non-fatal — complaint still saves */ }
 
       const report = await storage.createReport({
         ...input,
+        area: displayArea,
+        complaintType: displayComplaintType,
         // Main description field: show English if translated, else original
         description: displayDescription,
         userId,
