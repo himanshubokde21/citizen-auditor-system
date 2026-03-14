@@ -324,18 +324,18 @@ export function ReportCard({
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              {userRole === "admin"
+              {userRole === "admin" || userRole === "contractor"
                 ? <><ClipboardList className="w-5 h-5 text-primary" /> Report Details</>
                 : <><Languages className="w-5 h-5 text-primary" /> AI Translation</>}
             </DialogTitle>
             <DialogDescription>
-              {userRole === "admin"
+              {userRole === "admin" || userRole === "contractor"
                 ? "Full report description and translation (if applicable)"
                 : "Report description translated to English using Gemini AI"}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
-            {userRole === "admin" && (
+            {(userRole === "admin" || userRole === "contractor") && (
               <div className="space-y-1.5">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-primary">Full Description (English)</p>
                 <div className="bg-primary/5 border border-primary/15 rounded-lg p-3 text-sm text-foreground leading-relaxed">
@@ -370,7 +370,7 @@ export function ReportCard({
                     {activeTranslation.originalDescription}
                   </div>
                 </div>
-                {userRole !== "admin" && (
+                {userRole === "citizen" && (
                   <div className="space-y-1.5">
                     <p className="text-[11px] font-bold uppercase tracking-wider text-primary flex items-center gap-1">
                       <Languages className="w-3 h-3" /> English Translation
@@ -452,10 +452,10 @@ export function ReportCard({
         >
           {isTranslating
             ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
-            : userRole === "admin"
+            : userRole === "admin" || userRole === "contractor"
               ? <ClipboardList className="w-3.5 h-3.5 mr-1.5" />
               : <Languages className="w-3.5 h-3.5 mr-1.5" />}
-          {userRole === "admin"
+          {userRole === "admin" || userRole === "contractor"
             ? "View Details"
             : isMisdetectedEnglish && !translationResult
               ? "Detect & Translate"

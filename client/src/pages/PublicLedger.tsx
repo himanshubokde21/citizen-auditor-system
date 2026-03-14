@@ -248,6 +248,16 @@ function ReportBidsTables({ reports }: { reports: Report[] }) {
   );
 }
 
+const statusBadgeStyles: Record<string, string> = {
+  "Budget Allocated": "bg-red-100 text-red-800 border-red-200",
+  "Contractor Selected": "bg-amber-100 text-amber-800 border-amber-200",
+  "Work Started": "bg-teal-100 text-teal-800 border-teal-200",
+  "Work Completed": "bg-fuchsia-100 text-fuchsia-800 border-fuchsia-200",
+  "Feedback Submitted": "bg-blue-100 text-blue-800 border-blue-200",
+};
+
+const contractorAssignedStatuses = ["Contractor Selected", "Work Started", "Work Completed", "Feedback Submitted"];
+
 function ReportBidsTable({ report }: { report: Report }) {
   const { data: bids, isLoading } = useBidsForReport(report.id);
 
@@ -258,33 +268,57 @@ function ReportBidsTable({ report }: { report: Report }) {
   );
 
   const bidList = bids as any[] | undefined;
+  const isContractorAssigned = contractorAssignedStatuses.includes(report.status);
+  const acceptedBid = bidList?.find((b: any) => b.status === "accepted");
 
   return (
     <div className="bg-white border rounded-xl overflow-hidden shadow-sm">
-      <div className="p-4 bg-gray-50 border-b flex items-center justify-between">
-        <div>
+      {/* Report header */}
+      <div className="p-4 bg-gray-50 border-b flex items-center justify-between flex-wrap gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <span className="font-mono text-primary font-bold text-sm">#{report.id}</span>
-          <span className="mx-2 text-gray-300">·</span>
+          <span className="text-gray-300">·</span>
           <span className="font-semibold text-sm">{report.complaintType}</span>
-          <span className="mx-2 text-gray-300">·</span>
+          <span className="text-gray-300">·</span>
           <span className="text-muted-foreground text-sm">{report.area}</span>
         </div>
         <div className="flex items-center gap-2">
-          <Badge variant="outline" className={`${
-            {"Budget Allocated": "bg-red-100 text-red-800 border-red-200",
-             "Contractor Selected": "bg-amber-100 text-amber-800 border-amber-200",
-             "Work Started": "bg-teal-100 text-teal-800 border-teal-200",
-             "Work Completed": "bg-fuchsia-100 text-fuchsia-800 border-fuchsia-200"}[report.status] || "bg-gray-100"
-          } border text-[11px] font-bold`}>
+          <Badge variant="outline" className={`${statusBadgeStyles[report.status] || "bg-gray-100"} border text-[11px] font-bold`}>
             {report.status}
           </Badge>
           <span className="font-mono text-primary font-bold text-sm">${report.budget?.toLocaleString()}</span>
         </div>
       </div>
 
+      {/* Assigned contractor banner */}
+      {isContractorAssigned && acceptedBid && (
+        <div className="px-4 py-3 bg-green-50 border-b border-green-100 flex items-center gap-3 flex-wrap">
+          <div className="w-7 h-7 rounded-full bg-green-100 flex items-center justify-center shrink-0">
+            <User className="w-3.5 h-3.5 text-green-700" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-xs font-bold text-green-800">Assigned Contractor: {acceptedBid.contractorName}</p>
+            {acceptedBid.contractorEmail && <p className="text-[10px] text-green-600">{acceptedBid.contractorEmail}</p>}
+          </div>
+          <div className="flex items-center gap-3 text-[11px] font-semibold text-green-700">
+            <span className="flex items-center gap-1"><DollarSign className="w-3 h-3" />${acceptedBid.bidAmount.toLocaleString()}</span>
+            <span className="flex items-center gap-1"><Clock className="w-3 h-3" />{acceptedBid.completionTime}</span>
+          </div>
+          {report.progressNote && (
+            <div className="w-full mt-1 flex items-start gap-1.5 text-[11px] text-teal-700 bg-teal-50 rounded px-2 py-1.5 border border-teal-100">
+              <ClipboardList className="w-3 h-3 mt-0.5 shrink-0" />
+              <span className="font-medium">Progress: {report.progressNote}</span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Bids table */}
       {!bidList || bidList.length === 0 ? (
         <div className="p-6 text-center text-sm text-muted-foreground">
-          No bids submitted yet
+          {isContractorAssigned
+            ? <span className="text-xs text-amber-700">Contractor was assigned directly — no competitive bids on record.</span>
+            : "No bids submitted yet"}
         </div>
       ) : (
         <table className="w-full text-sm">
@@ -300,7 +334,7 @@ function ReportBidsTable({ report }: { report: Report }) {
           </thead>
           <tbody className="divide-y">
             {bidList.map((bid: any) => (
-              <tr key={bid.id} className={`hover:bg-gray-50 transition-colors ${bid.status === "accepted" ? "bg-green-50/40" : bid.status === "rejected" ? "opacity-60" : ""}`}>
+              <tr key={bid.id} className={`hover:bg-gray-50 transition-colors ${bid.status === "accepted" ? "bg-green-50/40" : bid.status === "rejected" ? "opacity-50" : ""}`}>
                 <td className="p-3">
                   <div className="flex items-center gap-2">
                     <div className="w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center">
@@ -316,7 +350,7 @@ function ReportBidsTable({ report }: { report: Report }) {
                   <span className="font-mono font-bold text-primary">${bid.bidAmount.toLocaleString()}</span>
                   {report.budget && bid.bidAmount <= report.budget && (
                     <span className="text-[10px] text-green-600 block font-semibold">
-                      {Math.round(((report.budget - bid.bidAmount) / report.budget) * 100)}% under
+                      {Math.round(((report.budget - bid.bidAmount) / report.budget) * 100)}% under budget
                     </span>
                   )}
                 </td>

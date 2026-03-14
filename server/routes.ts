@@ -316,13 +316,9 @@ export async function registerRoutes(
     }
   });
 
-  // Admin: list all bids for a specific report
+  // List all bids for a specific report — accessible to all authenticated users (public transparency)
   app.get(api.bids.listForReport.path, isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
-      const profile = await storage.getUserProfile(userId);
-      if (!profile || profile.role !== "admin") return res.status(403).json({ message: "Admin access required" });
-
       const bids = await storage.getBidsForReport(Number(req.params.id));
       res.json(bids);
     } catch {

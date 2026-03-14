@@ -34,8 +34,7 @@ export default function AdminMap() {
 
   const { data: complaints, isLoading, refetch, isFetching } = useQuery<Complaint[]>({
     queryKey: ['/api/admin/complaints'],
-    refetchInterval: 3000,
-    refetchOnWindowFocus: true,
+    refetchOnWindowFocus: false,
   });
 
   const categories = React.useMemo(() => {
