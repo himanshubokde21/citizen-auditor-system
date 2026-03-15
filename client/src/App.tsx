@@ -8,6 +8,7 @@ import { useCurrentUser } from "@/hooks/use-user-profile";
 import { Layout } from "@/components/Layout";
 import { Loader2 } from "lucide-react";
 import { LanguageProvider } from "@/contexts/LanguageContext";
+import { ThemeProvider } from "@/contexts/ThemeContext";
 
 import NotFound from "@/pages/not-found";
 import AuthPage from "@/pages/AuthPage";
@@ -74,12 +75,14 @@ function Router() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <LanguageProvider>
-        <TooltipProvider>
-          <Router />
-          <Toaster />
-        </TooltipProvider>
-      </LanguageProvider>
+      <ThemeProvider>
+        <LanguageProvider>
+          <TooltipProvider>
+            <Router />
+            <Toaster />
+          </TooltipProvider>
+        </LanguageProvider>
+      </ThemeProvider>
     </QueryClientProvider>
   );
 }

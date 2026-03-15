@@ -13,11 +13,14 @@ import {
   Menu,
   BarChart2,
   ShieldAlert,
+  Moon,
+  Sun,
 } from "lucide-react";
 import { useState } from "react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { LanguageSelector } from "@/components/LanguageSelector";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useTheme } from "@/contexts/ThemeContext";
 
 export function Layout({ children }: { children: ReactNode }) {
   const [location] = useLocation();
@@ -25,6 +28,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const { data: userData } = useCurrentUser();
   const [isOpen, setIsOpen] = useState(false);
   const { t } = useLanguage();
+  const { theme, toggleTheme } = useTheme();
 
   const role = userData?.profile?.role;
 
@@ -84,6 +88,16 @@ export function Layout({ children }: { children: ReactNode }) {
         </div>
 
         <LanguageSelector />
+
+        <Button 
+          variant="outline" 
+          className="w-full justify-start gap-2"
+          onClick={toggleTheme}
+          data-testid="button-theme-toggle"
+        >
+          {theme === "light" ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+          {theme === "light" ? "Dark Mode" : "Light Mode"}
+        </Button>
 
         <Button variant="outline" className="w-full justify-start gap-2" onClick={async () => {
           await logout();
