@@ -39,38 +39,38 @@ function getIndicator(inflationPct: number | null, delayDays: number | null): In
 function StatusBadge({ inflation, delay }: { inflation: number | null; delay: number | null }) {
   const level = getIndicator(inflation, delay);
   if (level === "neutral") {
-    return <Badge variant="outline" className="text-gray-500">In Progress</Badge>;
+    return <Badge variant="outline" className="text-muted-foreground">In Progress</Badge>;
   }
   if (level === "green") {
     return (
-      <Badge className="bg-green-100 text-green-800 border-green-200 gap-1">
+      <Badge className="bg-green-100 text-green-800 border-green-200 dark:bg-green-500/15 dark:text-green-300 dark:border-green-500/30 gap-1">
         <CheckCircle className="w-3 h-3" /> Good
       </Badge>
     );
   }
   if (level === "yellow") {
     return (
-      <Badge className="bg-yellow-100 text-yellow-800 border-yellow-200 gap-1">
+      <Badge className="bg-yellow-100 text-yellow-800 border-yellow-200 dark:bg-yellow-500/15 dark:text-yellow-300 dark:border-yellow-500/30 gap-1">
         <AlertCircle className="w-3 h-3" /> Moderate
       </Badge>
     );
   }
   return (
-    <Badge className="bg-red-100 text-red-800 border-red-200 gap-1">
+    <Badge className="bg-red-100 text-red-800 border-red-200 dark:bg-red-500/15 dark:text-red-300 dark:border-red-500/30 gap-1">
       <AlertTriangle className="w-3 h-3" /> High Risk
     </Badge>
   );
 }
 
 function InflationCell({ pct }: { pct: number | null }) {
-  if (pct == null) return <span className="text-gray-400">—</span>;
-  const cls = pct > 30 ? "text-red-600 font-semibold" : pct > 10 ? "text-yellow-600 font-semibold" : "text-green-600";
+  if (pct == null) return <span className="text-muted-foreground/50">—</span>;
+  const cls = pct > 30 ? "text-red-600 dark:text-red-400 font-semibold" : pct > 10 ? "text-yellow-600 dark:text-yellow-400 font-semibold" : "text-green-600 dark:text-green-400";
   return <span className={cls}>{formatPct(pct)}</span>;
 }
 
 function DelayCell({ days }: { days: number | null }) {
-  if (days == null) return <span className="text-gray-400">—</span>;
-  const cls = days > 60 ? "text-red-600 font-semibold" : days > 14 ? "text-yellow-600 font-semibold" : days <= 0 ? "text-green-600" : "text-muted-foreground";
+  if (days == null) return <span className="text-muted-foreground/50">—</span>;
+  const cls = days > 60 ? "text-red-600 dark:text-red-400 font-semibold" : days > 14 ? "text-yellow-600 dark:text-yellow-400 font-semibold" : days <= 0 ? "text-green-600 dark:text-green-400" : "text-muted-foreground";
   return <span className={cls}>{formatDays(days)}</span>;
 }
 
@@ -140,7 +140,7 @@ export default function TransparencyAnalytics() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-3">
+        <h1 className="text-3xl font-bold text-foreground flex items-center gap-3">
           <BarChart2 className="w-8 h-8 text-primary" />
           Transparency Analytics
         </h1>
@@ -282,14 +282,14 @@ export default function TransparencyAnalytics() {
         <CardContent className="p-0">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-gray-50 border-b">
+              <thead className="bg-muted border-b">
                 <tr>
                   {[
                     "Project", "Department", "Contractor", "Administrator",
                     "Est. Budget", "Final Cost", "Inflation %",
                     "Start", "Expected End", "Actual End", "Delay", "Status"
                   ].map(h => (
-                    <th key={h} className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">{h}</th>
+                    <th key={h} className="text-left px-4 py-3 font-medium text-muted-foreground whitespace-nowrap">{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -309,9 +309,9 @@ export default function TransparencyAnalytics() {
                 ) : (
                   filtered.map(p => {
                     const indicator = getIndicator(p.inflationPct, p.delayDays);
-                    const rowBg = indicator === "red" ? "bg-red-50" : indicator === "yellow" ? "bg-yellow-50" : "";
+                    const rowBg = indicator === "red" ? "bg-red-50 dark:bg-red-500/10" : indicator === "yellow" ? "bg-yellow-50 dark:bg-yellow-500/10" : "";
                     return (
-                      <tr key={p.id} className={`${rowBg} hover:bg-gray-50 transition-colors`} data-testid={`row-project-${p.id}`}>
+                      <tr key={p.id} className={`${rowBg} hover:bg-muted transition-colors`} data-testid={`row-project-${p.id}`}>
                         <td className="px-4 py-3 font-medium max-w-[180px]">
                           <span className="line-clamp-2">{p.projectName}</span>
                         </td>
@@ -323,9 +323,9 @@ export default function TransparencyAnalytics() {
                         <td className="px-4 py-3 whitespace-nowrap">{formatCurrency(p.estimatedBudget)}</td>
                         <td className="px-4 py-3 whitespace-nowrap">{formatCurrency(p.finalCost)}</td>
                         <td className="px-4 py-3 whitespace-nowrap"><InflationCell pct={p.inflationPct} /></td>
-                        <td className="px-4 py-3 whitespace-nowrap text-gray-500">{p.startDate}</td>
-                        <td className="px-4 py-3 whitespace-nowrap text-gray-500">{p.expectedCompletionDate}</td>
-                        <td className="px-4 py-3 whitespace-nowrap text-gray-500">{p.actualCompletionDate ?? "—"}</td>
+                        <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">{p.startDate}</td>
+                        <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">{p.expectedCompletionDate}</td>
+                        <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">{p.actualCompletionDate ?? "—"}</td>
                         <td className="px-4 py-3 whitespace-nowrap"><DelayCell days={p.delayDays} /></td>
                         <td className="px-4 py-3 whitespace-nowrap">
                           <StatusBadge inflation={p.inflationPct} delay={p.delayDays} />
@@ -352,12 +352,12 @@ export default function TransparencyAnalytics() {
           </CardHeader>
           <CardContent className="p-0">
             <table className="w-full text-sm">
-              <thead className="bg-gray-50 border-b">
+              <thead className="bg-muted border-b">
                 <tr>
-                  <th className="text-left px-4 py-2 font-medium text-gray-600">Contractor</th>
-                  <th className="text-left px-4 py-2 font-medium text-gray-600">Projects</th>
-                  <th className="text-left px-4 py-2 font-medium text-gray-600">Avg Delay</th>
-                  <th className="text-left px-4 py-2 font-medium text-gray-600">Avg Inflation</th>
+                  <th className="text-left px-4 py-2 font-medium text-muted-foreground">Contractor</th>
+                  <th className="text-left px-4 py-2 font-medium text-muted-foreground">Projects</th>
+                  <th className="text-left px-4 py-2 font-medium text-muted-foreground">Avg Delay</th>
+                  <th className="text-left px-4 py-2 font-medium text-muted-foreground">Avg Inflation</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
@@ -369,7 +369,7 @@ export default function TransparencyAnalytics() {
                   <tr><td colSpan={4} className="px-4 py-6 text-center text-muted-foreground">No data</td></tr>
                 ) : (
                   contractorStats.map(c => (
-                    <tr key={c.contractorId} className="hover:bg-gray-50" data-testid={`row-contractor-${c.contractorId}`}>
+                    <tr key={c.contractorId} className="hover:bg-muted" data-testid={`row-contractor-${c.contractorId}`}>
                       <td className="px-4 py-3 font-medium">{c.contractorName}</td>
                       <td className="px-4 py-3">{c.totalProjects}</td>
                       <td className="px-4 py-3"><DelayCell days={Math.round(c.avgDelayDays)} /></td>
@@ -392,12 +392,12 @@ export default function TransparencyAnalytics() {
           </CardHeader>
           <CardContent className="p-0">
             <table className="w-full text-sm">
-              <thead className="bg-gray-50 border-b">
+              <thead className="bg-muted border-b">
                 <tr>
-                  <th className="text-left px-4 py-2 font-medium text-gray-600">Administrator</th>
-                  <th className="text-left px-4 py-2 font-medium text-gray-600">Projects</th>
-                  <th className="text-left px-4 py-2 font-medium text-gray-600">Avg Delay</th>
-                  <th className="text-left px-4 py-2 font-medium text-gray-600">Inflation Impact</th>
+                  <th className="text-left px-4 py-2 font-medium text-muted-foreground">Administrator</th>
+                  <th className="text-left px-4 py-2 font-medium text-muted-foreground">Projects</th>
+                  <th className="text-left px-4 py-2 font-medium text-muted-foreground">Avg Delay</th>
+                  <th className="text-left px-4 py-2 font-medium text-muted-foreground">Inflation Impact</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
@@ -409,7 +409,7 @@ export default function TransparencyAnalytics() {
                   <tr><td colSpan={4} className="px-4 py-6 text-center text-muted-foreground">No data</td></tr>
                 ) : (
                   adminStats.map(a => (
-                    <tr key={a.adminId} className="hover:bg-gray-50" data-testid={`row-admin-${a.adminId}`}>
+                    <tr key={a.adminId} className="hover:bg-muted" data-testid={`row-admin-${a.adminId}`}>
                       <td className="px-4 py-3 font-medium">{a.adminName}</td>
                       <td className="px-4 py-3">{a.supervisedProjects}</td>
                       <td className="px-4 py-3"><DelayCell days={Math.round(a.avgDelayDays)} /></td>
@@ -424,9 +424,9 @@ export default function TransparencyAnalytics() {
       </div>
 
       {/* Legend */}
-      <Card className="bg-gray-50 border-dashed">
+      <Card className="bg-muted border-dashed">
         <CardContent className="p-4 flex flex-wrap gap-4 items-center">
-          <span className="text-sm font-medium text-gray-600">Visual Indicators:</span>
+          <span className="text-sm font-medium text-muted-foreground">Visual Indicators:</span>
           <span className="flex items-center gap-1.5 text-sm text-green-700"><CheckCircle className="w-4 h-4" /> Green = On-time & low inflation (&lt;10%)</span>
           <span className="flex items-center gap-1.5 text-sm text-yellow-700"><AlertCircle className="w-4 h-4" /> Yellow = Moderate delay (&gt;14d) or inflation (&gt;10%)</span>
           <span className="flex items-center gap-1.5 text-sm text-red-700"><AlertTriangle className="w-4 h-4" /> Red = High delay (&gt;60d) or inflation (&gt;30%)</span>

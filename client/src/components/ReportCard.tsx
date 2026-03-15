@@ -21,14 +21,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { FLAG_CATEGORIES, FLAG_CATEGORY_LABELS, type FlagCategory } from "@shared/schema";
 
 const statusColors: Record<string, string> = {
-  "Report Sent": "bg-pink-100 text-pink-800 hover:bg-pink-100",
-  "Received": "bg-blue-100 text-blue-800 hover:bg-blue-100",
-  "Admin Verified": "bg-purple-100 text-purple-800 hover:bg-purple-100",
-  "Budget Allocated": "bg-red-100 text-red-800 hover:bg-red-100",
-  "Contractor Selected": "bg-amber-100 text-amber-800 hover:bg-amber-100",
-  "Work Started": "bg-teal-100 text-teal-800 hover:bg-teal-100",
-  "Work Completed": "bg-fuchsia-100 text-fuchsia-800 hover:bg-fuchsia-100",
-  "Feedback Submitted": "bg-blue-100 text-blue-800 hover:bg-blue-100",
+  "Report Sent": "bg-pink-100 text-pink-800 dark:bg-pink-500/15 dark:text-pink-300",
+  "Received": "bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300",
+  "Admin Verified": "bg-purple-100 text-purple-800 dark:bg-purple-500/15 dark:text-purple-300",
+  "Budget Allocated": "bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300",
+  "Contractor Selected": "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",
+  "Work Started": "bg-teal-100 text-teal-800 dark:bg-teal-500/15 dark:text-teal-300",
+  "Work Completed": "bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-500/15 dark:text-fuchsia-300",
+  "Feedback Submitted": "bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300",
 };
 
 const STATUS_STEPS = [
@@ -43,7 +43,7 @@ const ProgressTracker = ({ currentStatus }: { currentStatus: string }) => {
 
   return (
     <div className="relative flex justify-between w-full mt-4 mb-8">
-      <div className="absolute top-4 left-0 w-full h-0.5 bg-gray-200 -z-10" />
+      <div className="absolute top-4 left-0 w-full h-0.5 bg-border -z-10" />
       <div
         className="absolute top-4 left-0 h-0.5 bg-primary transition-all duration-500 -z-10"
         style={{ width: `${Math.max(0, (effectiveIndex / (STATUS_STEPS.length - 1)) * 100)}%` }}
@@ -54,13 +54,13 @@ const ProgressTracker = ({ currentStatus }: { currentStatus: string }) => {
         return (
           <div key={step} className="flex flex-col items-center gap-2">
             <div className={`
-              w-8 h-8 rounded-full border-2 flex items-center justify-center bg-white transition-colors duration-300
-              ${isCompleted || isCurrent ? "border-primary" : "border-gray-300"}
-              ${isCompleted ? "bg-primary text-white" : "text-gray-400"}
+              w-8 h-8 rounded-full border-2 flex items-center justify-center bg-card transition-colors duration-300
+              ${isCompleted || isCurrent ? "border-primary" : "border-border"}
+              ${isCompleted ? "bg-primary text-primary-foreground" : "text-muted-foreground"}
               ${isCurrent ? "ring-4 ring-primary/20" : ""}
             `}>
               {isCompleted ? <CheckCircle2 className="w-5 h-5" /> : (
-                <div className={`w-2.5 h-2.5 rounded-full ${isCurrent ? "bg-primary" : "bg-gray-300"}`} />
+                <div className={`w-2.5 h-2.5 rounded-full ${isCurrent ? "bg-primary" : "bg-muted-foreground/40"}`} />
               )}
             </div>
             <span className={`text-[10px] absolute -bottom-6 text-center font-medium max-w-[60px] leading-tight
@@ -151,7 +151,7 @@ export function ReportCard({
         level: "critical",
         label: "Critical Risk",
         icon: <Zap className="w-3 h-3" />,
-        color: "bg-red-100 text-red-800 border-red-200"
+        color: "bg-red-100 text-red-800 border-red-200 dark:bg-red-500/15 dark:text-red-300 dark:border-red-500/30"
       };
     }
     if (hasCitizenFlags || isDirectAssignment) {
@@ -159,7 +159,7 @@ export function ReportCard({
         level: "high",
         label: "High Risk",
         icon: <AlertTriangle className="w-3 h-3" />,
-        color: "bg-orange-100 text-orange-800 border-orange-200"
+        color: "bg-orange-100 text-orange-800 border-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/30"
       };
     }
     if (isSingleBidContract && report.contractorId) {
@@ -167,7 +167,7 @@ export function ReportCard({
         level: "high",
         label: "High Risk",
         icon: <AlertTriangle className="w-3 h-3" />,
-        color: "bg-orange-100 text-orange-800 border-orange-200"
+        color: "bg-orange-100 text-orange-800 border-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/30"
       };
     }
     if (isSingleBidContract) {
@@ -175,14 +175,14 @@ export function ReportCard({
         level: "medium",
         label: "Medium Risk",
         icon: <AlertCircle className="w-3 h-3" />,
-        color: "bg-amber-100 text-amber-800 border-amber-200"
+        color: "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30"
       };
     }
     return {
       level: "low",
       label: "Low Risk",
-      icon: <CheckCircle2 className="w-3 h-3 text-green-600" />,
-      color: "bg-green-50 text-green-700 border-green-200"
+      icon: <CheckCircle2 className="w-3 h-3 text-green-600 dark:text-green-400" />,
+      color: "bg-green-50 text-green-700 border-green-200 dark:bg-green-500/15 dark:text-green-300 dark:border-green-500/30"
     };
   }
 
@@ -255,7 +255,7 @@ export function ReportCard({
   };
 
   return (
-    <Card className="group hover:shadow-xl transition-all duration-500 border-l-4 border-l-primary/20 hover:border-l-primary flex flex-col bg-white overflow-hidden">
+    <Card className="group hover:shadow-xl transition-all duration-500 border-l-4 border-l-primary/20 hover:border-l-primary flex flex-col bg-card overflow-hidden">
       <CardHeader className="pb-3 relative">
         <div className="flex justify-between items-start gap-4">
           <div>
@@ -272,16 +272,16 @@ export function ReportCard({
               </div>
             )}
             <div className={`inline-flex items-center gap-1 font-mono text-sm font-bold px-2 py-1 rounded shadow-sm ${
-              report.severityScore > 70 ? "bg-red-50 text-red-600 ring-1 ring-red-200" :
-              report.severityScore > 35 ? "bg-yellow-50 text-yellow-600 ring-1 ring-yellow-200" :
-              "bg-green-50 text-green-600 ring-1 ring-green-200"
+              report.severityScore > 70 ? "bg-red-50 text-red-600 ring-1 ring-red-200 dark:bg-red-500/15 dark:text-red-400 dark:ring-red-500/30" :
+              report.severityScore > 35 ? "bg-yellow-50 text-yellow-600 ring-1 ring-yellow-200 dark:bg-yellow-500/15 dark:text-yellow-400 dark:ring-yellow-500/30" :
+              "bg-green-50 text-green-600 ring-1 ring-green-200 dark:bg-green-500/15 dark:text-green-400 dark:ring-green-500/30"
             }`}>
               <Activity className="w-3 h-3" />
               {report.severityScore}/100
             </div>
             <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Severity</p>
             {(flagCount > 0 || hasFlagged) && (
-              <div className="inline-flex items-center gap-1 bg-orange-50 text-orange-700 ring-1 ring-orange-200 font-bold px-2 py-0.5 rounded text-[10px]">
+              <div className="inline-flex items-center gap-1 bg-orange-50 text-orange-700 ring-1 ring-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-500/30 font-bold px-2 py-0.5 rounded text-[10px]">
                 <Flag className="w-3 h-3" />
                 {flagCount + (hasFlagged && flagCount === 0 ? 1 : 0)} Flag{(flagCount + (hasFlagged && flagCount === 0 ? 1 : 0)) !== 1 ? "s" : ""}
               </div>
@@ -291,19 +291,19 @@ export function ReportCard({
       </CardHeader>
 
       <CardContent className="pb-3 text-sm flex-1 space-y-4">
-        <div className="flex items-center gap-3 text-muted-foreground bg-gray-50/50 p-2 rounded-lg border border-gray-100/50 flex-wrap">
+        <div className="flex items-center gap-3 text-muted-foreground bg-muted/50 p-2 rounded-lg border border-border/50 flex-wrap">
           <div className="flex items-center gap-1.5">
             <MapPin className="w-4 h-4 text-primary/60" />
             <span className="font-medium text-foreground/80 truncate max-w-[120px]">{report.area}</span>
           </div>
-          <span className="text-gray-300">|</span>
+          <span className="text-border">|</span>
           <div className="flex items-center gap-1.5">
             <Calendar className="w-4 h-4 text-primary/60" />
             <span>{format(new Date(report.timestamp), 'MMM d')}</span>
           </div>
           {hasNonEnglish && detectedLangCode && (
             <>
-              <span className="text-gray-300">|</span>
+              <span className="text-border">|</span>
               <div className="flex items-center gap-1 text-primary/70">
                 <Languages className="w-3.5 h-3.5" />
                 <span className="text-[11px] font-semibold">{detectedLangName} ({detectedLangCode})</span>
@@ -312,7 +312,7 @@ export function ReportCard({
           )}
           {isMisdetectedEnglish && !translationResult && (
             <>
-              <span className="text-gray-300">|</span>
+              <span className="text-border">|</span>
               <div className="flex items-center gap-1 text-amber-600">
                 <Languages className="w-3.5 h-3.5" />
                 <span className="text-[11px] font-semibold">Non-English</span>
@@ -357,11 +357,11 @@ export function ReportCard({
 
         {/* Progress note */}
         {report.progressNote && (
-          <div className="bg-teal-50 border border-teal-200 rounded-lg p-3">
-            <p className="text-[10px] font-bold text-teal-700 mb-1 flex items-center gap-1 uppercase tracking-wider">
+          <div className="bg-teal-50 border border-teal-200 rounded-lg p-3 dark:bg-teal-500/10 dark:border-teal-500/25">
+            <p className="text-[10px] font-bold text-teal-700 dark:text-teal-400 mb-1 flex items-center gap-1 uppercase tracking-wider">
               <ClipboardList className="w-3 h-3" /> Contractor Progress Update
             </p>
-            <p className="text-xs text-teal-800 leading-snug">{report.progressNote}</p>
+            <p className="text-xs text-teal-800 dark:text-teal-300 leading-snug">{report.progressNote}</p>
           </div>
         )}
 
@@ -381,9 +381,9 @@ export function ReportCard({
               <span className="text-[10px] text-primary/60 block font-bold uppercase tracking-tighter">Allocated Budget</span>
               <span className="font-mono font-bold text-lg text-primary">${report.budget.toLocaleString()}</span>
             </div>
-            <div className="bg-gray-50 p-2.5 rounded-lg border border-gray-100">
+            <div className="bg-muted p-2.5 rounded-lg border border-border">
               <span className="text-[10px] text-muted-foreground block font-bold uppercase tracking-tighter">Target Timeline</span>
-              <span className="font-mono font-bold text-gray-700">{report.duration}</span>
+              <span className="font-mono font-bold text-foreground/80">{report.duration}</span>
             </div>
           </div>
         )}
@@ -435,7 +435,7 @@ export function ReportCard({
                   <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                     Original ({activeTranslation.languageName})
                   </p>
-                  <div className="bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm text-foreground/80 leading-relaxed"
+                  <div className="bg-muted border border-border rounded-lg p-3 text-sm text-foreground/80 leading-relaxed"
                     style={{ unicodeBidi: "plaintext", fontFamily: "system-ui, sans-serif" }}>
                     {activeTranslation.originalDescription}
                   </div>
@@ -453,7 +453,7 @@ export function ReportCard({
               </>
             )}
             {!isTranslating && activeTranslation?.alreadyEnglish && userRole !== "admin" && (
-              <div className="bg-green-50 border border-green-200 rounded-lg p-4 text-sm text-green-800 flex items-center gap-2">
+              <div className="bg-green-50 border border-green-200 rounded-lg p-4 text-sm text-green-800 dark:bg-green-500/10 dark:border-green-500/25 dark:text-green-300 flex items-center gap-2">
                 <Languages className="w-4 h-4 shrink-0" />
                 This report was already written in English — no translation needed.
               </div>

@@ -61,7 +61,7 @@ export default function AntiCorruption() {
     <div className="space-y-10 animate-in fade-in duration-700">
       {/* ── Header ─────────────────────────────────────────────────── */}
       <div>
-        <h1 className="text-3xl font-serif font-bold text-gray-900 flex items-center gap-3">
+        <h1 className="text-3xl font-serif font-bold text-foreground flex items-center gap-3">
           <ShieldAlert className="w-8 h-8 text-orange-600" />
           Anti-Corruption Monitor
         </h1>

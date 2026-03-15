@@ -16,9 +16,9 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { format } from "date-fns";
 
 const BID_STATUS_STYLES: Record<string, string> = {
-  pending: "bg-amber-50 border-amber-200 text-amber-800",
-  accepted: "bg-green-50 border-green-200 text-green-800",
-  rejected: "bg-red-50 border-red-200 text-red-600",
+  pending: "bg-amber-50 border-amber-200 text-amber-800 dark:bg-amber-500/10 dark:border-amber-500/25 dark:text-amber-300",
+  accepted: "bg-green-50 border-green-200 text-green-800 dark:bg-green-500/10 dark:border-green-500/25 dark:text-green-300",
+  rejected: "bg-red-50 border-red-200 text-red-600 dark:bg-red-500/10 dark:border-red-500/25 dark:text-red-300",
 };
 
 const BID_STATUS_ICON: Record<string, React.ReactNode> = {
@@ -158,7 +158,7 @@ export default function Dashboard() {
     <div className="space-y-8">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-serif font-bold text-gray-900">
+          <h1 className="text-3xl font-serif font-bold text-foreground">
             {role === "admin" ? t("adminDashboard") :
              role === "contractor" ? t("contractorWorkspace") :
              t("myReports")}
@@ -281,13 +281,13 @@ export default function Dashboard() {
                   <label className="text-sm font-medium">{t("minBudget")}</label>
                   <input type="number" value={filters.budgetMin}
                     onChange={(e) => setFilters(f => ({ ...f, budgetMin: Number(e.target.value) }))}
-                    placeholder="0" className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-primary/20" />
+                    placeholder="0" className="w-full px-3 py-2 border border-input rounded-md text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20" />
                 </div>
                 <div className="space-y-2">
                   <label className="text-sm font-medium">{t("maxBudget")}</label>
                   <input type="number" value={filters.budgetMax}
                     onChange={(e) => setFilters(f => ({ ...f, budgetMax: Number(e.target.value) }))}
-                    placeholder="1000000" className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-primary/20" />
+                    placeholder="1000000" className="w-full px-3 py-2 border border-input rounded-md text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20" />
                 </div>
               </div>
               <p className="text-xs text-muted-foreground mt-4">

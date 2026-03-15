@@ -9,20 +9,20 @@ import { useQuery } from "@tanstack/react-query";
 import { Report } from "@shared/schema";
 
 const statusColors: Record<string, string> = {
-  "Report Sent": "bg-pink-100 text-pink-800",
-  "Received": "bg-blue-100 text-blue-800",
-  "Admin Verified": "bg-purple-100 text-purple-800",
-  "Budget Allocated": "bg-red-100 text-red-800",
-  "Contractor Selected": "bg-amber-100 text-amber-800",
-  "Work Started": "bg-teal-100 text-teal-800",
-  "Work Completed": "bg-fuchsia-100 text-fuchsia-800",
-  "Feedback Submitted": "bg-blue-100 text-blue-800",
+  "Report Sent": "bg-pink-100 text-pink-800 dark:bg-pink-500/15 dark:text-pink-300",
+  "Received": "bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300",
+  "Admin Verified": "bg-purple-100 text-purple-800 dark:bg-purple-500/15 dark:text-purple-300",
+  "Budget Allocated": "bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300",
+  "Contractor Selected": "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",
+  "Work Started": "bg-teal-100 text-teal-800 dark:bg-teal-500/15 dark:text-teal-300",
+  "Work Completed": "bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-500/15 dark:text-fuchsia-300",
+  "Feedback Submitted": "bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300",
 };
 
 const bidStatusStyles: Record<string, string> = {
-  pending: "bg-amber-100 text-amber-800",
-  accepted: "bg-green-100 text-green-700",
-  rejected: "bg-red-100 text-red-700",
+  pending: "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",
+  accepted: "bg-green-100 text-green-700 dark:bg-green-500/15 dark:text-green-300",
+  rejected: "bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300",
 };
 
 function useBidsForReport(reportId: number) {
@@ -115,9 +115,9 @@ export default function PublicLedger() {
       {/* ── Public Trust Score ─────────────────────────────────── */}
       {trustScore !== null && (
         <div className={`rounded-xl border-2 p-5 flex flex-col md:flex-row items-center gap-5 ${
-          trustScore >= 70 ? "border-green-300 bg-green-50" :
-          trustScore >= 45 ? "border-amber-300 bg-amber-50" :
-          "border-red-300 bg-red-50"
+          trustScore >= 70 ? "border-green-300 bg-green-50 dark:border-green-500/40 dark:bg-green-500/10" :
+          trustScore >= 45 ? "border-amber-300 bg-amber-50 dark:border-amber-500/40 dark:bg-amber-500/10" :
+          "border-red-300 bg-red-50 dark:border-red-500/40 dark:bg-red-500/10"
         }`}>
           <div className={`text-5xl font-black font-mono shrink-0 ${
             trustScore >= 70 ? "text-green-600" : trustScore >= 45 ? "text-amber-600" : "text-red-600"
@@ -309,11 +309,11 @@ function ReportBidsTables({ reports }: { reports: Report[] }) {
 }
 
 const statusBadgeStyles: Record<string, string> = {
-  "Budget Allocated": "bg-red-100 text-red-800 border-red-200",
-  "Contractor Selected": "bg-amber-100 text-amber-800 border-amber-200",
-  "Work Started": "bg-teal-100 text-teal-800 border-teal-200",
-  "Work Completed": "bg-fuchsia-100 text-fuchsia-800 border-fuchsia-200",
-  "Feedback Submitted": "bg-blue-100 text-blue-800 border-blue-200",
+  "Budget Allocated": "bg-red-100 text-red-800 border-red-200 dark:bg-red-500/15 dark:text-red-300 dark:border-red-500/30",
+  "Contractor Selected": "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30",
+  "Work Started": "bg-teal-100 text-teal-800 border-teal-200 dark:bg-teal-500/15 dark:text-teal-300 dark:border-teal-500/30",
+  "Work Completed": "bg-fuchsia-100 text-fuchsia-800 border-fuchsia-200 dark:bg-fuchsia-500/15 dark:text-fuchsia-300 dark:border-fuchsia-500/30",
+  "Feedback Submitted": "bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/30",
 };
 
 const contractorAssignedStatuses = ["Contractor Selected", "Work Started", "Work Completed", "Feedback Submitted"];
@@ -337,9 +337,9 @@ function ReportBidsTable({ report }: { report: Report }) {
       <div className="p-4 bg-muted border-b flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="font-mono text-primary font-bold text-sm">#{report.id}</span>
-          <span className="text-gray-300">·</span>
+          <span className="text-border">·</span>
           <span className="font-semibold text-sm">{report.complaintType}</span>
-          <span className="text-gray-300">·</span>
+          <span className="text-border">·</span>
           <span className="text-muted-foreground text-sm">{report.area}</span>
         </div>
         <div className="flex items-center gap-2">
@@ -352,20 +352,20 @@ function ReportBidsTable({ report }: { report: Report }) {
 
       {/* Assigned contractor banner */}
       {isContractorAssigned && acceptedBid && (
-        <div className="px-4 py-3 bg-green-50 border-b border-green-100 flex items-center gap-3 flex-wrap">
-          <div className="w-7 h-7 rounded-full bg-green-100 flex items-center justify-center shrink-0">
-            <User className="w-3.5 h-3.5 text-green-700" />
+        <div className="px-4 py-3 bg-green-50 dark:bg-green-500/10 border-b border-green-100 dark:border-green-500/20 flex items-center gap-3 flex-wrap">
+          <div className="w-7 h-7 rounded-full bg-green-100 dark:bg-green-500/20 flex items-center justify-center shrink-0">
+            <User className="w-3.5 h-3.5 text-green-700 dark:text-green-400" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-xs font-bold text-green-800">Assigned Contractor: {acceptedBid.contractorName}</p>
-            {acceptedBid.contractorEmail && <p className="text-[10px] text-green-600">{acceptedBid.contractorEmail}</p>}
+            <p className="text-xs font-bold text-green-800 dark:text-green-300">Assigned Contractor: {acceptedBid.contractorName}</p>
+            {acceptedBid.contractorEmail && <p className="text-[10px] text-green-600 dark:text-green-400">{acceptedBid.contractorEmail}</p>}
           </div>
-          <div className="flex items-center gap-3 text-[11px] font-semibold text-green-700">
+          <div className="flex items-center gap-3 text-[11px] font-semibold text-green-700 dark:text-green-400">
             <span className="flex items-center gap-1"><DollarSign className="w-3 h-3" />${acceptedBid.bidAmount.toLocaleString()}</span>
             <span className="flex items-center gap-1"><Clock className="w-3 h-3" />{acceptedBid.completionTime}</span>
           </div>
           {report.progressNote && (
-            <div className="w-full mt-1 flex items-start gap-1.5 text-[11px] text-teal-700 bg-teal-50 rounded px-2 py-1.5 border border-teal-100">
+            <div className="w-full mt-1 flex items-start gap-1.5 text-[11px] text-teal-700 dark:text-teal-400 bg-teal-50 dark:bg-teal-500/10 rounded px-2 py-1.5 border border-teal-100 dark:border-teal-500/20">
               <ClipboardList className="w-3 h-3 mt-0.5 shrink-0" />
               <span className="font-medium">Progress: {report.progressNote}</span>
             </div>
