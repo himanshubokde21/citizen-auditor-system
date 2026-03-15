@@ -112,6 +112,47 @@ export default function PublicLedger() {
         </Button>
       </div>
 
+      {/* ── Public Trust Score ─────────────────────────────────── */}
+      {trustScore !== null && (
+        <div className={`rounded-xl border-2 p-5 flex flex-col md:flex-row items-center gap-5 ${
+          trustScore >= 70 ? "border-green-300 bg-green-50" :
+          trustScore >= 45 ? "border-amber-300 bg-amber-50" :
+          "border-red-300 bg-red-50"
+        }`}>
+          <div className={`text-5xl font-black font-mono shrink-0 ${
+            trustScore >= 70 ? "text-green-600" : trustScore >= 45 ? "text-amber-600" : "text-red-600"
+          }`}>{trustScore}<span className="text-xl font-normal text-muted-foreground">/100</span></div>
+          <div className="flex-1 space-y-1.5">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className={`w-5 h-5 ${trustScore >= 70 ? "text-green-600" : trustScore >= 45 ? "text-amber-600" : "text-red-600"}`} />
+              <span className="font-serif font-bold text-lg">
+                Public Trust Score —{" "}
+                {trustScore >= 70 ? "High Trust" : trustScore >= 45 ? "Moderate Trust" : "Low Trust — Action Needed"}
+              </span>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              This live score is calculated from resolution rate, citizen satisfaction ratings, and whistleblow flag rate.
+              It updates automatically as reports are resolved and citizens submit feedback.
+            </p>
+            <div className="w-full bg-white/70 rounded-full h-2.5 mt-2 overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all duration-1000 ${
+                  trustScore >= 70 ? "bg-green-500" : trustScore >= 45 ? "bg-amber-500" : "bg-red-500"
+                }`}
+                style={{ width: `${trustScore}%` }}
+              />
+            </div>
+          </div>
+          <div className="text-right shrink-0">
+            <div className={`text-xs font-bold uppercase tracking-wider ${
+              trustScore >= 70 ? "text-green-700" : trustScore >= 45 ? "text-amber-700" : "text-red-700"
+            }`}>
+              {Object.keys(flagCounts || {}).length} report{Object.keys(flagCounts || {}).length !== 1 ? "s" : ""} flagged
+            </div>
+          </div>
+        </div>
+      )}
+
       {verification && (
         <div className={`p-4 rounded-lg border flex items-center gap-3 ${
           verification.isValid
