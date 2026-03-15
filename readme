@@ -1,0 +1,182 @@
+# CivicAudit — Blockchain-Based Citizen Auditor Platform
+
+## Overview
+
+**CivicAudit** is a civic transparency platform that connects **Citizens, Contractors, and Government Admins** to improve accountability in public infrastructure projects.
+
+The system allows citizens to report civic issues, enables administrators to manage and allocate resources, and allows contractors to accept and complete government projects. CivicAudit also integrates **AI-assisted report analysis** and a **blockchain-style audit trail** to ensure transparency and immutability of records.
+
+The goal of CivicAudit is to create a **transparent and accountable ecosystem for public infrastructure monitoring.**
+
+---
+
+## Key Features
+
+### Citizen Reporting
+
+Citizens can report civic issues such as:
+
+- Broken roads  
+- Garbage management problems  
+- Water supply issues  
+- Infrastructure damage  
+
+Reports can be tracked through the entire resolution pipeline.
+
+---
+
+### AI Report Assistance
+
+AI helps structure and summarize reports automatically, making them easier for administrators to review and process.
+
+---
+
+### Blockchain-Based Transparency
+
+Each report is linked using **SHA-256 hash chaining**, creating a blockchain-style audit trail that prevents tampering and ensures transparency.
+
+---
+
+### Role-Based Dashboards
+
+Different dashboards are provided for:
+
+- **Citizens** — submit and track reports  
+- **Admins** — verify reports and allocate budgets  
+- **Contractors** — browse and accept projects  
+
+---
+
+### Transparency Analytics Dashboard
+
+A public dashboard displays government project performance metrics such as:
+
+- Budget inflation percentage  
+- Project delay duration  
+- Contractor performance statistics  
+- Administrative activity  
+
+---
+
+## Anti-Corruption Features
+
+### Citizen Whistleblower System
+
+Citizens and contractors can flag suspicious reports with categories such as:
+
+- Budget Inflation  
+- Contractor Collusion  
+- Bribe Suspected  
+- Work Not Done  
+- Poor Quality Work  
+
+Each user can submit **one flag per report**, and all flags are recorded immutably.
+
+---
+
+### Corruption Risk Badge
+
+Each report automatically receives a **risk level**:
+
+- Critical  
+- High  
+- Medium  
+- Low  
+
+Risk levels are calculated using signals such as:
+
+- Number of citizen flags  
+- Single-bid contracts  
+- Direct contractor assignments  
+
+---
+
+### Anti-Corruption Monitor
+
+An admin dashboard shows:
+
+- Flagged reports  
+- Contractor concentration patterns  
+- Single-bid contracts  
+- Direct project assignments  
+- Overall **system trust indicators**
+
+---
+
+## Public Trust Score
+
+The platform computes a **Public Trust Score (0–100)** using:
+
+- Resolution rate of reports  
+- Citizen feedback and satisfaction  
+- Whistleblower flag frequency  
+
+This score provides a quick indicator of overall government transparency.
+
+---
+
+## Technology Stack
+
+### Frontend
+
+- React + TypeScript  
+- Tailwind CSS  
+- Radix UI / shadcn UI  
+- TanStack React Query  
+- Recharts (analytics dashboards)  
+- Framer Motion (UI animations)
+
+### Backend
+
+- Node.js  
+- Express.js  
+- TypeScript  
+- REST API architecture  
+
+### Database
+
+- PostgreSQL  
+- Drizzle ORM  
+
+### AI Integration
+
+- Google Gemini API for report summarization and AI assistance
+
+### Security & Authentication
+
+- OpenID Connect authentication  
+- Session-based authentication  
+
+---
+
+## Core Concepts
+
+### Transparency by Design
+
+All actions within the system are logged and visible in the public ledger.
+
+### Immutable Records
+
+Reports are connected through cryptographic hashes to prevent tampering.
+
+### Citizen Empowerment
+
+The platform enables citizens to actively participate in monitoring public infrastructure.
+
+---
+
+## Potential Use Cases
+
+- Government transparency platforms  
+- Smart city infrastructure monitoring  
+- Public spending accountability  
+- Civic engagement tools  
+- Anti-corruption monitoring systems  
+
+---
+
+## Vision
+
+CivicAudit demonstrates how **AI, transparency systems, and citizen participation** can improve accountability in public governance.
+
+The platform showcases how digital infrastructure can strengthen trust between governments and citizens.
