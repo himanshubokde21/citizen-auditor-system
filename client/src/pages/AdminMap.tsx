@@ -16,8 +16,8 @@ interface Complaint {
   severityScore: number;
   status: string;
   timestamp: string;
-  latitude: string | null;
-  longitude: string | null;
+  latitude: number | null;
+  longitude: number | null;
 }
 
 export default function AdminMap() {
@@ -33,8 +33,9 @@ export default function AdminMap() {
   });
 
   const { data: complaints, isLoading, refetch, isFetching } = useQuery<Complaint[]>({
-    queryKey: ['/api/admin/complaints'],
+    queryKey: ['/api/reports'],
     refetchOnWindowFocus: false,
+    refetchInterval: 30000,
   });
 
   const categories = React.useMemo(() => {
@@ -60,41 +61,29 @@ export default function AdminMap() {
     });
   }, [complaints, filters]);
 
+  // Keep a ref so the map 'load' callback always sees fresh data
+  const filteredRef = useRef(filteredComplaints);
+  const viewModeRef = useRef(viewMode);
+  useEffect(() => { filteredRef.current = filteredComplaints; }, [filteredComplaints]);
+  useEffect(() => { viewModeRef.current = viewMode; }, [viewMode]);
+
+  // Initialize map once data arrives
   useEffect(() => {
     if (!mapContainer.current || isLoading) return;
-
-    if (map.current) {
-      updateMapLayers();
-      return;
-    }
+    if (map.current) return;
 
     map.current = new maplibregl.Map({
       container: mapContainer.current,
       style: 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json',
       center: [78.9629, 20.5937],
       zoom: 5,
-      pitch: 60,
-      bearing: -20,
+      pitch: 30,
+      bearing: 0,
       antialias: true
     });
 
     map.current.on('load', () => {
-      if (map.current) {
-        map.current.addLayer({
-          'id': '3d-buildings',
-          'source': 'openmaptiles',
-          'source-layer': 'building',
-          'type': 'fill-extrusion',
-          'minzoom': 15,
-          'paint': {
-            'fill-extrusion-color': '#aaa',
-            'fill-extrusion-height': ['get', 'height'],
-            'fill-extrusion-base': ['get', 'min_height'],
-            'fill-extrusion-opacity': 0.7
-          }
-        });
-      }
-      updateMapLayers();
+      updateMapLayers(filteredRef.current, viewModeRef.current);
     });
 
     return () => {
@@ -103,9 +92,10 @@ export default function AdminMap() {
     };
   }, [isLoading]);
 
+  // Re-render markers/heatmap whenever filters or viewMode change
   useEffect(() => {
-    if (map.current && map.current.loaded()) {
-      updateMapLayers();
+    if (map.current?.loaded()) {
+      updateMapLayers(filteredComplaints, viewMode);
     }
   }, [filteredComplaints, viewMode]);
 
@@ -129,7 +119,7 @@ export default function AdminMap() {
     return { bg: "#dcfce7", text: "#166534" };
   };
 
-  const updateMapLayers = () => {
+  const updateMapLayers = (data: Complaint[], mode: 'markers' | 'heatmap') => {
     if (!map.current) return;
 
     markers.current.forEach(m => m.remove());
@@ -138,11 +128,11 @@ export default function AdminMap() {
     if (map.current.getLayer('complaints-heat')) map.current.removeLayer('complaints-heat');
     if (map.current.getSource('complaints')) map.current.removeSource('complaints');
 
-    if (viewMode === 'markers') {
-      filteredComplaints.forEach(c => {
-        const lat = parseFloat(c.latitude || "");
-        const lng = parseFloat(c.longitude || "");
-        if (isNaN(lat) || isNaN(lng)) return;
+    if (mode === 'markers') {
+      data.forEach(c => {
+        const lat = c.latitude;
+        const lng = c.longitude;
+        if (lat === null || lng === null || isNaN(lat) || isNaN(lng)) return;
 
         const severityMarkerColor = c.severityScore > 70 ? '#ef4444' : 
                                     c.severityScore > 35 ? '#eab308' : '#22c55e';
@@ -180,14 +170,16 @@ export default function AdminMap() {
     } else {
       const geojson: any = {
         type: 'FeatureCollection',
-        features: filteredComplaints.map(c => ({
-          type: 'Feature',
-          properties: { intensity: c.severityScore / 100 },
-          geometry: {
-            type: 'Point',
-            coordinates: [parseFloat(c.longitude || "0"), parseFloat(c.latitude || "0")]
-          }
-        }))
+        features: data
+          .filter(c => c.latitude !== null && c.longitude !== null)
+          .map(c => ({
+            type: 'Feature',
+            properties: { intensity: c.severityScore / 100 },
+            geometry: {
+              type: 'Point',
+              coordinates: [c.longitude!, c.latitude!]
+            }
+          }))
       };
 
       map.current.addSource('complaints', {
