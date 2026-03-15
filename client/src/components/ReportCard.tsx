@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import {
   Calendar, MapPin, Activity, History, CheckCircle2, ShieldCheck,
   Languages, Loader2, Gavel, ClipboardList, Pencil, RefreshCw,
-  AlertTriangle, Flag, ShieldAlert
+  AlertTriangle, Flag, ShieldAlert, AlertCircle, Zap
 } from "lucide-react";
 import { format } from "date-fns";
 import { Dialog, DialogContent, DialogTitle, DialogHeader, DialogDescription } from "@/components/ui/dialog";
@@ -140,6 +140,54 @@ export function ReportCard({
   );
   const bidCount = (bids as any[] | undefined)?.length ?? 0;
 
+  // Compute corruption risk badge
+  function computeCorruptionRisk(): { level: "critical" | "high" | "medium" | "low"; label: string; icon: React.ReactNode; color: string } {
+    const hasCitizenFlags = flagCount > 0 || hasFlagged;
+    const isDirectAssignment = report.contractorId && bidCount === 0;
+    const isSingleBidContract = bidCount === 1;
+    
+    if (hasCitizenFlags && (isDirectAssignment || isSingleBidContract)) {
+      return {
+        level: "critical",
+        label: "Critical Risk",
+        icon: <Zap className="w-3 h-3" />,
+        color: "bg-red-100 text-red-800 border-red-200"
+      };
+    }
+    if (hasCitizenFlags || isDirectAssignment) {
+      return {
+        level: "high",
+        label: "High Risk",
+        icon: <AlertTriangle className="w-3 h-3" />,
+        color: "bg-orange-100 text-orange-800 border-orange-200"
+      };
+    }
+    if (isSingleBidContract && report.contractorId) {
+      return {
+        level: "high",
+        label: "High Risk",
+        icon: <AlertTriangle className="w-3 h-3" />,
+        color: "bg-orange-100 text-orange-800 border-orange-200"
+      };
+    }
+    if (isSingleBidContract) {
+      return {
+        level: "medium",
+        label: "Medium Risk",
+        icon: <AlertCircle className="w-3 h-3" />,
+        color: "bg-amber-100 text-amber-800 border-amber-200"
+      };
+    }
+    return {
+      level: "low",
+      label: "Low Risk",
+      icon: <CheckCircle2 className="w-3 h-3 text-green-600" />,
+      color: "bg-green-50 text-green-700 border-green-200"
+    };
+  }
+
+  const riskProfile = computeCorruptionRisk();
+
   // Detect if the report text appears to be non-Latin but was cached as "en"
   // This happens when Gemini misidentified the language at submission time
   const originalText = report.descriptionOriginal || report.description;
@@ -216,7 +264,13 @@ export function ReportCard({
             </Badge>
             <h3 className="font-serif font-bold text-xl leading-tight group-hover:text-primary transition-colors">{report.complaintType}</h3>
           </div>
-          <div className="text-right flex flex-col items-end gap-1.5">
+          <div className="text-right flex flex-col items-end gap-1">
+            {riskProfile.level !== "low" && (
+              <div className={`inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded border text-[10px] ${riskProfile.color}`}>
+                {riskProfile.icon}
+                {riskProfile.label}
+              </div>
+            )}
             <div className={`inline-flex items-center gap-1 font-mono text-sm font-bold px-2 py-1 rounded shadow-sm ${
               report.severityScore > 70 ? "bg-red-50 text-red-600 ring-1 ring-red-200" :
               report.severityScore > 35 ? "bg-yellow-50 text-yellow-600 ring-1 ring-yellow-200" :

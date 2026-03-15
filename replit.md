@@ -15,6 +15,7 @@ Key features:
 - **Citizen Whistleblower System** — any citizen or contractor can flag suspicious reports with categories (Budget Inflation, Contractor Collusion, Bribe Suspected, Work Not Done, Poor Quality) and detailed reasons; one flag per user per report, all flags immutably recorded
 - **Anti-Corruption Monitor** (admin-only page `/admin/anti-corruption`) — shows real-time flagged reports, single-bid contracts, direct assignments (marketplace skipped), contractor concentration analysis, and a System Trust Score
 - **Public Trust Score** — live score (0–100) on the Public Ledger computed from resolution rate, citizen satisfaction, and whistleblow flag rate
+- **Corruption Risk Badge** — auto-computed on every report card showing risk level (Critical/High/Medium/Low) based on: citizen flags + single-bid contracts + direct contractor assignments (no marketplace)
 - **Flag count badges** on every report card visible to all roles
 
 ## User Preferences
