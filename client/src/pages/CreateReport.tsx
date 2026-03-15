@@ -69,7 +69,7 @@ export default function CreateReport() {
       </Link>
 
       <div className="mb-8">
-        <h1 className="text-3xl font-serif font-bold text-gray-900">{t("newCivicReport")}</h1>
+        <h1 className="text-3xl font-serif font-bold text-foreground">{t("newCivicReport")}</h1>
         <p className="text-muted-foreground mt-2">{t("reportPageSubtitle")}</p>
         <div className="mt-3 flex items-center gap-2 text-xs text-primary/80 bg-primary/5 border border-primary/15 rounded-lg px-3 py-2 w-fit">
           <Languages className="w-3.5 h-3.5 shrink-0" />
@@ -122,7 +122,7 @@ export default function CreateReport() {
               <span className="w-full border-t" />
             </div>
             <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-gray-50 px-2 text-muted-foreground">{t("thenReviewBelow")}</span>
+              <span className="bg-muted px-2 text-muted-foreground">{t("thenReviewBelow")}</span>
             </div>
           </div>
         </TabsContent>
@@ -131,7 +131,7 @@ export default function CreateReport() {
         </TabsContent>
       </Tabs>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 bg-white p-8 rounded-xl border shadow-sm mt-6">
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 bg-card p-8 rounded-xl border shadow-sm mt-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="space-y-2">
             <Label>{t("areaWard")}</Label>

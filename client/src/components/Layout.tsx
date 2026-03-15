@@ -18,6 +18,7 @@ import { useState } from "react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { LanguageSelector } from "@/components/LanguageSelector";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 export function Layout({ children }: { children: ReactNode }) {
   const [location] = useLocation();
@@ -85,6 +86,8 @@ export function Layout({ children }: { children: ReactNode }) {
 
         <LanguageSelector />
 
+        <ThemeToggle />
+
         <Button variant="outline" className="w-full justify-start gap-2" onClick={async () => {
           await logout();
           await fetch("/api/users/reset-role", { method: "POST" });
@@ -98,14 +101,14 @@ export function Layout({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className="min-h-screen bg-gray-50 flex">
+    <div className="min-h-screen bg-background flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden md:block w-64 bg-white border-r fixed inset-y-0 z-10">
+      <aside className="hidden md:block w-64 bg-card border-r fixed inset-y-0 z-10">
         {navContent}
       </aside>
 
       {/* Mobile Header */}
-      <div className="md:hidden fixed top-0 left-0 right-0 h-16 bg-white border-b z-20 flex items-center justify-between px-4">
+      <div className="md:hidden fixed top-0 left-0 right-0 h-16 bg-card border-b z-20 flex items-center justify-between px-4">
         <div className="font-serif font-bold text-xl flex items-center gap-2">
           <ShieldCheck className="w-6 h-6 text-primary" />
           CivicAudit

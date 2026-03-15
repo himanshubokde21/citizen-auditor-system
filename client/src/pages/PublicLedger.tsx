@@ -98,7 +98,7 @@ export default function PublicLedger() {
     <div className="space-y-8">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-serif font-bold text-gray-900">{t("publicTransparencyLedger")}</h1>
+          <h1 className="text-3xl font-serif font-bold text-foreground">{t("publicTransparencyLedger")}</h1>
           <p className="text-muted-foreground mt-1">{t("immutableRecord")}</p>
         </div>
         <Button
@@ -134,7 +134,7 @@ export default function PublicLedger() {
               This live score is calculated from resolution rate, citizen satisfaction ratings, and whistleblow flag rate.
               It updates automatically as reports are resolved and citizens submit feedback.
             </p>
-            <div className="w-full bg-white/70 rounded-full h-2.5 mt-2 overflow-hidden">
+            <div className="w-full bg-background/70 rounded-full h-2.5 mt-2 overflow-hidden">
               <div
                 className={`h-full rounded-full transition-all duration-1000 ${
                   trustScore >= 70 ? "bg-green-500" : trustScore >= 45 ? "bg-amber-500" : "bg-red-500"
@@ -174,16 +174,16 @@ export default function PublicLedger() {
       )}
 
       {/* Blockchain visualizer */}
-      <div className="bg-gray-50/50 p-6 rounded-xl border">
+      <div className="bg-card/50 p-6 rounded-xl border">
         <BlockchainVisualizer reports={reports || []} />
       </div>
 
       {/* Raw ledger table */}
       <div className="mt-8">
         <h2 className="text-xl font-serif font-bold mb-4">{t("rawLedgerData")}</h2>
-        <div className="bg-white border rounded-lg overflow-hidden shadow-sm">
+        <div className="bg-card border rounded-lg overflow-hidden shadow-sm">
           <table className="w-full text-sm text-left">
-            <thead className="bg-gray-50 border-b">
+            <thead className="bg-muted border-b">
               <tr>
                 <th className="p-4 font-medium text-muted-foreground uppercase tracking-wider text-[10px]">{t("blockId")}</th>
                 <th className="p-4 font-medium text-muted-foreground uppercase tracking-wider text-[10px]">{t("timestampLabel")}</th>
@@ -252,14 +252,14 @@ export default function PublicLedger() {
         <h2 className="text-xl font-serif font-bold mb-4">Blockchain Activity Timeline</h2>
         <div className="space-y-2">
           {ledgerEvents.map((event) => (
-            <div key={event.id} className="flex items-start gap-4 p-4 bg-white border rounded-lg hover:bg-gray-50 transition-colors">
+            <div key={event.id} className="flex items-start gap-4 p-4 bg-card border rounded-lg hover:bg-muted transition-colors">
               <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
                 event.type === "bid_submitted" ? "bg-amber-100 text-amber-700" :
                 event.type === "contractor_assigned" ? "bg-green-100 text-green-700" :
                 event.type === "budget_allocated" ? "bg-primary/10 text-primary" :
                 event.type === "progress_update" ? "bg-teal-100 text-teal-700" :
                 event.type === "feedback" ? "bg-blue-100 text-blue-700" :
-                "bg-gray-100 text-gray-600"
+                "bg-muted text-muted-foreground"
               }`}>
                 {event.type === "bid_submitted" && <Gavel className="w-4 h-4" />}
                 {event.type === "contractor_assigned" && <ShieldCheck className="w-4 h-4" />}
@@ -292,7 +292,7 @@ export default function PublicLedger() {
 function ReportBidsTables({ reports }: { reports: Report[] }) {
   if (reports.length === 0) {
     return (
-      <div className="text-center py-10 bg-gray-50 rounded-xl border-2 border-dashed">
+      <div className="text-center py-10 bg-muted rounded-xl border-2 border-dashed">
         <Gavel className="w-8 h-8 text-muted-foreground/30 mx-auto mb-2" />
         <p className="text-muted-foreground text-sm">No contracts published to marketplace yet</p>
       </div>
@@ -322,7 +322,7 @@ function ReportBidsTable({ report }: { report: Report }) {
   const { data: bids, isLoading } = useBidsForReport(report.id);
 
   if (isLoading) return (
-    <div className="h-16 flex items-center justify-center bg-gray-50 rounded-lg border">
+    <div className="h-16 flex items-center justify-center bg-muted rounded-lg border">
       <Loader2 className="w-4 h-4 animate-spin text-primary" />
     </div>
   );
@@ -332,9 +332,9 @@ function ReportBidsTable({ report }: { report: Report }) {
   const acceptedBid = bidList?.find((b: any) => b.status === "accepted");
 
   return (
-    <div className="bg-white border rounded-xl overflow-hidden shadow-sm">
+    <div className="bg-card border rounded-xl overflow-hidden shadow-sm">
       {/* Report header */}
-      <div className="p-4 bg-gray-50 border-b flex items-center justify-between flex-wrap gap-2">
+      <div className="p-4 bg-muted border-b flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="font-mono text-primary font-bold text-sm">#{report.id}</span>
           <span className="text-gray-300">·</span>
@@ -382,7 +382,7 @@ function ReportBidsTable({ report }: { report: Report }) {
         </div>
       ) : (
         <table className="w-full text-sm">
-          <thead className="border-b bg-gray-50/50">
+          <thead className="border-b bg-muted/50">
             <tr>
               <th className="p-3 text-left font-semibold text-muted-foreground text-[10px] uppercase tracking-wider">Contractor</th>
               <th className="p-3 text-left font-semibold text-muted-foreground text-[10px] uppercase tracking-wider">Bid Amount</th>
@@ -394,7 +394,7 @@ function ReportBidsTable({ report }: { report: Report }) {
           </thead>
           <tbody className="divide-y">
             {bidList.map((bid: any) => (
-              <tr key={bid.id} className={`hover:bg-gray-50 transition-colors ${bid.status === "accepted" ? "bg-green-50/40" : bid.status === "rejected" ? "opacity-50" : ""}`}>
+              <tr key={bid.id} className={`hover:bg-muted transition-colors ${bid.status === "accepted" ? "bg-green-50/40" : bid.status === "rejected" ? "opacity-50" : ""}`}>
                 <td className="p-3">
                   <div className="flex items-center gap-2">
                     <div className="w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center">

@@ -11,10 +11,10 @@ export function RoleSelection() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <div className="max-w-4xl w-full">
         <div className="text-center mb-10">
-          <h1 className="text-3xl font-serif font-bold text-gray-900 mb-2">Welcome to CivicAudit</h1>
+          <h1 className="text-3xl font-serif font-bold text-foreground mb-2">Welcome to CivicAudit</h1>
           <p className="text-muted-foreground">Select your role to continue to the platform.</p>
         </div>
 

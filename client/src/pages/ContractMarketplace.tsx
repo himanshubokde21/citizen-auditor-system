@@ -200,7 +200,7 @@ export default function ContractMarketplace() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-3xl font-serif font-bold text-gray-900">{t("civicContractMarketplace")}</h1>
+        <h1 className="text-3xl font-serif font-bold text-foreground">{t("civicContractMarketplace")}</h1>
         <p className="text-muted-foreground mt-1">
           Browse open contracts and submit competitive bids. The admin reviews all bids before selecting a contractor.
         </p>
@@ -208,7 +208,7 @@ export default function ContractMarketplace() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {contracts?.length === 0 ? (
-          <div className="col-span-full text-center py-16 bg-gray-50 rounded-xl border-2 border-dashed">
+          <div className="col-span-full text-center py-16 bg-muted rounded-xl border-2 border-dashed">
             <Briefcase className="w-10 h-10 text-muted-foreground/30 mx-auto mb-3" />
             <p className="text-muted-foreground font-medium">{t("noOpenContracts")}</p>
             <p className="text-xs text-muted-foreground/60 mt-1">New contracts appear here once admin allocates a budget</p>
@@ -277,7 +277,7 @@ export default function ContractMarketplace() {
                       </span>
                       <div className="flex flex-wrap gap-1">
                         {contract.requiredSkills.split(',').map(skill => (
-                          <span key={skill} className="text-xs bg-gray-100 px-2 py-0.5 rounded-full text-gray-700 border">
+                          <span key={skill} className="text-xs bg-muted px-2 py-0.5 rounded-full text-muted-foreground border">
                             {skill.trim()}
                           </span>
                         ))}

@@ -70,7 +70,7 @@ function InflationCell({ pct }: { pct: number | null }) {
 
 function DelayCell({ days }: { days: number | null }) {
   if (days == null) return <span className="text-gray-400">—</span>;
-  const cls = days > 60 ? "text-red-600 font-semibold" : days > 14 ? "text-yellow-600 font-semibold" : days <= 0 ? "text-green-600" : "text-gray-700";
+  const cls = days > 60 ? "text-red-600 font-semibold" : days > 14 ? "text-yellow-600 font-semibold" : days <= 0 ? "text-green-600" : "text-muted-foreground";
   return <span className={cls}>{formatDays(days)}</span>;
 }
 
@@ -318,8 +318,8 @@ export default function TransparencyAnalytics() {
                         <td className="px-4 py-3 whitespace-nowrap">
                           <Badge variant="outline" className="text-xs">{p.department}</Badge>
                         </td>
-                        <td className="px-4 py-3 whitespace-nowrap text-gray-700">{p.contractorName}</td>
-                        <td className="px-4 py-3 whitespace-nowrap text-gray-700">{p.adminName}</td>
+                        <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">{p.contractorName}</td>
+                        <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">{p.adminName}</td>
                         <td className="px-4 py-3 whitespace-nowrap">{formatCurrency(p.estimatedBudget)}</td>
                         <td className="px-4 py-3 whitespace-nowrap">{formatCurrency(p.finalCost)}</td>
                         <td className="px-4 py-3 whitespace-nowrap"><InflationCell pct={p.inflationPct} /></td>

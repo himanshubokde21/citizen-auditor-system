@@ -190,7 +190,7 @@ export default function Dashboard() {
       </div>
 
       {role === "admin" && reports && (
-        <div className="bg-white p-6 rounded-xl border shadow-sm">
+        <div className="bg-card p-6 rounded-xl border shadow-sm">
           <h2 className="text-xl font-serif font-semibold mb-6">{t("analyticsOverview")}</h2>
           <AdminAnalytics reports={reports} />
         </div>
@@ -238,7 +238,7 @@ export default function Dashboard() {
                 <div className="space-y-2">
                   <label className="text-sm font-medium">{t("category")}</label>
                   <Select value={filters.category} onValueChange={(v) => setFilters(f => ({ ...f, category: v }))}>
-                    <SelectTrigger className="bg-white"><SelectValue placeholder={t("allCategories")} /></SelectTrigger>
+                    <SelectTrigger className="bg-background"><SelectValue placeholder={t("allCategories")} /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">{t("allCategories")}</SelectItem>
                       {categories.map(cat => <SelectItem key={cat} value={cat}>{cat}</SelectItem>)}
@@ -248,7 +248,7 @@ export default function Dashboard() {
                 <div className="space-y-2">
                   <label className="text-sm font-medium">{t("severity")}</label>
                   <Select value={filters.severity} onValueChange={(v) => setFilters(f => ({ ...f, severity: v }))}>
-                    <SelectTrigger className="bg-white"><SelectValue placeholder={t("allSeverity")} /></SelectTrigger>
+                    <SelectTrigger className="bg-background"><SelectValue placeholder={t("allSeverity")} /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">{t("allSeverity")}</SelectItem>
                       <SelectItem value="high">{t("high")} ({">"}70)</SelectItem>
@@ -260,7 +260,7 @@ export default function Dashboard() {
                 <div className="space-y-2">
                   <label className="text-sm font-medium">{t("status")}</label>
                   <Select value={filters.status} onValueChange={(v) => setFilters(f => ({ ...f, status: v }))}>
-                    <SelectTrigger className="bg-white"><SelectValue placeholder={t("allStatus")} /></SelectTrigger>
+                    <SelectTrigger className="bg-background"><SelectValue placeholder={t("allStatus")} /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">{t("allStatus")}</SelectItem>
                       {statuses.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
@@ -270,7 +270,7 @@ export default function Dashboard() {
                 <div className="space-y-2">
                   <label className="text-sm font-medium">{t("sortByDate")}</label>
                   <Select value={filters.dateSort} onValueChange={(v) => setFilters(f => ({ ...f, dateSort: v }))}>
-                    <SelectTrigger className="bg-white"><SelectValue placeholder={t("recentFirst")} /></SelectTrigger>
+                    <SelectTrigger className="bg-background"><SelectValue placeholder={t("recentFirst")} /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="recent">{t("recentFirst")}</SelectItem>
                       <SelectItem value="old">{t("oldestFirst")}</SelectItem>
@@ -298,7 +298,7 @@ export default function Dashboard() {
         )}
 
         {reports?.length === 0 ? (
-          <div className="text-center py-12 bg-gray-50 rounded-xl border-2 border-dashed">
+          <div className="text-center py-12 bg-muted rounded-xl border-2 border-dashed">
             <p className="text-muted-foreground">
               {role === "contractor"
                 ? "No active contracts yet. Go to the marketplace to find and bid on available contracts."

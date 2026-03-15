@@ -7,14 +7,14 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50">
-      <div className="w-full max-w-md p-8 bg-white rounded-xl border shadow-lg text-center space-y-8">
+    <div className="min-h-screen flex items-center justify-center bg-background">
+      <div className="w-full max-w-md p-8 bg-card rounded-xl border shadow-lg text-center space-y-8">
         <div className="flex flex-col items-center gap-4">
           <div className="bg-primary/10 p-4 rounded-full">
             <ShieldCheck className="w-12 h-12 text-primary" />
           </div>
           <div>
-            <h1 className="text-3xl font-serif font-bold text-gray-900">CivicAudit</h1>
+            <h1 className="text-3xl font-serif font-bold text-foreground">CivicAudit</h1>
             <p className="text-muted-foreground">Blockchain Transparency Platform</p>
           </div>
         </div>

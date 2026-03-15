@@ -11,7 +11,7 @@ const CATEGORY_COLORS: Record<string, string> = {
   bribe_suspected: "bg-pink-100 text-pink-700",
   work_not_done: "bg-orange-100 text-orange-700",
   poor_quality: "bg-yellow-100 text-yellow-700",
-  other: "bg-gray-100 text-gray-700",
+  other: "bg-muted text-muted-foreground",
 };
 
 function TrustGauge({ score }: { score: number }) {
@@ -23,7 +23,7 @@ function TrustGauge({ score }: { score: number }) {
     <div className="flex flex-col items-center gap-3">
       <div className={`text-6xl font-black font-mono ${color}`}>{score}</div>
       <div className="text-sm text-muted-foreground font-medium">/ 100</div>
-      <div className="w-full bg-gray-100 rounded-full h-3 overflow-hidden">
+      <div className="w-full bg-muted rounded-full h-3 overflow-hidden">
         <div className={`h-full rounded-full transition-all duration-1000 ${bg}`} style={{ width: `${score}%` }} />
       </div>
       <Badge className={`${score >= 70 ? "bg-green-100 text-green-700" : score >= 45 ? "bg-amber-100 text-amber-700" : "bg-red-100 text-red-700"} border-none font-bold text-sm px-4 py-1`}>
@@ -268,7 +268,7 @@ export default function AntiCorruption() {
               const pct = Math.round((item.count / maxCount) * 100);
               const isHighConcentration = item.count >= 3;
               return (
-                <div key={item.contractorId} className={`flex items-center gap-4 p-4 rounded-lg border ${isHighConcentration ? "bg-red-50/50 border-red-200" : "bg-white border-gray-100"}`}>
+                <div key={item.contractorId} className={`flex items-center gap-4 p-4 rounded-lg border ${isHighConcentration ? "bg-red-50/50 border-red-200" : "bg-card border-border"}`}>
                   <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center font-bold text-primary text-sm shrink-0">
                     {i + 1}
                   </div>
@@ -279,7 +279,7 @@ export default function AntiCorruption() {
                         <Badge className="bg-red-100 text-red-700 border-none text-[10px] font-bold shrink-0">High Concentration</Badge>
                       )}
                     </div>
-                    <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
+                    <div className="h-2 bg-muted rounded-full overflow-hidden">
                       <div
                         className={`h-full rounded-full ${isHighConcentration ? "bg-red-500" : "bg-blue-400"} transition-all duration-700`}
                         style={{ width: `${pct}%` }}
