@@ -91,8 +91,9 @@ export function AdminAnalytics({ reports }: { reports: Report[] }) {
   const avgSeverity = reports.length > 0
     ? (reports.reduce((s, r) => s + r.severityScore, 0) / reports.length).toFixed(1)
     : "0";
-
+//
   const totalBudget = reports.reduce((s, r) => s + (r.budget || 0), 0);
+  
   const highSeverity = reports.filter(r => r.severityScore > 70).length;
   const completionRate = reports.length > 0 ? Math.round((completedReports / reports.length) * 100) : 0;
 
@@ -150,7 +151,7 @@ export function AdminAnalytics({ reports }: { reports: Report[] }) {
         />
         <StatCard
           title="Total Budget Allocated"
-          value={`$${totalBudget.toLocaleString()}`}
+          value={`₹${totalBudget.toLocaleString("en-IN")}`}
           sub={`Avg severity: ${avgSeverity}/100`}
           icon={<DollarSign className="h-4 w-4 text-orange-500" />}
           color="border-t-orange-500"

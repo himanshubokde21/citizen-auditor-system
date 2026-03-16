@@ -546,11 +546,6 @@ export default function AdminUserGuide() {
           </CardContent>
         </Card>
       </Section>
-
-      {/* Footer */}
-      <div className="border-t pt-6 text-center text-xs text-muted-foreground pb-4">
-        CivicAudit Admin Guide · For support contact your system administrator
-      </div>
     </div>
   );
 }
