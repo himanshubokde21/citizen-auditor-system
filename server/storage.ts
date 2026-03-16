@@ -280,11 +280,56 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
+  // Parse "2 weeks", "1 month", "10 days" etc. into number of days
+  private parseDurationDays(duration: string | null): number {
+    if (!duration) return 30;
+    const s = duration.toLowerCase().trim();
+    const num = parseFloat(s);
+    if (isNaN(num)) return 30;
+    if (s.includes("month")) return Math.round(num * 30);
+    if (s.includes("week")) return Math.round(num * 7);
+    if (s.includes("day")) return Math.round(num);
+    return 30;
+  }
+
+  private addDays(date: Date, days: number): string {
+    const d = new Date(date);
+    d.setDate(d.getDate() + days);
+    return d.toISOString().split("T")[0];
+  }
+
+  private toDateStr(d: Date | string): string {
+    return new Date(d).toISOString().split("T")[0];
+  }
+
+  private buildRow(
+    r: {
+      id: number; projectName: string; department: string;
+      contractorId: string | null; adminId: string | null;
+      estimatedBudget: number; finalCost: number | null;
+      startDate: string; expectedCompletionDate: string;
+      actualCompletionDate: string | null;
+      contractorName: string; adminName: string;
+    }
+  ): TransparencyProjectRow {
+    const inflationPct = r.finalCost != null
+      ? ((r.finalCost - r.estimatedBudget) / r.estimatedBudget) * 100
+      : null;
+    const delayDays = r.actualCompletionDate
+      ? Math.round(
+          (new Date(r.actualCompletionDate).getTime() - new Date(r.expectedCompletionDate).getTime())
+          / (1000 * 60 * 60 * 24)
+        )
+      : null;
+    return { ...r, inflationPct, delayDays };
+  }
+
   async getTransparencyProjects(): Promise<TransparencyProjectRow[]> {
+    // ── Part 1: static transparency_projects table ────────────────────────────
     const contractors = alias(users, "contractors");
     const admins = alias(users, "admins");
 
-    const rows = await db
+    const staticRows = await db
       .select({
         id: transparencyProjects.id,
         projectName: transparencyProjects.projectName,
@@ -307,17 +352,8 @@ export class DatabaseStorage implements IStorage {
       .leftJoin(contractors, eq(transparencyProjects.contractorId, contractors.id))
       .leftJoin(admins, eq(transparencyProjects.adminId, admins.id));
 
-    return rows.map(r => {
-      const inflationPct = r.finalCost != null
-        ? ((r.finalCost - r.estimatedBudget) / r.estimatedBudget) * 100
-        : null;
-      const delayDays = r.actualCompletionDate
-        ? Math.round(
-            (new Date(r.actualCompletionDate).getTime() - new Date(r.expectedCompletionDate).getTime())
-            / (1000 * 60 * 60 * 24)
-          )
-        : null;
-      return {
+    const staticResult: TransparencyProjectRow[] = staticRows.map(r =>
+      this.buildRow({
         id: r.id,
         projectName: r.projectName,
         department: r.department,
@@ -330,10 +366,87 @@ export class DatabaseStorage implements IStorage {
         actualCompletionDate: r.actualCompletionDate,
         contractorName: [r.contractorFirstName, r.contractorLastName].filter(Boolean).join(" ") || r.contractorEmail || "N/A",
         adminName: [r.adminFirstName, r.adminLastName].filter(Boolean).join(" ") || r.adminEmail || "N/A",
-        inflationPct,
-        delayDays,
-      };
-    });
+      })
+    );
+
+    // ── Part 2: real reports that have a budget + assigned contractor ─────────
+    const REAL_PROJECT_STATUSES = [
+      "Budget Allocated", "Contractor Selected", "Work Started",
+      "Work Completed", "Feedback Submitted",
+    ];
+
+    const contractorAlias = alias(users, "rpt_contractor");
+    const reportRows = await db
+      .select({
+        id: reports.id,
+        area: reports.area,
+        complaintType: reports.complaintType,
+        budget: reports.budget,
+        duration: reports.duration,
+        status: reports.status,
+        contractorId: reports.contractorId,
+        timestamp: reports.timestamp,
+        contractorFirstName: contractorAlias.firstName,
+        contractorLastName: contractorAlias.lastName,
+        contractorEmail: contractorAlias.email,
+      })
+      .from(reports)
+      .leftJoin(contractorAlias, eq(reports.contractorId, contractorAlias.id))
+      .where(and(isNotNull(reports.budget), isNotNull(reports.contractorId)));
+
+    // Get accepted bids to use bidAmount as finalCost
+    const acceptedBids = await db
+      .select({ reportId: bids.reportId, bidAmount: bids.bidAmount })
+      .from(bids)
+      .where(eq(bids.status, "accepted"));
+    const bidMap = new Map<number, number>(acceptedBids.map(b => [b.reportId, b.bidAmount]));
+
+    // Dept mapping from complaint type
+    const deptMap: Record<string, string> = {
+      "broken road": "Public Works", "pothole": "Public Works",
+      "water leakage": "Water Supply", "pipeline": "Water Supply",
+      "garbage": "Sanitation", "sewage": "Sanitation", "drainage": "Sanitation",
+      "street light": "Electrical", "electricity": "Electrical",
+      "graffiti": "Heritage Conservation", "broken bench": "Parks & Recreation",
+    };
+    const getDept = (type: string) => {
+      const t = type.toLowerCase();
+      for (const [key, val] of Object.entries(deptMap)) {
+        if (t.includes(key)) return val;
+      }
+      return "Municipal Services";
+    };
+
+    const COMPLETED = new Set(["Work Completed", "Feedback Submitted"]);
+
+    // Use offset IDs (10000+) to avoid clash with static projects
+    const reportResult: TransparencyProjectRow[] = reportRows
+      .filter(r => REAL_PROJECT_STATUSES.includes(r.status))
+      .map(r => {
+        const startDate = this.toDateStr(r.timestamp);
+        const durationDays = this.parseDurationDays(r.duration);
+        const expectedCompletionDate = this.addDays(r.timestamp, durationDays);
+        const actualCompletionDate = COMPLETED.has(r.status) ? this.addDays(r.timestamp, durationDays) : null;
+        const finalCost = bidMap.get(r.id) ?? null;
+        const contractorName = [r.contractorFirstName, r.contractorLastName].filter(Boolean).join(" ") || r.contractorEmail || "N/A";
+
+        return this.buildRow({
+          id: 10000 + r.id,
+          projectName: `${r.area} – ${r.complaintType}`,
+          department: getDept(r.complaintType),
+          contractorId: r.contractorId,
+          adminId: null,
+          estimatedBudget: r.budget!,
+          finalCost,
+          startDate,
+          expectedCompletionDate,
+          actualCompletionDate,
+          contractorName,
+          adminName: "City Administration",
+        });
+      });
+
+    return [...staticResult, ...reportResult];
   }
 
   async getTransparencyContractorStats(): Promise<ContractorStats[]> {
