@@ -13,6 +13,7 @@ import {
   Menu,
   BarChart2,
   ShieldAlert,
+  BookOpen,
 } from "lucide-react";
 import { useState } from "react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
@@ -64,6 +65,9 @@ export function Layout({ children }: { children: ReactNode }) {
         )}
         {role === "admin" && (
           <NavLink href="/admin/anti-corruption" icon={ShieldAlert}>Anti-Corruption</NavLink>
+        )}
+        {role === "admin" && (
+          <NavLink href="/admin/user-guide" icon={BookOpen}>User Guide</NavLink>
         )}
 
         {role === "citizen" && (

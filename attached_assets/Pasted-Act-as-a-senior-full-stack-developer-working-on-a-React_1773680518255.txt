@@ -1,0 +1,105 @@
+Act as a senior full-stack developer working on a React + Node.js civic transparency platform.
+
+Goal:
+Add a **User Guide section** to the application to help administrators understand how to use the system.
+
+Feature Requirements:
+
+1. Sidebar Navigation
+
+Add a new tab in the sidebar called:
+
+User Guide
+
+The tab should appear with other navigation items and should open a documentation page.
+
+Route example:
+
+/admin/user-guide
+
+Only admins should access this page.
+
+2. User Guide Page
+
+Create a new page that explains how the **Admin Dashboard works**.
+
+The page should contain the following sections:
+
+Admin Dashboard Overview
+Explain what the admin dashboard is used for:
+
+* reviewing citizen reports
+* verifying complaints
+* assigning contractors
+* monitoring analytics
+* reviewing corruption indicators
+
+Managing Reports
+Explain the workflow:
+
+Step 1 — Review new reports
+Step 2 — Verify report authenticity
+Step 3 — Update report status
+Step 4 — Allocate budget
+Step 5 — Assign contractor
+Step 6 — Monitor progress
+
+Admin Analytics Dashboard
+Explain metrics shown in analytics such as:
+
+* project completion rate
+* budget inflation percentage
+* delay tracking
+* contractor performance
+
+Corruption Monitoring
+Explain the corruption detection features:
+
+* corruption risk badge
+* whistleblower flags
+* contractor concentration alerts
+* direct assignment warnings
+
+Public Transparency Ledger
+Explain how the blockchain-style audit trail ensures transparency.
+
+3. Include UI Screenshots
+
+For each section:
+
+* show a screenshot or UI preview of the corresponding dashboard component
+* add a short caption explaining the UI
+
+Example layout:
+
+Section Title
+Short explanation text
+
+[UI Screenshot]
+
+Caption explaining what the admin sees and how to use it.
+
+If screenshots are not available yet, render the actual UI components inside the guide page as examples.
+
+4. UI Design
+
+Use the same UI components used in the project (shadcn UI).
+
+Design the guide page like a documentation page:
+
+* large section headings
+* cards for explanations
+* image containers for screenshots
+* clean readable layout
+
+5. Output
+
+Generate:
+
+* sidebar update
+* new route for user guide
+* React page for admin guide
+* documentation layout with sections
+* placeholders for screenshots
+
+The guide must integrate with the existing admin dashboard system.

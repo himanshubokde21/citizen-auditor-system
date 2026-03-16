@@ -20,6 +20,7 @@ import AdminMap from "@/pages/AdminMap";
 import { RoleSelection } from "@/pages/RoleSelection";
 import TransparencyAnalytics from "@/pages/TransparencyAnalytics";
 import AntiCorruption from "@/pages/AntiCorruption";
+import AdminUserGuide from "@/pages/AdminUserGuide";
 
 function AuthenticatedApp() {
   const { data: userProfile, isLoading } = useCurrentUser();
@@ -47,6 +48,7 @@ function AuthenticatedApp() {
         <Route path="/contracts" component={ContractMarketplace} />
         {isAdmin && <Route path="/admin/map" component={AdminMap} />}
         {isAdmin && <Route path="/admin/anti-corruption" component={AntiCorruption} />}
+        {isAdmin && <Route path="/admin/user-guide" component={AdminUserGuide} />}
         <Route path="/transparency" component={TransparencyAnalytics} />
         <Route component={NotFound} />
       </Switch>
