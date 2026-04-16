@@ -19,7 +19,7 @@ import {
   Clock,
   TrendingUp,
   Activity,
-  DollarSign,
+  IndianRupee,
   AlertTriangle,
   MapPin,
   Users,
@@ -153,7 +153,7 @@ export function AdminAnalytics({ reports }: { reports: Report[] }) {
           title="Total Budget Allocated"
           value={`₹${totalBudget.toLocaleString("en-IN")}`}
           sub={`Avg severity: ${avgSeverity}/100`}
-          icon={<DollarSign className="h-4 w-4 text-orange-500" />}
+          icon={<IndianRupee className="h-4 w-4 text-orange-500" />}
           color="border-t-orange-500"
         />
       </div>
@@ -315,7 +315,7 @@ export function AdminAnalytics({ reports }: { reports: Report[] }) {
         <Card className="shadow-sm">
           <CardHeader className="border-b bg-gray-50/50">
             <CardTitle className="text-base font-serif flex items-center gap-2">
-              <DollarSign className="w-4 h-4 text-primary" /> Budget by Category
+              <IndianRupee className="w-4 h-4 text-primary" /> Budget by Category
             </CardTitle>
           </CardHeader>
           <CardContent className="pt-4 h-[300px]">

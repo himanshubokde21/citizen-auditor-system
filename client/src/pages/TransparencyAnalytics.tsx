@@ -19,7 +19,7 @@ const POLL_MS = 30_000;
 
 function formatCurrency(n: number | null | undefined) {
   if (n == null) return "—";
-  return `₹${n.toLocaleString("en-IN")}`;
+  return `$${n.toLocaleString("en-IN")}`;
 }
 function formatPct(n: number | null | undefined) {
   if (n == null) return "—";

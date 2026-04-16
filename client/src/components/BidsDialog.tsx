@@ -46,7 +46,7 @@ export function BidsDialog({
           <DialogDescription>
             <span className="font-medium text-foreground/70">{report.area}</span>
             {" · "}
-            Budget: <span className="font-mono font-bold text-primary">₹{report.budget?.toLocaleString("en-IN")}</span>
+            Budget: <span className="font-mono font-bold text-primary">${report.budget?.toLocaleString("en-IN")}</span>
             {" · "}
             <span className="text-muted-foreground">{isContractorSelected ? "Contractor already selected" : `${pendingBids.length} pending bid${pendingBids.length !== 1 ? "s" : ""}`}</span>
           </DialogDescription>

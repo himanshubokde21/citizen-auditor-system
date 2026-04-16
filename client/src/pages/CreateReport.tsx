@@ -175,7 +175,7 @@ export default function CreateReport() {
           <Label>{t("potentialFundMisuse")} ({t("optional")})</Label>
           <Input
             {...register("fundMisuseEstimate")}
-            placeholder="e.g. $5000 wasted"
+            placeholder="e.g. ₹5000 wasted"
             data-testid="input-fund-misuse"
           />
         </div>

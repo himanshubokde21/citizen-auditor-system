@@ -79,7 +79,7 @@ function BidDialog({
               <div className="grid grid-cols-2 gap-3 text-sm">
                 <div>
                   <span className="text-xs text-muted-foreground font-semibold uppercase tracking-wider">Your Bid</span>
-                  <p className="font-mono font-bold text-primary text-lg">₹{existingBid.bidAmount.toLocaleString("en-IN")}</p>
+                  <p className="font-mono font-bold text-primary text-lg">${existingBid.bidAmount.toLocaleString("en-IN")}</p>
                 </div>
                 <div>
                   <span className="text-xs text-muted-foreground font-semibold uppercase tracking-wider">Timeline</span>
