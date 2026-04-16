@@ -51,6 +51,13 @@ export const reports = pgTable("reports", {
   // Progress tracking by contractor
   progressNote: text("progress_note"),
 
+  // AI-based budget estimation (set during admin budget allocation)
+  estimatedCost: integer("estimated_cost"),
+  materialCost: integer("material_cost"),
+  laborCost: integer("labor_cost"),
+  inflationPercentage: doublePrecision("inflation_percentage"),
+  inflationStatus: text("inflation_status"),
+
   citizenRating: integer("citizen_rating"),
   citizenFeedback: text("citizen_feedback"),
 

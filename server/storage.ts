@@ -40,6 +40,16 @@ export interface IStorage {
   }): Promise<Report>;
   updateReportStatus(id: number, status: string): Promise<Report>;
   assignContractor(id: number, data: AssignContractorRequest): Promise<Report>;
+  allocateBudget(reportId: number, data: {
+    finalBudget: number;
+    estimatedCost: number;
+    materialCost: number;
+    laborCost: number;
+    inflationPercentage: number;
+    inflationStatus: string;
+    duration: string;
+    requiredSkills: string;
+  }): Promise<Report>;
   submitFeedback(id: number, data: SubmitFeedbackRequest): Promise<Report>;
   updateReportTranslation(id: number, data: { descriptionOriginal: string; descriptionTranslated: string; languageCode: string }): Promise<Report>;
   updateProgress(reportId: number, contractorId: string, progressNote: string): Promise<Report>;
@@ -154,6 +164,30 @@ export class DatabaseStorage implements IStorage {
       updateData.status = "Budget Allocated";
     }
     const [updated] = await db.update(reports).set(updateData).where(eq(reports.id, id)).returning();
+    return updated;
+  }
+
+  async allocateBudget(reportId: number, data: {
+    finalBudget: number;
+    estimatedCost: number;
+    materialCost: number;
+    laborCost: number;
+    inflationPercentage: number;
+    inflationStatus: string;
+    duration: string;
+    requiredSkills: string;
+  }): Promise<Report> {
+    const [updated] = await db.update(reports).set({
+      budget: data.finalBudget,
+      estimatedCost: data.estimatedCost,
+      materialCost: data.materialCost,
+      laborCost: data.laborCost,
+      inflationPercentage: data.inflationPercentage,
+      inflationStatus: data.inflationStatus,
+      duration: data.duration,
+      requiredSkills: data.requiredSkills,
+      status: "Budget Allocated",
+    }).where(eq(reports.id, reportId)).returning();
     return updated;
   }
 
