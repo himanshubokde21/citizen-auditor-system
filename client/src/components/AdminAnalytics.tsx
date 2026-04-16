@@ -35,9 +35,18 @@ const STATUS_COLORS: Record<string, string> = {
   "Work Started":        "#34d399",
   "Work Completed":      "#e879f9",
   "Feedback Submitted":  "#38bdf8",
+  "Under Investigation": "#fb923c",
+  "Cancelled":           "#94a3b8",
 };
 
 const PIE_FALLBACK = ["#3b82f6","#cc3b86","#10b981","#f59e0b","#ef4444","#8b5cf6","#ee7cff"];
+
+const formatRupee = (v: number) =>
+  v >= 100000
+    ? `₹${(v / 100000).toFixed(1)}L`
+    : v >= 1000
+    ? `₹${(v / 1000).toFixed(0)}k`
+    : `₹${v}`;
 
 function StatCard({
   title, value, sub, icon, color,
@@ -62,11 +71,25 @@ function StatCard({
 const CustomTooltip = ({ active, payload, label }: any) => {
   if (!active || !payload?.length) return null;
   return (
-    <div className="bg-white border rounded-lg shadow-lg px-3 py-2 text-xs">
+    <div className="bg-popover border border-border rounded-lg shadow-lg px-3 py-2 text-xs">
       <p className="font-semibold text-foreground mb-1">{label}</p>
       {payload.map((p: any, i: number) => (
         <p key={i} style={{ color: p.color || p.fill }}>
           {p.name}: <span className="font-bold">{p.value}</span>
+        </p>
+      ))}
+    </div>
+  );
+};
+
+const BudgetTooltip = ({ active, payload, label }: any) => {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="bg-popover border border-border rounded-lg shadow-lg px-3 py-2 text-xs">
+      <p className="font-semibold text-foreground mb-1">{label}</p>
+      {payload.map((p: any, i: number) => (
+        <p key={i} style={{ color: p.color || p.fill }}>
+          {p.name}: <span className="font-bold">₹{Number(p.value).toLocaleString("en-IN")}</span>
         </p>
       ))}
     </div>
@@ -88,12 +111,12 @@ export function AdminAnalytics({ reports }: { reports: Report[] }) {
   const pendingAdmin = (statusCounts["Report Sent"] || 0) + (statusCounts["Received"] || 0);
   const completedReports = (statusCounts["Work Completed"] || 0) + (statusCounts["Feedback Submitted"] || 0);
   const activeProjects = (statusCounts["Budget Allocated"] || 0) + (statusCounts["Contractor Selected"] || 0) + (statusCounts["Work Started"] || 0);
+  const underInvestigation = statusCounts["Under Investigation"] || 0;
   const avgSeverity = reports.length > 0
     ? (reports.reduce((s, r) => s + r.severityScore, 0) / reports.length).toFixed(1)
     : "0";
-//
+
   const totalBudget = reports.reduce((s, r) => s + (r.budget || 0), 0);
-  
   const highSeverity = reports.filter(r => r.severityScore > 70).length;
   const completionRate = reports.length > 0 ? Math.round((completedReports / reports.length) * 100) : 0;
 
@@ -190,16 +213,14 @@ export function AdminAnalytics({ reports }: { reports: Report[] }) {
             <p className="text-xs text-muted-foreground mt-1">Unique locations</p>
           </CardContent>
         </Card>
-        <Card className="border-t-4 border-t-teal-400 hover:shadow-md transition-shadow">
+        <Card className="border-t-4 border-t-orange-400 hover:shadow-md transition-shadow">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Contractors Active</CardTitle>
-            <Users className="h-4 w-4 text-teal-500" />
+            <CardTitle className="text-sm font-medium">Under Investigation</CardTitle>
+            <AlertTriangle className="h-4 w-4 text-orange-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-teal-600">
-              {new Set(reports.filter(r => r.contractorId).map(r => r.contractorId)).size}
-            </div>
-            <p className="text-xs text-muted-foreground mt-1">Assigned to projects</p>
+            <div className="text-2xl font-bold text-orange-600">{underInvestigation}</div>
+            <p className="text-xs text-muted-foreground mt-1">Flagged by citizens</p>
           </CardContent>
         </Card>
       </div>
@@ -208,7 +229,7 @@ export function AdminAnalytics({ reports }: { reports: Report[] }) {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Pipeline Status Donut */}
         <Card className="shadow-sm">
-          <CardHeader className="border-b bg-gray-50/50">
+          <CardHeader className="border-b bg-muted/30 dark:bg-muted/10">
             <CardTitle className="text-base font-serif flex items-center gap-2">
               <Activity className="w-4 h-4 text-primary" /> {t("workflowStatus")}
             </CardTitle>
@@ -253,7 +274,7 @@ export function AdminAnalytics({ reports }: { reports: Report[] }) {
 
         {/* Reports by Area */}
         <Card className="shadow-sm">
-          <CardHeader className="border-b bg-gray-50/50">
+          <CardHeader className="border-b bg-muted/30 dark:bg-muted/10">
             <CardTitle className="text-base font-serif flex items-center gap-2">
               <MapPin className="w-4 h-4 text-primary" /> Reports by Area
             </CardTitle>
@@ -261,9 +282,9 @@ export function AdminAnalytics({ reports }: { reports: Report[] }) {
           <CardContent className="pt-4 h-[300px]">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={topAreas} layout="vertical" margin={{ left: 0, right: 24, top: 4, bottom: 4 }}>
-                <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#f0f0f0" />
-                <XAxis type="number" fontSize={10} tickLine={false} axisLine={false} />
-                <YAxis type="category" dataKey="area" fontSize={10} tickLine={false} axisLine={false} width={110} />
+                <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="hsl(var(--border))" />
+                <XAxis type="number" fontSize={10} tickLine={false} axisLine={false} stroke="hsl(var(--muted-foreground))" />
+                <YAxis type="category" dataKey="area" fontSize={10} tickLine={false} axisLine={false} width={110} stroke="hsl(var(--muted-foreground))" />
                 <Tooltip content={<CustomTooltip />} />
                 <Bar dataKey="count" fill="#6366f1" radius={[0, 4, 4, 0]} barSize={18} name="Reports">
                   <LabelList dataKey="count" position="right" fontSize={10} fontWeight="bold" fill="#6366f1" />
@@ -278,7 +299,7 @@ export function AdminAnalytics({ reports }: { reports: Report[] }) {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Avg Severity by Category */}
         <Card className="shadow-sm">
-          <CardHeader className="border-b bg-gray-50/50">
+          <CardHeader className="border-b bg-muted/30 dark:bg-muted/10">
             <CardTitle className="text-base font-serif flex items-center gap-2">
               <TrendingUp className="w-4 h-4 text-primary" /> {t("severityByCategory")}
             </CardTitle>
@@ -286,7 +307,7 @@ export function AdminAnalytics({ reports }: { reports: Report[] }) {
           <CardContent className="pt-4 h-[300px]">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={categoryData} margin={{ bottom: 48, right: 8 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
                 <XAxis
                   dataKey="name"
                   fontSize={9}
@@ -295,8 +316,9 @@ export function AdminAnalytics({ reports }: { reports: Report[] }) {
                   angle={-40}
                   textAnchor="end"
                   interval={0}
+                  stroke="hsl(var(--muted-foreground))"
                 />
-                <YAxis fontSize={10} tickLine={false} axisLine={false} domain={[0, 100]} />
+                <YAxis fontSize={10} tickLine={false} axisLine={false} domain={[0, 100]} stroke="hsl(var(--muted-foreground))" />
                 <Tooltip content={<CustomTooltip />} />
                 <Bar dataKey="avgSeverity" radius={[4, 4, 0, 0]} barSize={28} name="Avg Severity">
                   {categoryData.map((entry, i) => (
@@ -313,7 +335,7 @@ export function AdminAnalytics({ reports }: { reports: Report[] }) {
 
         {/* Budget by Category */}
         <Card className="shadow-sm">
-          <CardHeader className="border-b bg-gray-50/50">
+          <CardHeader className="border-b bg-muted/30 dark:bg-muted/10">
             <CardTitle className="text-base font-serif flex items-center gap-2">
               <IndianRupee className="w-4 h-4 text-primary" /> Budget by Category
             </CardTitle>
@@ -329,7 +351,7 @@ export function AdminAnalytics({ reports }: { reports: Report[] }) {
                   data={categoryData.filter(c => c.budget > 0).sort((a, b) => b.budget - a.budget)}
                   margin={{ bottom: 48, right: 8 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
                   <XAxis
                     dataKey="name"
                     fontSize={9}
@@ -338,17 +360,16 @@ export function AdminAnalytics({ reports }: { reports: Report[] }) {
                     angle={-40}
                     textAnchor="end"
                     interval={0}
+                    stroke="hsl(var(--muted-foreground))"
                   />
                   <YAxis
                     fontSize={10}
                     tickLine={false}
                     axisLine={false}
-                    tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`}
+                    stroke="hsl(var(--muted-foreground))"
+                    tickFormatter={formatRupee}
                   />
-                  <Tooltip
-                    content={<CustomTooltip />}
-                    formatter={(val: any) => [`$${val.toLocaleString()}`, "Budget"]}
-                  />
+                  <Tooltip content={<BudgetTooltip />} />
                   <Bar dataKey="budget" fill="#0ea5e9" radius={[4, 4, 0, 0]} barSize={28} name="Budget" />
                 </BarChart>
               </ResponsiveContainer>
@@ -359,7 +380,7 @@ export function AdminAnalytics({ reports }: { reports: Report[] }) {
 
       {/* ── Resolution progress bar ───────────────────────────────── */}
       <Card className="shadow-sm">
-        <CardHeader className="border-b bg-gray-50/50">
+        <CardHeader className="border-b bg-muted/30 dark:bg-muted/10">
           <CardTitle className="text-base font-serif flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-primary" /> Pipeline Overview
           </CardTitle>
@@ -370,6 +391,7 @@ export function AdminAnalytics({ reports }: { reports: Report[] }) {
               { label: "Pending Review", count: pendingAdmin, color: "bg-pink-400", total: reports.length },
               { label: "Verified / Funded", count: (statusCounts["Admin Verified"] || 0) + (statusCounts["Budget Allocated"] || 0), color: "bg-purple-400", total: reports.length },
               { label: "In Progress", count: activeProjects, color: "bg-blue-400", total: reports.length },
+              { label: "Under Investigation", count: underInvestigation, color: "bg-orange-400", total: reports.length },
               { label: "Completed", count: completedReports, color: "bg-green-500", total: reports.length },
             ].map(({ label, count, color, total }) => {
               const pct = total > 0 ? Math.round((count / total) * 100) : 0;
@@ -379,7 +401,7 @@ export function AdminAnalytics({ reports }: { reports: Report[] }) {
                     <span>{label}</span>
                     <span className="font-bold text-foreground">{count} <span className="font-normal text-muted-foreground">({pct}%)</span></span>
                   </div>
-                  <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
+                  <div className="h-2 bg-muted rounded-full overflow-hidden">
                     <div
                       className={`h-full rounded-full transition-all duration-700 ${color}`}
                       style={{ width: `${pct}%` }}
