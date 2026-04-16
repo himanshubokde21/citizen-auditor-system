@@ -292,14 +292,29 @@ export class DatabaseStorage implements IStorage {
       .set({ status: "rejected" })
       .where(and(eq(bids.reportId, bid.reportId), eq(bids.status, "pending")));
 
-    // Assign contractor and update report
+    // Fetch current report to access stored AI estimate
+    const [currentReport] = await db.select().from(reports).where(eq(reports.id, bid.reportId));
+
+    // Recalculate inflation based on the stored AI estimate vs the contractor's bid
+    const estimatedCost = currentReport?.estimatedCost ?? null;
+    let inflationPercentage: number | null = null;
+    let inflationStatus: string | null = null;
+    if (estimatedCost != null && estimatedCost > 0) {
+      inflationPercentage = ((bid.bidAmount - estimatedCost) / estimatedCost) * 100;
+      inflationStatus = inflationPercentage > 10 ? "Under Investigation" : "Normal";
+    }
+
+    const updateData: any = {
+      contractorId: bid.contractorId,
+      budget: bid.bidAmount,
+      duration: bid.completionTime,
+      status: "Contractor Selected",
+    };
+    if (inflationPercentage !== null) updateData.inflationPercentage = inflationPercentage;
+    if (inflationStatus !== null) updateData.inflationStatus = inflationStatus;
+
     const [updated] = await db.update(reports)
-      .set({
-        contractorId: bid.contractorId,
-        budget: bid.bidAmount,
-        duration: bid.completionTime,
-        status: "Contractor Selected",
-      })
+      .set(updateData)
       .where(eq(reports.id, bid.reportId))
       .returning();
 
@@ -347,6 +362,12 @@ export class DatabaseStorage implements IStorage {
       actualCompletionDate: string | null;
       contractorName: string; adminName: string;
       reportStatus?: string | null;
+      aiEstimatedCost?: number | null;
+      materialCost?: number | null;
+      laborCost?: number | null;
+      storedInflationPct?: number | null;
+      inflationStatus?: string | null;
+      adminBudget?: number | null;
     }
   ): TransparencyProjectRow {
     const inflationPct = r.finalCost != null
@@ -358,7 +379,18 @@ export class DatabaseStorage implements IStorage {
           / (1000 * 60 * 60 * 24)
         )
       : null;
-    return { ...r, inflationPct, delayDays, reportStatus: r.reportStatus ?? null };
+    return {
+      ...r,
+      inflationPct,
+      delayDays,
+      reportStatus: r.reportStatus ?? null,
+      aiEstimatedCost: r.aiEstimatedCost ?? null,
+      materialCost: r.materialCost ?? null,
+      laborCost: r.laborCost ?? null,
+      storedInflationPct: r.storedInflationPct ?? null,
+      inflationStatus: r.inflationStatus ?? null,
+      adminBudget: r.adminBudget ?? null,
+    };
   }
 
   async getTransparencyProjects(): Promise<TransparencyProjectRow[]> {
@@ -427,6 +459,11 @@ export class DatabaseStorage implements IStorage {
         contractorFirstName: contractorAlias.firstName,
         contractorLastName: contractorAlias.lastName,
         contractorEmail: contractorAlias.email,
+        estimatedCost: reports.estimatedCost,
+        materialCost: reports.materialCost,
+        laborCost: reports.laborCost,
+        inflationPercentage: reports.inflationPercentage,
+        inflationStatus: reports.inflationStatus,
       })
       .from(reports)
       .leftJoin(contractorAlias, eq(reports.contractorId, contractorAlias.id))
@@ -469,13 +506,17 @@ export class DatabaseStorage implements IStorage {
         const finalCost = bidMap.get(r.id) ?? null;
         const contractorName = [r.contractorFirstName, r.contractorLastName].filter(Boolean).join(" ") || r.contractorEmail || "N/A";
 
+        // Use AI estimated cost as the transparency "estimatedBudget" baseline if available,
+        // otherwise fall back to the admin-set budget
+        const aiBase = r.estimatedCost ?? r.budget!;
+
         return this.buildRow({
           id: 10000 + r.id,
           projectName: `${r.area} – ${r.complaintType}`,
           department: getDept(r.complaintType),
           contractorId: r.contractorId,
           adminId: null,
-          estimatedBudget: r.budget!,
+          estimatedBudget: aiBase,
           finalCost,
           startDate,
           expectedCompletionDate,
@@ -483,6 +524,12 @@ export class DatabaseStorage implements IStorage {
           contractorName,
           adminName: "City Administration",
           reportStatus: r.status,
+          aiEstimatedCost: r.estimatedCost ?? null,
+          materialCost: r.materialCost ?? null,
+          laborCost: r.laborCost ?? null,
+          storedInflationPct: r.inflationPercentage ?? null,
+          inflationStatus: r.inflationStatus ?? null,
+          adminBudget: r.budget ?? null,
         });
       });
 

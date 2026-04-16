@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   BarChart2, TrendingUp, Clock, Users, Building2,
   AlertTriangle, CheckCircle, AlertCircle, RefreshCw, Wifi,
-  Flag, XCircle,
+  Flag, XCircle, Cpu, Package, Hammer,
 } from "lucide-react";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, ReferenceLine,
@@ -526,35 +526,58 @@ export default function TransparencyAnalytics() {
             <table className="w-full text-sm">
               <thead className="bg-muted border-b">
                 <tr>
-                  {[
-                    "Project", "Department", "Contractor", "Administrator",
-                    "Est. Budget", "Final Cost", "Inflation %",
-                    "Start", "Expected End", "Actual End", "Delay", "Status",
-                  ].map(h => (
-                    <th key={h} className="text-left px-4 py-3 font-medium text-muted-foreground whitespace-nowrap">{h}</th>
-                  ))}
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground whitespace-nowrap">Project</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground whitespace-nowrap">Dept</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground whitespace-nowrap">Contractor</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground whitespace-nowrap">
+                    <span className="flex items-center gap-1"><Cpu className="w-3.5 h-3.5 text-primary" />AI Estimate</span>
+                  </th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground whitespace-nowrap">
+                    <span className="flex items-center gap-1"><Package className="w-3.5 h-3.5 text-blue-500" />Material</span>
+                  </th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground whitespace-nowrap">
+                    <span className="flex items-center gap-1"><Hammer className="w-3.5 h-3.5 text-orange-500" />Labour</span>
+                  </th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground whitespace-nowrap">Admin Budget</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground whitespace-nowrap">Contractor Bid</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground whitespace-nowrap">Inflation %</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground whitespace-nowrap">Inflation Status</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground whitespace-nowrap">Start</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground whitespace-nowrap">Expected End</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground whitespace-nowrap">Delay</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground whitespace-nowrap">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
                 {loadingProjects ? (
                   Array.from({ length: 5 }).map((_, i) => (
                     <tr key={i}>
-                      {Array.from({ length: 12 }).map((_, j) => (
+                      {Array.from({ length: 14 }).map((_, j) => (
                         <td key={j} className="px-4 py-3"><Skeleton className="h-4 w-20" /></td>
                       ))}
                     </tr>
                   ))
                 ) : filtered.length === 0 ? (
                   <tr>
-                    <td colSpan={12} className="px-4 py-8 text-center text-muted-foreground">
+                    <td colSpan={14} className="px-4 py-8 text-center text-muted-foreground">
                       No projects match the selected filters.
                     </td>
                   </tr>
                 ) : (
                   filtered.map(p => {
-                    const indicator = getIndicator(p.inflationPct, p.delayDays, p.reportStatus);
+                    const isLive = p.id >= 10000;
+                    const hasAiData = p.aiEstimatedCost != null;
+
+                    // For inflation: prefer the stored value (computed from AI estimate),
+                    // fall back to the computed inflationPct (from finalCost vs estimatedBudget)
+                    const displayInflation = p.storedInflationPct ?? p.inflationPct;
+
+                    const indicator = getIndicator(displayInflation, p.delayDays, p.reportStatus);
+                    const isUnderInvestigation =
+                      p.reportStatus === "Under Investigation" ||
+                      p.inflationStatus === "Under Investigation";
                     const rowBg =
-                      p.reportStatus === "Under Investigation"
+                      isUnderInvestigation
                         ? "bg-orange-50 dark:bg-orange-500/10"
                         : p.reportStatus === "Cancelled"
                         ? "bg-slate-50 dark:bg-slate-500/10 opacity-70"
@@ -563,14 +586,15 @@ export default function TransparencyAnalytics() {
                         : indicator === "yellow"
                         ? "bg-yellow-50 dark:bg-yellow-500/10"
                         : "";
-                    const isLive = p.id >= 10000;
+
                     return (
                       <tr
                         key={p.id}
                         className={`${rowBg} hover:bg-muted transition-colors`}
                         data-testid={`row-project-${p.id}`}
                       >
-                        <td className="px-4 py-3 font-medium max-w-[180px]">
+                        {/* Project name */}
+                        <td className="px-4 py-3 font-medium max-w-[160px]">
                           <div className="flex items-start gap-1.5">
                             <span className="line-clamp-2">{p.projectName}</span>
                             {isLive && (
@@ -580,20 +604,96 @@ export default function TransparencyAnalytics() {
                             )}
                           </div>
                         </td>
+
+                        {/* Dept */}
                         <td className="px-4 py-3 whitespace-nowrap">
                           <Badge variant="outline" className="text-xs">{p.department}</Badge>
                         </td>
+
+                        {/* Contractor */}
                         <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">{p.contractorName}</td>
-                        <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">{p.adminName}</td>
-                        <td className="px-4 py-3 whitespace-nowrap">{formatCurrency(p.estimatedBudget)}</td>
-                        <td className="px-4 py-3 whitespace-nowrap">{formatCurrency(p.finalCost)}</td>
-                        <td className="px-4 py-3 whitespace-nowrap"><InflationCell pct={p.inflationPct} /></td>
+
+                        {/* AI Estimate */}
+                        <td className="px-4 py-3 whitespace-nowrap" data-testid={`ai-estimate-${p.id}`}>
+                          {hasAiData ? (
+                            <span className="font-mono font-semibold text-primary">
+                              {formatCurrency(p.aiEstimatedCost)}
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground/40">—</span>
+                          )}
+                        </td>
+
+                        {/* Material Cost */}
+                        <td className="px-4 py-3 whitespace-nowrap" data-testid={`material-cost-${p.id}`}>
+                          {hasAiData ? (
+                            <span className="font-mono text-blue-600 dark:text-blue-400">
+                              {formatCurrency(p.materialCost)}
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground/40">—</span>
+                          )}
+                        </td>
+
+                        {/* Labour Cost */}
+                        <td className="px-4 py-3 whitespace-nowrap" data-testid={`labor-cost-${p.id}`}>
+                          {hasAiData ? (
+                            <span className="font-mono text-orange-600 dark:text-orange-400">
+                              {formatCurrency(p.laborCost)}
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground/40">—</span>
+                          )}
+                        </td>
+
+                        {/* Admin Budget */}
+                        <td className="px-4 py-3 whitespace-nowrap" data-testid={`admin-budget-${p.id}`}>
+                          {hasAiData ? (
+                            <span className="font-mono">{formatCurrency(p.adminBudget)}</span>
+                          ) : (
+                            <span className="font-mono">{formatCurrency(p.estimatedBudget)}</span>
+                          )}
+                        </td>
+
+                        {/* Contractor Bid / Final Cost */}
+                        <td className="px-4 py-3 whitespace-nowrap" data-testid={`final-cost-${p.id}`}>
+                          {formatCurrency(p.finalCost)}
+                        </td>
+
+                        {/* Inflation % */}
+                        <td className="px-4 py-3 whitespace-nowrap" data-testid={`inflation-pct-${p.id}`}>
+                          <InflationCell pct={displayInflation} />
+                        </td>
+
+                        {/* Inflation Status badge */}
+                        <td className="px-4 py-3 whitespace-nowrap" data-testid={`inflation-status-${p.id}`}>
+                          {hasAiData && p.inflationStatus ? (
+                            p.inflationStatus === "Under Investigation" ? (
+                              <Badge className="bg-red-100 text-red-800 border-red-200 dark:bg-red-500/15 dark:text-red-300 dark:border-red-500/30 gap-1 text-[10px]">
+                                <AlertTriangle className="w-3 h-3" /> Under Investigation
+                              </Badge>
+                            ) : (
+                              <Badge className="bg-green-100 text-green-800 border-green-200 dark:bg-green-500/15 dark:text-green-300 dark:border-green-500/30 gap-1 text-[10px]">
+                                <CheckCircle className="w-3 h-3" /> Normal
+                              </Badge>
+                            )
+                          ) : (
+                            <span className="text-muted-foreground/40">—</span>
+                          )}
+                        </td>
+
+                        {/* Dates */}
                         <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">{p.startDate}</td>
                         <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">{p.expectedCompletionDate}</td>
-                        <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">{p.actualCompletionDate ?? "—"}</td>
                         <td className="px-4 py-3 whitespace-nowrap"><DelayCell days={p.delayDays} /></td>
+
+                        {/* Overall status */}
                         <td className="px-4 py-3 whitespace-nowrap">
-                          <StatusBadge inflation={p.inflationPct} delay={p.delayDays} reportStatus={p.reportStatus} />
+                          <StatusBadge
+                            inflation={displayInflation}
+                            delay={p.delayDays}
+                            reportStatus={isUnderInvestigation ? "Under Investigation" : p.reportStatus}
+                          />
                         </td>
                       </tr>
                     );

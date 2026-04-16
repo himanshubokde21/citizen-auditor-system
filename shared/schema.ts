@@ -149,6 +149,13 @@ export type TransparencyProjectRow = TransparencyProject & {
   inflationPct: number | null;
   delayDays: number | null;
   reportStatus: string | null;
+  // AI-sourced budget fields (only present for live report-derived rows)
+  aiEstimatedCost: number | null;
+  materialCost: number | null;
+  laborCost: number | null;
+  storedInflationPct: number | null;
+  inflationStatus: string | null;
+  adminBudget: number | null;
 };
 
 export type ContractorStats = {
