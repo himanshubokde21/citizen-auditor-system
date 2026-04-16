@@ -141,6 +141,7 @@ export type TransparencyProjectRow = TransparencyProject & {
   adminName: string;
   inflationPct: number | null;
   delayDays: number | null;
+  reportStatus: string | null;
 };
 
 export type ContractorStats = {

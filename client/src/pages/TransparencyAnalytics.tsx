@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   BarChart2, TrendingUp, Clock, Users, Building2,
   AlertTriangle, CheckCircle, AlertCircle, RefreshCw, Wifi,
+  Flag, XCircle,
 } from "lucide-react";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, ReferenceLine,
@@ -19,7 +20,7 @@ const POLL_MS = 30_000;
 
 function formatCurrency(n: number | null | undefined) {
   if (n == null) return "—";
-  return `$${n.toLocaleString("en-IN")}`;
+  return `₹${n.toLocaleString("en-IN")}`;
 }
 function formatPct(n: number | null | undefined) {
   if (n == null) return "—";
@@ -31,8 +32,14 @@ function formatDays(n: number | null | undefined) {
   return `${n > 0 ? "+" : ""}${n}d`;
 }
 
-type IndicatorLevel = "green" | "yellow" | "red" | "neutral";
-function getIndicator(inflationPct: number | null, delayDays: number | null): IndicatorLevel {
+type IndicatorLevel = "green" | "yellow" | "red" | "neutral" | "flagged" | "cancelled";
+function getIndicator(
+  inflationPct: number | null,
+  delayDays: number | null,
+  reportStatus?: string | null,
+): IndicatorLevel {
+  if (reportStatus === "Under Investigation") return "flagged";
+  if (reportStatus === "Cancelled") return "cancelled";
   if (inflationPct == null && delayDays == null) return "neutral";
   const inflation = inflationPct ?? 0;
   const delay = delayDays ?? 0;
@@ -41,7 +48,25 @@ function getIndicator(inflationPct: number | null, delayDays: number | null): In
   return "green";
 }
 
-function StatusBadge({ inflation, delay }: { inflation: number | null; delay: number | null }) {
+function StatusBadge({
+  inflation, delay, reportStatus,
+}: {
+  inflation: number | null; delay: number | null; reportStatus?: string | null;
+}) {
+  if (reportStatus === "Under Investigation") {
+    return (
+      <Badge className="bg-orange-100 text-orange-800 border-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/30 gap-1">
+        <Flag className="w-3 h-3" /> Under Investigation
+      </Badge>
+    );
+  }
+  if (reportStatus === "Cancelled") {
+    return (
+      <Badge className="bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-500/15 dark:text-slate-300 dark:border-slate-500/30 gap-1">
+        <XCircle className="w-3 h-3" /> Cancelled
+      </Badge>
+    );
+  }
   const level = getIndicator(inflation, delay);
   if (level === "neutral")
     return <Badge variant="outline" className="text-muted-foreground">In Progress</Badge>;
@@ -160,12 +185,17 @@ export default function TransparencyAnalytics() {
     const completed = projects.filter(p => p.actualCompletionDate);
     const withInflation = completed.filter(p => p.inflationPct != null);
     const withDelay = completed.filter(p => p.delayDays != null);
-    const inProgress = projects.filter(p => !p.actualCompletionDate);
-    const highRisk = projects.filter(p => getIndicator(p.inflationPct, p.delayDays) === "red");
+    const inProgress = projects.filter(p => !p.actualCompletionDate && p.reportStatus !== "Cancelled");
+    const underInvestigation = projects.filter(p => p.reportStatus === "Under Investigation");
+    const highRisk = projects.filter(p =>
+      getIndicator(p.inflationPct, p.delayDays, p.reportStatus) === "red" ||
+      getIndicator(p.inflationPct, p.delayDays, p.reportStatus) === "flagged"
+    );
     return {
       total: projects.length,
       completed: completed.length,
       inProgress: inProgress.length,
+      underInvestigation: underInvestigation.length,
       highRisk: highRisk.length,
       avgInflation: withInflation.length
         ? withInflation.reduce((s, p) => s + p.inflationPct!, 0) / withInflation.length
@@ -232,9 +262,9 @@ export default function TransparencyAnalytics() {
       </div>
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
         {loadingProjects ? (
-          Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-24 rounded-lg" />)
+          Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-24 rounded-lg" />)
         ) : summary ? (
           <>
             <Card>
@@ -271,10 +301,24 @@ export default function TransparencyAnalytics() {
                 <p className="text-xs text-muted-foreground mt-1">budget overrun</p>
               </CardContent>
             </Card>
-            <Card>
+            <Card className="border-l-4 border-l-orange-400">
               <CardContent className="p-4">
                 <p className="text-sm text-muted-foreground flex items-center gap-1">
-                  <Clock className="w-4 h-4" /> High Risk
+                  <Flag className="w-4 h-4 text-orange-500" /> Under Investigation
+                </p>
+                <p
+                  className={`text-3xl font-bold mt-1 ${summary.underInvestigation > 0 ? "text-orange-600" : "text-muted-foreground"}`}
+                  data-testid="stat-under-investigation"
+                >
+                  {summary.underInvestigation}
+                </p>
+                <p className="text-xs text-muted-foreground mt-1">flagged by citizens</p>
+              </CardContent>
+            </Card>
+            <Card className="border-l-4 border-l-red-400">
+              <CardContent className="p-4">
+                <p className="text-sm text-muted-foreground flex items-center gap-1">
+                  <AlertTriangle className="w-4 h-4 text-red-500" /> High Risk
                 </p>
                 <p
                   className={`text-3xl font-bold mt-1 ${summary.highRisk > 0 ? "text-red-600" : "text-green-600"}`}
@@ -282,7 +326,7 @@ export default function TransparencyAnalytics() {
                 >
                   {summary.highRisk}
                 </p>
-                <p className="text-xs text-muted-foreground mt-1">projects flagged</p>
+                <p className="text-xs text-muted-foreground mt-1">inflation &gt;30% or flagged</p>
               </CardContent>
             </Card>
           </>
@@ -508,9 +552,13 @@ export default function TransparencyAnalytics() {
                   </tr>
                 ) : (
                   filtered.map(p => {
-                    const indicator = getIndicator(p.inflationPct, p.delayDays);
+                    const indicator = getIndicator(p.inflationPct, p.delayDays, p.reportStatus);
                     const rowBg =
-                      indicator === "red"
+                      p.reportStatus === "Under Investigation"
+                        ? "bg-orange-50 dark:bg-orange-500/10"
+                        : p.reportStatus === "Cancelled"
+                        ? "bg-slate-50 dark:bg-slate-500/10 opacity-70"
+                        : indicator === "red"
                         ? "bg-red-50 dark:bg-red-500/10"
                         : indicator === "yellow"
                         ? "bg-yellow-50 dark:bg-yellow-500/10"
@@ -545,7 +593,7 @@ export default function TransparencyAnalytics() {
                         <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">{p.actualCompletionDate ?? "—"}</td>
                         <td className="px-4 py-3 whitespace-nowrap"><DelayCell days={p.delayDays} /></td>
                         <td className="px-4 py-3 whitespace-nowrap">
-                          <StatusBadge inflation={p.inflationPct} delay={p.delayDays} />
+                          <StatusBadge inflation={p.inflationPct} delay={p.delayDays} reportStatus={p.reportStatus} />
                         </td>
                       </tr>
                     );

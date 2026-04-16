@@ -312,6 +312,7 @@ export class DatabaseStorage implements IStorage {
       startDate: string; expectedCompletionDate: string;
       actualCompletionDate: string | null;
       contractorName: string; adminName: string;
+      reportStatus?: string | null;
     }
   ): TransparencyProjectRow {
     const inflationPct = r.finalCost != null
@@ -323,7 +324,7 @@ export class DatabaseStorage implements IStorage {
           / (1000 * 60 * 60 * 24)
         )
       : null;
-    return { ...r, inflationPct, delayDays };
+    return { ...r, inflationPct, delayDays, reportStatus: r.reportStatus ?? null };
   }
 
   async getTransparencyProjects(): Promise<TransparencyProjectRow[]> {
@@ -375,6 +376,7 @@ export class DatabaseStorage implements IStorage {
     const REAL_PROJECT_STATUSES = [
       "Budget Allocated", "Contractor Selected", "Work Started",
       "Work Completed", "Feedback Submitted",
+      "Under Investigation", "Cancelled",
     ];
 
     const contractorAlias = alias(users, "rpt_contractor");
@@ -420,10 +422,11 @@ export class DatabaseStorage implements IStorage {
     };
 
     const COMPLETED = new Set(["Work Completed", "Feedback Submitted"]);
+    const REAL_SET = new Set(REAL_PROJECT_STATUSES);
 
     // Use offset IDs (10000+) to avoid clash with static projects
     const reportResult: TransparencyProjectRow[] = reportRows
-      .filter(r => REAL_PROJECT_STATUSES.includes(r.status))
+      .filter(r => REAL_SET.has(r.status))
       .map(r => {
         const startDate = this.toDateStr(r.timestamp);
         const durationDays = this.parseDurationDays(r.duration);
@@ -445,6 +448,7 @@ export class DatabaseStorage implements IStorage {
           actualCompletionDate,
           contractorName,
           adminName: "City Administration",
+          reportStatus: r.status,
         });
       });
 
