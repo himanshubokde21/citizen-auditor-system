@@ -381,7 +381,7 @@ export function ReportCard({
           <div className="mt-4 grid grid-cols-2 gap-3">
             <div className="bg-primary/5 p-2.5 rounded-lg border border-primary/10 group-hover:bg-primary/10 transition-colors">
               <span className="text-[10px] text-primary/60 block font-bold uppercase tracking-tighter">Allocated Budget</span>
-              <span className="font-mono font-bold text-lg text-primary">${report.budget.toLocaleString("en-IN")}</span>
+              <span className="font-mono font-bold text-lg text-primary">₹{report.budget.toLocaleString("en-IN")}</span>
             </div>
             <div className="bg-muted p-2.5 rounded-lg border border-border">
               <span className="text-[10px] text-muted-foreground block font-bold uppercase tracking-tighter">Target Timeline</span>

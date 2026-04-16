@@ -1,6 +1,6 @@
 import { useAvailableContracts, useSubmitBid, useMyBids } from "@/hooks/use-reports";
 import { useAuth } from "@/hooks/use-auth";
-import { Loader2, Briefcase, MapPin, DollarSign, Clock, CheckCircle2, Hourglass, Gavel, AlertCircle } from "lucide-react";
+import { Loader2, Briefcase, MapPin, IndianRupee, Clock, CheckCircle2, Hourglass, Gavel, AlertCircle } from "lucide-react";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -79,7 +79,7 @@ function BidDialog({
               <div className="grid grid-cols-2 gap-3 text-sm">
                 <div>
                   <span className="text-xs text-muted-foreground font-semibold uppercase tracking-wider">Your Bid</span>
-                  <p className="font-mono font-bold text-primary text-lg">${existingBid.bidAmount.toLocaleString("en-IN")}</p>
+                  <p className="font-mono font-bold text-primary text-lg">₹{existingBid.bidAmount.toLocaleString("en-IN")}</p>
                 </div>
                 <div>
                   <span className="text-xs text-muted-foreground font-semibold uppercase tracking-wider">Timeline</span>
@@ -109,7 +109,7 @@ function BidDialog({
           <DialogDescription>
             {contract.complaintType} · {contract.area}
             <br />
-            Admin budget: <span className="font-mono font-bold text-primary">${contract.budget?.toLocaleString()}</span>
+            Admin budget: <span className="font-mono font-bold text-primary">₹{contract.budget?.toLocaleString("en-IN")}</span>
             {contract.duration && <> · Target: <span className="font-mono">{contract.duration}</span></>}
           </DialogDescription>
         </DialogHeader>
@@ -117,10 +117,10 @@ function BidDialog({
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 py-2">
           <div className="space-y-1.5">
             <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              Your Bid Amount ($) <span className="text-red-500">*</span>
+              Your Bid Amount (₹) <span className="text-red-500">*</span>
             </Label>
             <div className="relative">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">$</span>
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">₹</span>
               <Input
                 type="number"
                 className="pl-7 font-mono"
@@ -254,10 +254,10 @@ export default function ContractMarketplace() {
                   <div className="grid grid-cols-2 gap-3 pt-1">
                     <div className="bg-green-50 p-2.5 rounded-lg border border-green-100">
                       <span className="text-xs text-green-700 flex items-center gap-1 font-semibold">
-                        <DollarSign className="w-3 h-3" /> Admin Budget
+                        <IndianRupee className="w-3 h-3" /> Admin Budget
                       </span>
                       <span className="font-mono font-bold block mt-1 text-green-800">
-                        ${contract.budget?.toLocaleString() || "TBD"}
+                        ₹{contract.budget?.toLocaleString("en-IN") || "TBD"}
                       </span>
                     </div>
                     <div className="bg-blue-50 p-2.5 rounded-lg border border-blue-100">
@@ -291,7 +291,7 @@ export default function ContractMarketplace() {
                       myBid.status === "rejected" ? "bg-red-50 border-red-200 text-red-700" :
                       "bg-amber-50 border-amber-200 text-amber-700"
                     }`}>
-                      Your bid: ${myBid.bidAmount.toLocaleString()} · {myBid.completionTime}
+                      Your bid: ₹{myBid.bidAmount.toLocaleString("en-IN")} · {myBid.completionTime}
                     </div>
                   )}
                 </CardContent>

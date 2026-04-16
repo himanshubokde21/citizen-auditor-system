@@ -1,6 +1,6 @@
 import { useReports, useBlockchainVerification, useMyBids, useFlagCounts } from "@/hooks/use-reports";
 import { BlockchainVisualizer } from "@/components/BlockchainVisualizer";
-import { Loader2, ShieldCheck, AlertTriangle, Gavel, DollarSign, Clock, ClipboardList, User } from "lucide-react";
+import { Loader2, ShieldCheck, AlertTriangle, Gavel, IndianRupee, Clock, ClipboardList, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
@@ -209,7 +209,7 @@ export default function PublicLedger() {
                   <td className="p-4 text-foreground/70">{report.area}</td>
                   <td className="p-4">
                     {report.budget ? (
-                      <span className="font-mono font-bold text-primary">${report.budget.toLocaleString()}</span>
+                      <span className="font-mono font-bold text-primary">₹{report.budget.toLocaleString("en-IN")}</span>
                     ) : (
                       <span className="text-muted-foreground/40 text-xs">—</span>
                     )}
@@ -280,7 +280,7 @@ export default function PublicLedger() {
                 <p className="text-xs text-muted-foreground mt-0.5">
                   <span className="font-mono text-primary">#{event.reportId}</span>
                   {" · "}{event.reportType} · {event.area}
-                  {event.amount && <span className="font-mono font-bold text-primary ml-2">${event.amount.toLocaleString()}</span>}
+                  {event.amount && <span className="font-mono font-bold text-primary ml-2">₹{event.amount.toLocaleString("en-IN")}</span>}
                 </p>
               </div>
             </div>
@@ -348,7 +348,7 @@ function ReportBidsTable({ report }: { report: Report }) {
           <Badge variant="outline" className={`${statusBadgeStyles[report.status] || "bg-gray-100"} border text-[11px] font-bold`}>
             {report.status}
           </Badge>
-          <span className="font-mono text-primary font-bold text-sm">${report.budget?.toLocaleString()}</span>
+          <span className="font-mono text-primary font-bold text-sm">₹{report.budget?.toLocaleString("en-IN")}</span>
         </div>
       </div>
 
@@ -363,7 +363,7 @@ function ReportBidsTable({ report }: { report: Report }) {
             {acceptedBid.contractorEmail && <p className="text-[10px] text-green-600 dark:text-green-400">{acceptedBid.contractorEmail}</p>}
           </div>
           <div className="flex items-center gap-3 text-[11px] font-semibold text-green-700 dark:text-green-400">
-            <span className="flex items-center gap-1"><DollarSign className="w-3 h-3" />${acceptedBid.bidAmount.toLocaleString()}</span>
+            <span className="flex items-center gap-1"><IndianRupee className="w-3 h-3" />₹{acceptedBid.bidAmount.toLocaleString("en-IN")}</span>
             <span className="flex items-center gap-1"><Clock className="w-3 h-3" />{acceptedBid.completionTime}</span>
           </div>
           {report.progressNote && (
@@ -409,7 +409,7 @@ function ReportBidsTable({ report }: { report: Report }) {
                   </div>
                 </td>
                 <td className="p-3">
-                  <span className="font-mono font-bold text-primary">${bid.bidAmount.toLocaleString()}</span>
+                  <span className="font-mono font-bold text-primary">₹{bid.bidAmount.toLocaleString("en-IN")}</span>
                   {report.budget && bid.bidAmount <= report.budget && (
                     <span className="text-[10px] text-green-600 block font-semibold">
                       {Math.round(((report.budget - bid.bidAmount) / report.budget) * 100)}% under budget

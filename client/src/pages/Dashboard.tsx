@@ -67,7 +67,7 @@ function ContractorBidsSection() {
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div>
                 <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">Your Bid</span>
-                <span className="font-mono font-bold text-base">${bid.bidAmount.toLocaleString()}</span>
+                <span className="font-mono font-bold text-base">₹{bid.bidAmount.toLocaleString("en-IN")}</span>
               </div>
               <div>
                 <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">Timeline</span>

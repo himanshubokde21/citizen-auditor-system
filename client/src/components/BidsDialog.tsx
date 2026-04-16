@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Report, BidWithContractor } from "@shared/schema";
 import { useReportBids, useAcceptBid } from "@/hooks/use-reports";
-import { Loader2, Gavel, User, DollarSign, Clock, CheckCircle2, XCircle, Hourglass } from "lucide-react";
+import { Loader2, Gavel, User, IndianRupee, Clock, CheckCircle2, XCircle, Hourglass } from "lucide-react";
 import { format } from "date-fns";
 
 const BID_STATUS_STYLES: Record<string, string> = {
@@ -46,7 +46,7 @@ export function BidsDialog({
           <DialogDescription>
             <span className="font-medium text-foreground/70">{report.area}</span>
             {" · "}
-            Budget: <span className="font-mono font-bold text-primary">${report.budget?.toLocaleString("en-IN")}</span>
+            Budget: <span className="font-mono font-bold text-primary">₹{report.budget?.toLocaleString("en-IN")}</span>
             {" · "}
             <span className="text-muted-foreground">{isContractorSelected ? "Contractor already selected" : `${pendingBids.length} pending bid${pendingBids.length !== 1 ? "s" : ""}`}</span>
           </DialogDescription>
@@ -105,10 +105,10 @@ export function BidsDialog({
                     <div className="grid grid-cols-2 gap-2 mt-1">
                       <div className="bg-primary/5 rounded-lg p-2 border border-primary/10">
                         <span className="text-[10px] text-primary/60 font-bold uppercase tracking-wider flex items-center gap-1">
-                          <DollarSign className="w-3 h-3" /> Bid Amount
+                          <IndianRupee className="w-3 h-3" /> Bid Amount
                         </span>
                         <span className="font-mono font-bold text-primary text-base block mt-0.5">
-                          ${bid.bidAmount.toLocaleString()}
+                          ₹{bid.bidAmount.toLocaleString("en-IN")}
                         </span>
                         {report.budget && bid.bidAmount <= report.budget && (
                           <span className="text-[10px] text-green-600 font-semibold">

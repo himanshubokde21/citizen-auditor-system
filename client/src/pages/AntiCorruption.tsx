@@ -154,7 +154,7 @@ export default function AntiCorruption() {
                       </div>
                       <p className="text-sm text-muted-foreground">{item.report.area} · {item.report.status}</p>
                       {item.report.budget && (
-                        <p className="text-xs font-mono text-primary">Budget: ${item.report.budget.toLocaleString()}</p>
+                        <p className="text-xs font-mono text-primary">Budget: ₹{item.report.budget.toLocaleString("en-IN")}</p>
                       )}
                     </div>
                     <div className="flex items-center gap-3">
@@ -200,7 +200,7 @@ export default function AntiCorruption() {
                   <p className="font-serif font-bold text-sm">{item.report.complaintType}</p>
                   <p className="text-xs text-muted-foreground">{item.report.area}</p>
                   {item.report.budget && (
-                    <p className="text-xs font-mono text-primary font-semibold">${item.report.budget.toLocaleString()}</p>
+                    <p className="text-xs font-mono text-primary font-semibold">₹{item.report.budget.toLocaleString("en-IN")}</p>
                   )}
                 </CardContent>
               </Card>
@@ -237,7 +237,7 @@ export default function AntiCorruption() {
                   <p className="font-serif font-bold text-sm">{item.report.complaintType}</p>
                   <p className="text-xs text-muted-foreground">{item.report.area} · {item.report.status}</p>
                   {item.report.budget && (
-                    <p className="text-xs font-mono text-primary font-semibold">${item.report.budget.toLocaleString()}</p>
+                    <p className="text-xs font-mono text-primary font-semibold">₹{item.report.budget.toLocaleString("en-IN")}</p>
                   )}
                 </CardContent>
               </Card>
