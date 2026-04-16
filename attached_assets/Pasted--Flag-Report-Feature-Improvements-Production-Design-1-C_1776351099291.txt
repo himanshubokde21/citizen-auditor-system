@@ -1,0 +1,107 @@
+## 🔧 Flag Report Feature — Improvements (Production Design)
+
+### 1. Contractor Restrictions
+
+* Remove **“Flag this report”** option from contractor dashboard
+* Only **citizens** can raise flags
+
+---
+
+### 2. Smart Flag Validation (Citizen Side)
+
+* When a citizen clicks **“Flag this report”**:
+
+  * System checks **inflation % using Transparency Analytics**
+  * If inflation > 10%:
+
+    * Flag is created
+    * Report status → **“Under Investigation”** (visible in public ledger)
+  * If ≤ 10%:
+
+    * Flag is not allowed / show warning
+
+---
+
+### 3. Citizen Flag Status Tracking
+
+Citizens can track their flags with statuses:
+
+* **Pending** → under admin review
+* **Approved** → flag is valid
+* **Dismissed** → flag is invalid
+
+---
+
+### 4. Admin Dashboard (New Module)
+
+* Create **“Flag Review” tab**
+* Admin can:
+
+  * View all flagged reports
+  * See inflation data + analytics
+  * Review flag justification
+
+---
+
+### 5. Admin Actions
+
+* **Approve Flag**:
+
+  * Report marked as **Flagged / Cancelled**
+  * Added to investigation queue
+* **Dismiss Flag**:
+
+  * Remove investigation status
+  * Report returns to normal
+
+---
+
+### 6. Public Ledger Updates
+
+* If flagged:
+
+  * Show **“Under Investigation” / Flagged”**
+* If dismissed:
+
+  * Remove investigation tag
+
+---
+
+### 7. Contractor Impact
+
+* If report is flagged & approved:
+
+  * Report is **cancelled**
+  * Reflect status in contractor dashboard
+* If dismissed:
+
+  * No impact
+
+---
+
+## ⚠️ Core Logic
+
+* Flag validation is **system-driven (inflation > 10%)**
+* Admin validates **flag correctness**, not report truth
+* Citizens remain **anonymous**
+
+---
+
+## 🚀 Final Behavior Flow
+
+```text
+Citizen flags → System validates inflation →
+If valid → mark “Under Investigation” →
+Admin reviews →
+Approve → Report Cancelled
+Dismiss → Investigation removed
+```
+
+---
+
+## 💡 Key Improvements
+
+* Prevents false/manual flag abuse
+* Ensures transparency using analytics
+* Clear role separation (Citizen → Flag, Admin → Validate)
+* Strong audit + governance system

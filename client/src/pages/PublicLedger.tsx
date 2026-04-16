@@ -17,6 +17,8 @@ const statusColors: Record<string, string> = {
   "Work Started": "bg-teal-100 text-teal-800 dark:bg-teal-500/15 dark:text-teal-300",
   "Work Completed": "bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-500/15 dark:text-fuchsia-300",
   "Feedback Submitted": "bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300",
+  "Under Investigation": "bg-orange-100 text-orange-800 dark:bg-orange-500/15 dark:text-orange-300",
+  "Cancelled": "bg-red-100 text-red-900 dark:bg-red-500/20 dark:text-red-300",
 };
 
 const bidStatusStyles: Record<string, string> = {

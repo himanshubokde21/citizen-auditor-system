@@ -60,10 +60,12 @@ export interface IStorage {
   seedTransparencyProjects(projects: InsertTransparencyProject[]): Promise<void>;
 
   // Whistleblower / Flags
-  flagReport(reportId: number, userId: string, category: string, reason: string): Promise<ReportFlag>;
+  flagReport(reportId: number, userId: string, category: string, reason: string): Promise<{ flag: ReportFlag; inflationPct: number | null; blocked: boolean; blockReason?: string }>;
   hasUserFlaggedReport(reportId: number, userId: string): Promise<boolean>;
   getFlagCountsAll(): Promise<Record<number, number>>;
   getAllFlagsWithReports(): Promise<{ flag: ReportFlag; report: Report }[]>;
+  approveFlag(flagId: number): Promise<void>;
+  dismissFlag(flagId: number): Promise<void>;
   getCorruptionStats(): Promise<CorruptionStats>;
 }
 
@@ -493,9 +495,36 @@ export class DatabaseStorage implements IStorage {
 
   // ---- Whistleblower Flags ----
 
-  async flagReport(reportId: number, userId: string, category: string, reason: string): Promise<ReportFlag> {
-    const [flag] = await db.insert(reportFlags).values({ reportId, userId, category, reason }).returning();
-    return flag;
+  async flagReport(reportId: number, userId: string, category: string, reason: string): Promise<{ flag: ReportFlag; inflationPct: number | null; blocked: boolean; blockReason?: string }> {
+    const report = await this.getReport(reportId);
+    if (!report) throw new Error("Report not found");
+
+    // Compute inflation if budget + accepted bid are available
+    let inflationPct: number | null = null;
+    if (report.budget) {
+      const [acceptedBid] = await db.select().from(bids)
+        .where(and(eq(bids.reportId, reportId), eq(bids.status, "accepted")));
+      if (acceptedBid) {
+        inflationPct = ((acceptedBid.bidAmount - report.budget) / report.budget) * 100;
+        // Block flag if inflation is 10% or less
+        if (inflationPct <= 10) {
+          return { flag: {} as ReportFlag, inflationPct, blocked: true, blockReason: `Budget inflation is only ${inflationPct.toFixed(1)}% — flags require >10% inflation to proceed.` };
+        }
+      }
+    }
+
+    const preFlagStatus = report.status;
+    const [flag] = await db.insert(reportFlags).values({
+      reportId, userId, category, reason,
+      status: "pending",
+      inflationPct,
+      preFlagStatus,
+    }).returning();
+
+    // Advance report to "Under Investigation"
+    await db.update(reports).set({ status: "Under Investigation" }).where(eq(reports.id, reportId));
+
+    return { flag, inflationPct, blocked: false };
   }
 
   async hasUserFlaggedReport(reportId: number, userId: string): Promise<boolean> {
@@ -522,6 +551,22 @@ export class DatabaseStorage implements IStorage {
       if (report) result.push({ flag, report });
     }
     return result;
+  }
+
+  async approveFlag(flagId: number): Promise<void> {
+    const [flag] = await db.select().from(reportFlags).where(eq(reportFlags.id, flagId));
+    if (!flag) throw new Error("Flag not found");
+    await db.update(reportFlags).set({ status: "approved" }).where(eq(reportFlags.id, flagId));
+    await db.update(reports).set({ status: "Cancelled" }).where(eq(reports.id, flag.reportId));
+  }
+
+  async dismissFlag(flagId: number): Promise<void> {
+    const [flag] = await db.select().from(reportFlags).where(eq(reportFlags.id, flagId));
+    if (!flag) throw new Error("Flag not found");
+    await db.update(reportFlags).set({ status: "dismissed" }).where(eq(reportFlags.id, flagId));
+    // Restore report to pre-flag status
+    const restoreStatus = flag.preFlagStatus ?? "Admin Verified";
+    await db.update(reports).set({ status: restoreStatus }).where(eq(reports.id, flag.reportId));
   }
 
   async getCorruptionStats(): Promise<CorruptionStats> {

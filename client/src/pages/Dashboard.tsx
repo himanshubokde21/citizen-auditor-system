@@ -1,15 +1,17 @@
 import { useCurrentUser } from "@/hooks/use-user-profile";
-import { useReports, useMyReports, useMyBids, useFlagCounts } from "@/hooks/use-reports";
+import { useReports, useMyReports, useMyBids, useFlagCounts, useAdminFlags } from "@/hooks/use-reports";
 import { ReportCard } from "@/components/ReportCard";
 import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
-import { Plus, Loader2, Filter, X, Gavel, Hourglass, CheckCircle2, AlertCircle } from "lucide-react";
+import { Plus, Loader2, Filter, X, Gavel, Hourglass, CheckCircle2, AlertCircle, Flag } from "lucide-react";
 import { AssignContractorDialog } from "@/components/AssignContractorDialog";
 import { useState, useMemo } from "react";
 import { Report } from "@shared/schema";
 import { AdminAnalytics } from "@/components/AdminAnalytics";
 import { AdminTranslationTable } from "@/components/AdminTranslationTable";
+import { FlagReviewTab } from "@/components/FlagReviewTab";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -93,6 +95,8 @@ export default function Dashboard() {
   const { data: allReports, isLoading: isAllLoading } = useReports();
   const { data: myReports, isLoading: isMyLoading } = useMyReports();
   const { data: flagCounts } = useFlagCounts();
+  const { data: adminFlags } = useAdminFlags();
+  const pendingFlagCount = (adminFlags ?? []).filter((r: any) => r.flag.status === "pending").length;
 
   const [selectedReport, setSelectedReport] = useState<Report | null>(null);
   const [showFilters, setShowFilters] = useState(false);
@@ -199,138 +203,185 @@ export default function Dashboard() {
       {/* Contractor: Bids section */}
       {role === "contractor" && <ContractorBidsSection />}
 
-      <div>
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
-          <h2 className="text-xl font-serif font-semibold">
-            {role === "admin" ? t("reports") :
-             role === "contractor" ? "My Active Contracts" :
-             t("activeItems")}
-          </h2>
+      {role === "admin" ? (
+        <Tabs defaultValue="reports">
+          <TabsList className="mb-4">
+            <TabsTrigger value="reports" data-testid="tab-reports">
+              {t("reports")}
+              {baseReports && (
+                <Badge variant="secondary" className="ml-2 text-[10px] px-1.5 py-0.5">{baseReports.length}</Badge>
+              )}
+            </TabsTrigger>
+            <TabsTrigger value="flags" data-testid="tab-flag-review">
+              <Flag className="w-3.5 h-3.5 mr-1.5" />
+              Flag Review
+              {pendingFlagCount > 0 && (
+                <Badge className="ml-2 text-[10px] px-1.5 py-0.5 bg-orange-500 text-white">{pendingFlagCount}</Badge>
+              )}
+            </TabsTrigger>
+          </TabsList>
 
-          {role === "admin" && (
-            <Button
-              variant={showFilters ? "default" : "outline"}
-              onClick={() => setShowFilters(!showFilters)}
-              className="gap-2"
-              size="sm"
-            >
-              <Filter className="w-4 h-4" />
-              {showFilters ? t("hideFilters") : t("showFilters")}
-            </Button>
+          {/* Reports tab */}
+          <TabsContent value="reports">
+            <div>
+              <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
+                <h2 className="text-xl font-serif font-semibold">{t("reports")}</h2>
+                <Button
+                  variant={showFilters ? "default" : "outline"}
+                  onClick={() => setShowFilters(!showFilters)}
+                  className="gap-2"
+                  size="sm"
+                >
+                  <Filter className="w-4 h-4" />
+                  {showFilters ? t("hideFilters") : t("showFilters")}
+                </Button>
+              </div>
+
+              {showFilters && (
+                <Card className="mb-6 border-primary/20 bg-primary/5">
+                  <CardHeader className="pb-3">
+                    <div className="flex justify-between items-center">
+                      <CardTitle className="text-base">{t("advancedFilters")}</CardTitle>
+                      <Button variant="ghost" size="sm" onClick={() => {
+                        setFilters({ category: 'all', severity: 'all', status: 'all', dateSort: 'recent', budgetMin: 0, budgetMax: 1000000 });
+                        setShowFilters(false);
+                      }}>
+                        <X className="w-4 h-4 mr-1" /> {t("clearAll")}
+                      </Button>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                      <div className="space-y-2">
+                        <label className="text-sm font-medium">{t("category")}</label>
+                        <Select value={filters.category} onValueChange={(v) => setFilters(f => ({ ...f, category: v }))}>
+                          <SelectTrigger className="bg-background"><SelectValue placeholder={t("allCategories")} /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">{t("allCategories")}</SelectItem>
+                            {categories.map(cat => <SelectItem key={cat} value={cat}>{cat}</SelectItem>)}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <label className="text-sm font-medium">{t("severity")}</label>
+                        <Select value={filters.severity} onValueChange={(v) => setFilters(f => ({ ...f, severity: v }))}>
+                          <SelectTrigger className="bg-background"><SelectValue placeholder={t("allSeverity")} /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">{t("allSeverity")}</SelectItem>
+                            <SelectItem value="high">{t("high")} ({">"}70)</SelectItem>
+                            <SelectItem value="medium">{t("medium")} (36-70)</SelectItem>
+                            <SelectItem value="low">{t("low")} ({"≤"}35)</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <label className="text-sm font-medium">{t("status")}</label>
+                        <Select value={filters.status} onValueChange={(v) => setFilters(f => ({ ...f, status: v }))}>
+                          <SelectTrigger className="bg-background"><SelectValue placeholder={t("allStatus")} /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">{t("allStatus")}</SelectItem>
+                            {statuses.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <label className="text-sm font-medium">{t("sortByDate")}</label>
+                        <Select value={filters.dateSort} onValueChange={(v) => setFilters(f => ({ ...f, dateSort: v }))}>
+                          <SelectTrigger className="bg-background"><SelectValue placeholder={t("recentFirst")} /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="recent">{t("recentFirst")}</SelectItem>
+                            <SelectItem value="old">{t("oldestFirst")}</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <label className="text-sm font-medium">{t("minBudget")}</label>
+                        <input type="number" value={filters.budgetMin}
+                          onChange={(e) => setFilters(f => ({ ...f, budgetMin: Number(e.target.value) }))}
+                          placeholder="0" className="w-full px-3 py-2 border border-input rounded-md text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20" />
+                      </div>
+                      <div className="space-y-2">
+                        <label className="text-sm font-medium">{t("maxBudget")}</label>
+                        <input type="number" value={filters.budgetMax}
+                          onChange={(e) => setFilters(f => ({ ...f, budgetMax: Number(e.target.value) }))}
+                          placeholder="1000000" className="w-full px-3 py-2 border border-input rounded-md text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20" />
+                      </div>
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-4">
+                      {t("showing")} <span className="font-semibold">{reports?.length || 0}</span> {t("of")} <span className="font-semibold">{baseReports?.length || 0}</span> {t("reportsCount")}
+                    </p>
+                  </CardContent>
+                </Card>
+              )}
+
+              {reports?.length === 0 ? (
+                <div className="text-center py-12 bg-muted rounded-xl border-2 border-dashed">
+                  <p className="text-muted-foreground">{t("noReportsFound")}</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                  {reports?.map((report: Report) => (
+                    <ReportCard
+                      key={report.id}
+                      report={report}
+                      userRole={role}
+                      onAssignClick={() => setSelectedReport(report)}
+                      flagCount={(flagCounts as Record<string, number>)?.[report.id] || 0}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          </TabsContent>
+
+          {/* Flag Review tab */}
+          <TabsContent value="flags">
+            <FlagReviewTab />
+          </TabsContent>
+        </Tabs>
+      ) : (
+        <div>
+          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
+            <h2 className="text-xl font-serif font-semibold">
+              {role === "contractor" ? "My Active Contracts" : t("activeItems")}
+            </h2>
+          </div>
+
+          {reports?.length === 0 ? (
+            <div className="text-center py-12 bg-muted rounded-xl border-2 border-dashed">
+              <p className="text-muted-foreground">
+                {role === "contractor"
+                  ? "No active contracts yet. Go to the marketplace to find and bid on available contracts."
+                  : t("noReportsFound")}
+              </p>
+              {role === "citizen" && (
+                <Link href="/create-report" className="text-primary font-medium hover:underline mt-2 inline-block">
+                  {t("submitFirstReport")}
+                </Link>
+              )}
+              {role === "contractor" && (
+                <Link href="/contracts">
+                  <Button variant="outline" className="mt-3 gap-2">
+                    <Gavel className="w-4 h-4" /> Browse Contracts
+                  </Button>
+                </Link>
+              )}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+              {reports?.map((report: Report) => (
+                <ReportCard
+                  key={report.id}
+                  report={report}
+                  userRole={role}
+                  onAssignClick={() => setSelectedReport(report)}
+                  flagCount={(flagCounts as Record<string, number>)?.[report.id] || 0}
+                />
+              ))}
+            </div>
           )}
         </div>
-
-        {role === "admin" && showFilters && (
-          <Card className="mb-6 border-primary/20 bg-primary/5">
-            <CardHeader className="pb-3">
-              <div className="flex justify-between items-center">
-                <CardTitle className="text-base">{t("advancedFilters")}</CardTitle>
-                <Button variant="ghost" size="sm" onClick={() => {
-                  setFilters({ category: 'all', severity: 'all', status: 'all', dateSort: 'recent', budgetMin: 0, budgetMax: 1000000 });
-                  setShowFilters(false);
-                }}>
-                  <X className="w-4 h-4 mr-1" /> {t("clearAll")}
-                </Button>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">{t("category")}</label>
-                  <Select value={filters.category} onValueChange={(v) => setFilters(f => ({ ...f, category: v }))}>
-                    <SelectTrigger className="bg-background"><SelectValue placeholder={t("allCategories")} /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">{t("allCategories")}</SelectItem>
-                      {categories.map(cat => <SelectItem key={cat} value={cat}>{cat}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">{t("severity")}</label>
-                  <Select value={filters.severity} onValueChange={(v) => setFilters(f => ({ ...f, severity: v }))}>
-                    <SelectTrigger className="bg-background"><SelectValue placeholder={t("allSeverity")} /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">{t("allSeverity")}</SelectItem>
-                      <SelectItem value="high">{t("high")} ({">"}70)</SelectItem>
-                      <SelectItem value="medium">{t("medium")} (36-70)</SelectItem>
-                      <SelectItem value="low">{t("low")} ({"≤"}35)</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">{t("status")}</label>
-                  <Select value={filters.status} onValueChange={(v) => setFilters(f => ({ ...f, status: v }))}>
-                    <SelectTrigger className="bg-background"><SelectValue placeholder={t("allStatus")} /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">{t("allStatus")}</SelectItem>
-                      {statuses.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">{t("sortByDate")}</label>
-                  <Select value={filters.dateSort} onValueChange={(v) => setFilters(f => ({ ...f, dateSort: v }))}>
-                    <SelectTrigger className="bg-background"><SelectValue placeholder={t("recentFirst")} /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="recent">{t("recentFirst")}</SelectItem>
-                      <SelectItem value="old">{t("oldestFirst")}</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">{t("minBudget")}</label>
-                  <input type="number" value={filters.budgetMin}
-                    onChange={(e) => setFilters(f => ({ ...f, budgetMin: Number(e.target.value) }))}
-                    placeholder="0" className="w-full px-3 py-2 border border-input rounded-md text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20" />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">{t("maxBudget")}</label>
-                  <input type="number" value={filters.budgetMax}
-                    onChange={(e) => setFilters(f => ({ ...f, budgetMax: Number(e.target.value) }))}
-                    placeholder="1000000" className="w-full px-3 py-2 border border-input rounded-md text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20" />
-                </div>
-              </div>
-              <p className="text-xs text-muted-foreground mt-4">
-                {t("showing")} <span className="font-semibold">{reports?.length || 0}</span> {t("of")} <span className="font-semibold">{baseReports?.length || 0}</span> {t("reportsCount")}
-              </p>
-            </CardContent>
-          </Card>
-        )}
-
-        {reports?.length === 0 ? (
-          <div className="text-center py-12 bg-muted rounded-xl border-2 border-dashed">
-            <p className="text-muted-foreground">
-              {role === "contractor"
-                ? "No active contracts yet. Go to the marketplace to find and bid on available contracts."
-                : t("noReportsFound")}
-            </p>
-            {role === "citizen" && (
-              <Link href="/create-report" className="text-primary font-medium hover:underline mt-2 inline-block">
-                {t("submitFirstReport")}
-              </Link>
-            )}
-            {role === "contractor" && (
-              <Link href="/contracts">
-                <Button variant="outline" className="mt-3 gap-2">
-                  <Gavel className="w-4 h-4" /> Browse Contracts
-                </Button>
-              </Link>
-            )}
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-            {reports?.map((report: Report) => (
-              <ReportCard
-                key={report.id}
-                report={report}
-                userRole={role}
-                onAssignClick={() => setSelectedReport(report)}
-                flagCount={(flagCounts as Record<string, number>)?.[report.id] || 0}
-              />
-            ))}
-          </div>
-        )}
-      </div>
+      )}
 
       <AssignContractorDialog
         report={selectedReport}

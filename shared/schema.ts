@@ -180,12 +180,18 @@ export const FLAG_CATEGORY_LABELS: Record<FlagCategory, string> = {
   other:                 "Other",
 };
 
+export const FLAG_STATUSES = ["pending", "approved", "dismissed"] as const;
+export type FlagStatus = typeof FLAG_STATUSES[number];
+
 export const reportFlags = pgTable("report_flags", {
   id: serial("id").primaryKey(),
   reportId: integer("report_id").notNull().references(() => reports.id, { onDelete: "cascade" }),
   userId: text("user_id").notNull().references(() => users.id),
   category: text("category").notNull(),
   reason: text("reason").notNull(),
+  status: text("status").notNull().default("pending"),
+  inflationPct: doublePrecision("inflation_pct"),
+  preFlagStatus: text("pre_flag_status"),
   timestamp: timestamp("timestamp").defaultNow().notNull(),
 });
 

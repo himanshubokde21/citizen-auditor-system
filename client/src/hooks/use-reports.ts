@@ -332,6 +332,10 @@ export function useFlagReport() {
     mutationFn: async ({ reportId, category, reason }: { reportId: number; category: string; reason: string }) => {
       const res = await apiRequest("POST", `/api/reports/${reportId}/flag`, { category, reason });
       if (res.status === 409) throw new Error("already_flagged");
+      if (res.status === 422) {
+        const err = await res.json();
+        throw new Error(err.message || "inflation_too_low");
+      }
       if (!res.ok) {
         const err = await res.json();
         throw new Error(err.message || "Failed to flag");
@@ -341,18 +345,68 @@ export function useFlagReport() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/flags/counts"] });
       queryClient.invalidateQueries({ queryKey: ["/api/admin/corruption-stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/reports"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/flags"] });
       toast({
-        title: "Report Flagged",
-        description: "Your whistleblow has been recorded. Authorities have been notified.",
+        title: "Report Flagged — Under Investigation",
+        description: "Flag recorded. The report is now Under Investigation pending admin review.",
       });
     },
     onError: (err) => {
       if (err.message === "already_flagged") {
         toast({ title: "Already Flagged", description: "You have already flagged this report.", variant: "destructive" });
       } else {
-        toast({ title: "Error", description: err.message, variant: "destructive" });
+        toast({ title: "Flag Blocked", description: err.message, variant: "destructive" });
       }
     },
+  });
+}
+
+export function useAdminFlags() {
+  return useQuery<{ flag: any; report: any }[]>({
+    queryKey: ["/api/admin/flags"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/flags", { credentials: "include" });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    refetchInterval: 15_000,
+  });
+}
+
+export function useApproveFlag() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  return useMutation({
+    mutationFn: async (flagId: number) => {
+      const res = await apiRequest("POST", `/api/admin/flags/${flagId}/approve`, {});
+      if (!res.ok) throw new Error("Failed to approve");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/flags"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/reports"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/flags/counts"] });
+      toast({ title: "Flag Approved", description: "Report has been cancelled and added to investigation queue." });
+    },
+    onError: () => toast({ title: "Error", description: "Failed to approve flag.", variant: "destructive" }),
+  });
+}
+
+export function useDismissFlag() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  return useMutation({
+    mutationFn: async (flagId: number) => {
+      const res = await apiRequest("POST", `/api/admin/flags/${flagId}/dismiss`, {});
+      if (!res.ok) throw new Error("Failed to dismiss");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/flags"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/reports"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/flags/counts"] });
+      toast({ title: "Flag Dismissed", description: "Flag dismissed. Report restored to previous status." });
+    },
+    onError: () => toast({ title: "Error", description: "Failed to dismiss flag.", variant: "destructive" }),
   });
 }
 

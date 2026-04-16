@@ -390,12 +390,18 @@ export async function registerRoutes(
 
   // ─── Whistleblower / Flags ───────────────────────────────────────────────────
 
-  // Any authenticated user can flag a report (once per report per user)
+  // Citizens only can flag a report (once per report per user) — inflation-gated
   app.post("/api/reports/:id/flag", isAuthenticated, async (req: any, res) => {
     try {
       const reportId = Number(req.params.id);
       const userId = req.user.claims.sub;
       const { category, reason } = req.body;
+
+      // Enforce citizen-only role
+      const profile = await storage.getUserProfile(userId);
+      if (profile?.role !== "citizen") {
+        return res.status(403).json({ message: "Only citizens can raise flags" });
+      }
 
       if (!category || !reason) {
         return res.status(400).json({ message: "Category and reason are required" });
@@ -409,13 +415,15 @@ export async function registerRoutes(
         return res.status(409).json({ message: "You have already flagged this report" });
       }
 
-      const report = await storage.getReport(reportId);
-      if (!report) return res.status(404).json({ message: "Report not found" });
+      const result = await storage.flagReport(reportId, userId, category, reason.trim());
 
-      const flag = await storage.flagReport(reportId, userId, category, reason.trim());
-      res.status(201).json(flag);
-    } catch {
-      res.status(500).json({ message: "Failed to submit flag" });
+      if (result.blocked) {
+        return res.status(422).json({ message: result.blockReason, inflationPct: result.inflationPct });
+      }
+
+      res.status(201).json(result.flag);
+    } catch (err: any) {
+      res.status(500).json({ message: err?.message || "Failed to submit flag" });
     }
   });
 
@@ -430,6 +438,46 @@ export async function registerRoutes(
   // All flag counts (any authenticated user — citizens need this to see alert count)
   app.get("/api/flags/counts", isAuthenticated, async (_req, res) => {
     res.json(await storage.getFlagCountsAll());
+  });
+
+  // Admin-only: all flags with their associated reports
+  app.get("/api/admin/flags", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const profile = await storage.getUserProfile(userId);
+      if (profile?.role !== "admin") {
+        return res.status(403).json({ message: "Admin only" });
+      }
+      res.json(await storage.getAllFlagsWithReports());
+    } catch {
+      res.status(500).json({ message: "Failed to fetch flags" });
+    }
+  });
+
+  // Admin-only: approve a flag (mark report as Cancelled)
+  app.post("/api/admin/flags/:id/approve", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const profile = await storage.getUserProfile(userId);
+      if (profile?.role !== "admin") return res.status(403).json({ message: "Admin only" });
+      await storage.approveFlag(Number(req.params.id));
+      res.json({ success: true });
+    } catch (err: any) {
+      res.status(500).json({ message: err?.message || "Failed to approve flag" });
+    }
+  });
+
+  // Admin-only: dismiss a flag (restore report status)
+  app.post("/api/admin/flags/:id/dismiss", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const profile = await storage.getUserProfile(userId);
+      if (profile?.role !== "admin") return res.status(403).json({ message: "Admin only" });
+      await storage.dismissFlag(Number(req.params.id));
+      res.json({ success: true });
+    } catch (err: any) {
+      res.status(500).json({ message: err?.message || "Failed to dismiss flag" });
+    }
   });
 
   // Admin-only: full corruption stats
