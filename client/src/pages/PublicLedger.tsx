@@ -265,7 +265,7 @@ export default function PublicLedger() {
               }`}>
                 {event.type === "bid_submitted" && <Gavel className="w-4 h-4" />}
                 {event.type === "contractor_assigned" && <ShieldCheck className="w-4 h-4" />}
-                {event.type === "budget_allocated" && <DollarSign className="w-4 h-4" />}
+                {event.type === "budget_allocated" && <IndianRupee className="w-4 h-4" />}
                 {event.type === "progress_update" && <ClipboardList className="w-4 h-4" />}
                 {event.type === "feedback" && <User className="w-4 h-4" />}
                 {event.type === "report_status" && <ShieldCheck className="w-4 h-4" />}
