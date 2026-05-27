@@ -46,7 +46,7 @@ async function buildAll() {
   const externals = allDeps.filter((dep) => !allowlist.includes(dep));
 
   await esbuild({
-    entryPoints: ["server/index.ts"],
+    entryPoints: ["backend/src/index.ts"],
     platform: "node",
     bundle: true,
     format: "cjs",

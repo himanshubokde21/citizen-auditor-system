@@ -1,0 +1,446 @@
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { api, buildUrl } from "@shared/routes";
+import { useToast } from "@/hooks/use-toast";
+import {
+  InsertReport,
+  UpdateReportStatusRequest,
+  AssignContractorRequest,
+  SubmitFeedbackRequest,
+  GenerateReportRequest,
+  Report
+} from "@shared/schema";
+import { apiRequest } from "@/lib/queryClient";
+
+// ─── Queries ─────────────────────────────────────────────────────────────────
+
+export function useReports() {
+  return useQuery<Report[]>({
+    queryKey: [api.reports.list.path],
+    queryFn: async () => {
+      const res = await fetch(api.reports.list.path, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch reports");
+      return res.json();
+    },
+  });
+}
+
+export function useMyReports() {
+  return useQuery<Report[]>({
+    queryKey: [api.reports.listMyReports.path],
+    queryFn: async () => {
+      const res = await fetch(api.reports.listMyReports.path, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch my reports");
+      return res.json();
+    },
+  });
+}
+
+export function useAvailableContracts() {
+  return useQuery<Report[]>({
+    queryKey: [api.reports.listAvailableContracts.path],
+    queryFn: async () => {
+      const res = await fetch(api.reports.listAvailableContracts.path, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch contracts");
+      return res.json();
+    },
+  });
+}
+
+export function useReport(id: number) {
+  return useQuery<Report | null>({
+    queryKey: [api.reports.get.path, id],
+    queryFn: async () => {
+      const url = buildUrl(api.reports.get.path, { id });
+      const res = await fetch(url, { credentials: "include" });
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error("Failed to fetch report");
+      return res.json();
+    },
+    enabled: !!id,
+  });
+}
+
+export function useBlockchainVerification() {
+  return useQuery({
+    queryKey: [api.reports.verifyBlockchain.path],
+    queryFn: async () => {
+      const res = await fetch(api.reports.verifyBlockchain.path, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to verify blockchain");
+      return res.json();
+    },
+  });
+}
+
+// Bids for a specific report (admin)
+export function useReportBids(reportId: number | null) {
+  return useQuery({
+    queryKey: [api.bids.listForReport.path, reportId],
+    queryFn: async () => {
+      if (!reportId) return [];
+      const url = buildUrl(api.bids.listForReport.path, { id: reportId });
+      const res = await fetch(url, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch bids");
+      return res.json();
+    },
+    enabled: !!reportId,
+  });
+}
+
+// Contractor's own bid on a specific contract
+export function useMyBidOnContract(reportId: number | null) {
+  return useQuery({
+    queryKey: ["/api/reports/:id/bids/mine", reportId],
+    queryFn: async () => {
+      if (!reportId) return null;
+      const res = await fetch(`/api/reports/${reportId}/bids/mine`, { credentials: "include" });
+      if (!res.ok) return null;
+      return res.json();
+    },
+    enabled: !!reportId,
+  });
+}
+
+// Contractor's all bids across all contracts
+export function useMyBids() {
+  return useQuery({
+    queryKey: [api.bids.myBids.path],
+    queryFn: async () => {
+      const res = await fetch(api.bids.myBids.path, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch bids");
+      return res.json();
+    },
+  });
+}
+
+// ─── Mutations ───────────────────────────────────────────────────────────────
+
+export function useCreateReport() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  return useMutation({
+    mutationFn: async (data: InsertReport) => {
+      const res = await fetch(api.reports.create.path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to create report");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.reports.list.path] });
+      queryClient.invalidateQueries({ queryKey: [api.reports.listMyReports.path] });
+      toast({ title: "Report Submitted", description: "Your report has been added to the blockchain." });
+    },
+    onError: (err) => {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    }
+  });
+}
+
+export function useGenerateAiReport() {
+  const { toast } = useToast();
+  return useMutation({
+    mutationFn: async (data: GenerateReportRequest) => {
+      const res = await fetch(api.reports.generateAi.path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: data.chatContext }),
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("AI Generation failed");
+      return res.json();
+    },
+    onError: (err) => {
+      toast({ title: "AI Error", description: err.message, variant: "destructive" });
+    }
+  });
+}
+
+export function useUpdateReportStatus() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  return useMutation({
+    mutationFn: async ({ id, status }: { id: number } & UpdateReportStatusRequest) => {
+      const url = buildUrl(api.reports.updateStatus.path, { id });
+      const res = await fetch(url, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to update status");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.reports.list.path] });
+      queryClient.invalidateQueries({ queryKey: [api.reports.listAvailableContracts.path] });
+      queryClient.invalidateQueries({ queryKey: [api.reports.listMyReports.path] });
+      toast({ title: "Status Updated", description: "The report status has been updated." });
+    },
+  });
+}
+
+export function useAssignContractor() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  return useMutation({
+    mutationFn: async ({ id, ...data }: { id: number } & AssignContractorRequest) => {
+      const url = buildUrl(api.reports.assignContractor.path, { id });
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to assign contractor");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.reports.list.path] });
+      queryClient.invalidateQueries({ queryKey: [api.reports.listAvailableContracts.path] });
+      queryClient.invalidateQueries({ queryKey: [api.reports.listMyReports.path] });
+      toast({ title: "Contract Published", description: "Contract is now open for contractor bids." });
+    },
+  });
+}
+
+export function useSubmitFeedback() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  return useMutation({
+    mutationFn: async ({ id, ...data }: { id: number } & SubmitFeedbackRequest) => {
+      const url = buildUrl(api.reports.submitFeedback.path, { id });
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to submit feedback");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.reports.listMyReports.path] });
+      toast({ title: "Feedback Submitted", description: "Thank you for rating the work." });
+    },
+  });
+}
+
+export function useSubmitBid() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  return useMutation({
+    mutationFn: async ({ reportId, bidAmount, completionTime, notes }: {
+      reportId: number;
+      bidAmount: number;
+      completionTime: string;
+      notes?: string;
+    }) => {
+      const res = await apiRequest("POST", `/api/reports/${reportId}/bids`, { bidAmount, completionTime, notes });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.message || "Failed to submit bid");
+      }
+      return res.json();
+    },
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: [api.reports.listAvailableContracts.path] });
+      queryClient.invalidateQueries({ queryKey: ["/api/reports/:id/bids/mine", variables.reportId] });
+      queryClient.invalidateQueries({ queryKey: [api.bids.myBids.path] });
+      toast({ title: "Bid Submitted", description: "Your bid has been recorded on the blockchain ledger." });
+    },
+    onError: (err) => {
+      toast({ title: "Bid Failed", description: err.message, variant: "destructive" });
+    }
+  });
+}
+
+export function useAcceptBid() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  return useMutation({
+    mutationFn: async ({ bidId }: { bidId: number }) => {
+      const res = await apiRequest("POST", `/api/bids/${bidId}/accept`);
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.message || "Failed to accept bid");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.reports.list.path] });
+      queryClient.invalidateQueries({ queryKey: [api.reports.listAvailableContracts.path] });
+      queryClient.invalidateQueries({ queryKey: [api.bids.listForReport.path] });
+      toast({ title: "Contractor Assigned", description: "Bid accepted. Contractor has been notified." });
+    },
+    onError: (err) => {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    }
+  });
+}
+
+export type TextTranslationResult = {
+  originalText: string;
+  language: string;
+  languageName: string;
+  translatedText: string;
+  alreadyEnglish: boolean;
+  translationStatus?: "ok" | "pending";
+};
+
+export function useTranslateText() {
+  return useMutation({
+    mutationFn: async (text: string): Promise<TextTranslationResult> => {
+      const res = await fetch("/api/reports/translate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text }),
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Translation failed");
+      return res.json();
+    },
+  });
+}
+
+// ─── Corruption / Flags ──────────────────────────────────────────────────────
+
+export function useFlagCounts() {
+  return useQuery<Record<string, number>>({
+    queryKey: ["/api/flags/counts"],
+    queryFn: async () => {
+      const res = await fetch("/api/flags/counts", { credentials: "include" });
+      if (!res.ok) return {};
+      return res.json();
+    },
+  });
+}
+
+export function useFlagReport() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  return useMutation({
+    mutationFn: async ({ reportId, category, reason }: { reportId: number; category: string; reason: string }) => {
+      const res = await apiRequest("POST", `/api/reports/${reportId}/flag`, { category, reason });
+      if (res.status === 409) throw new Error("already_flagged");
+      if (res.status === 422) {
+        const err = await res.json();
+        throw new Error(err.message || "inflation_too_low");
+      }
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.message || "Failed to flag");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/flags/counts"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/corruption-stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/reports"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/flags"] });
+      toast({
+        title: "Report Flagged — Under Investigation",
+        description: "Flag recorded. The report is now Under Investigation pending admin review.",
+      });
+    },
+    onError: (err) => {
+      if (err.message === "already_flagged") {
+        toast({ title: "Already Flagged", description: "You have already flagged this report.", variant: "destructive" });
+      } else {
+        toast({ title: "Flag Blocked", description: err.message, variant: "destructive" });
+      }
+    },
+  });
+}
+
+export function useAdminFlags() {
+  return useQuery<{ flag: any; report: any }[]>({
+    queryKey: ["/api/admin/flags"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/flags", { credentials: "include" });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    refetchInterval: 15_000,
+  });
+}
+
+export function useApproveFlag() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  return useMutation({
+    mutationFn: async (flagId: number) => {
+      const res = await apiRequest("POST", `/api/admin/flags/${flagId}/approve`, {});
+      if (!res.ok) throw new Error("Failed to approve");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/flags"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/reports"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/flags/counts"] });
+      toast({ title: "Flag Approved", description: "Report has been cancelled and added to investigation queue." });
+    },
+    onError: () => toast({ title: "Error", description: "Failed to approve flag.", variant: "destructive" }),
+  });
+}
+
+export function useDismissFlag() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  return useMutation({
+    mutationFn: async (flagId: number) => {
+      const res = await apiRequest("POST", `/api/admin/flags/${flagId}/dismiss`, {});
+      if (!res.ok) throw new Error("Failed to dismiss");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/flags"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/reports"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/flags/counts"] });
+      toast({ title: "Flag Dismissed", description: "Flag dismissed. Report restored to previous status." });
+    },
+    onError: () => toast({ title: "Error", description: "Failed to dismiss flag.", variant: "destructive" }),
+  });
+}
+
+export function useCorruptionStats() {
+  return useQuery({
+    queryKey: ["/api/admin/corruption-stats"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/corruption-stats", { credentials: "include" });
+      if (!res.ok) return null;
+      return res.json();
+    },
+  });
+}
+
+export function useUpdateProgress() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  return useMutation({
+    mutationFn: async ({ reportId, progressNote }: { reportId: number; progressNote: string }) => {
+      const res = await apiRequest("PATCH", `/api/reports/${reportId}/progress`, { progressNote });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.message || "Failed to update progress");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.reports.list.path] });
+      queryClient.invalidateQueries({ queryKey: [api.reports.listMyReports.path] });
+      toast({ title: "Progress Updated", description: "Progress note logged to the blockchain." });
+    },
+    onError: (err) => {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    }
+  });
+}
