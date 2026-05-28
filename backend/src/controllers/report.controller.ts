@@ -3,7 +3,7 @@ import { storage } from "../services/storage.service";
 import { api } from "@shared/routes";
 import { z } from "zod";
 import { detectLanguage, translateText, getLanguageName, hasNonLatinCharacters } from "../services/translate.service";
-import ai from "../services/ai.service";
+import { generateContent } from "../services/ai.service";
 
 export async function listReports(_req: Request, res: Response) {
   res.json(await storage.getAllReports());
@@ -111,7 +111,7 @@ export async function generateAi(req: Request, res: Response) {
   try {
     const { prompt } = api.reports.generateAi.input.parse(req.body);
     const aiPrompt = `You are a civic audit assistant.\n\nExtract details from the user's report into JSON format with these exact keys:\narea\ncomplaintType\ndescription\nestimatedImpact\nfundMisuseEstimate\n\nIf something is unclear, estimate reasonably.\n\nUser Report:\n${prompt}\n\nReturn ONLY valid JSON, no markdown.`;
-    const response = await ai.models.generateContent({ model: "gemini-2.5-flash", contents: aiPrompt });
+    const response = await generateContent({ model: "gemini-2.5-flash", contents: aiPrompt });
     const text = (response.text || "{}").replace(/```json|```/g, "").trim();
     const data = JSON.parse(text);
     res.json({

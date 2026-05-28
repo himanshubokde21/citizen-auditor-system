@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import { storage } from "../services/storage.service";
-import ai from "../services/ai.service";
+import { generateContent } from "../services/ai.service";
 import { INFLATION_THRESHOLD_PCT, INFLATION_STATUS_FLAGGED, INFLATION_STATUS_NORMAL } from "../constants/inflation";
 
 export async function getReportEstimate(req: any, res: Response) {
@@ -35,7 +35,7 @@ Extract the work components required and estimate realistic costs in INR. Return
 
 Use realistic Indian market rates. Return ONLY valid JSON, no markdown.`;
 
-    const response = await ai.models.generateContent({ model: "gemini-2.5-flash", contents: aiPrompt });
+    const response = await generateContent({ model: "gemini-2.5-flash", contents: aiPrompt });
     const text = (response.text || "{}").replace(/```json|```/g, "").trim();
     const data = JSON.parse(text);
 
