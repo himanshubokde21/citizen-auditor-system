@@ -11,6 +11,7 @@ import adminRouter from "./routes/admin.router";
 import transparencyRouter from "./routes/transparency.router";
 import flagRouter from "./routes/flag.router";
 import blockchainRouter from "./routes/blockchain.router";
+import costEstimationRouter from "./routes/cost-estimation.router";
 
 declare module "http" {
   interface IncomingMessage {
@@ -39,7 +40,8 @@ export async function createApp() {
   app.use("/api/admin",        adminRouter);
   app.use("/api/transparency", transparencyRouter);
   app.use("/api/flags",        flagRouter);
-  app.use("/api/blockchain",   blockchainRouter);
+  app.use("/api/blockchain",       blockchainRouter);
+  app.use("/api/cost-estimation",  costEstimationRouter);
 
   app.use(errorHandler);
 

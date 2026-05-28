@@ -2,7 +2,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import { Report } from "@shared/schema";
 import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
@@ -13,6 +12,7 @@ import {
   Loader2, Cpu, IndianRupee, AlertTriangle, CheckCircle2,
   Hammer, Package, ChevronDown, ChevronUp, Info
 } from "lucide-react";
+import { CostEstimationPanel } from "./CostEstimationPanel";
 
 type EstimateData = {
   estimatedCost: number;
@@ -118,7 +118,7 @@ export function AssignContractorDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[520px] max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-[560px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-serif text-2xl">Publish Contract</DialogTitle>
           <p className="text-sm text-muted-foreground">
@@ -128,7 +128,7 @@ export function AssignContractorDialog({
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-5 py-2">
 
-          {/* ── AI Estimate Panel ── */}
+          {/* ── AI Text Estimate Panel ── */}
           <div className="rounded-xl border bg-muted/40 overflow-hidden">
             <div className="flex items-center gap-2 px-4 py-3 border-b bg-primary/5">
               <Cpu className="w-4 h-4 text-primary" />
@@ -154,7 +154,6 @@ export function AssignContractorDialog({
 
             {estimate && !isEstimating && (
               <div className="p-4 space-y-4">
-                {/* Main figures */}
                 <div className="grid grid-cols-3 gap-3">
                   <div className="rounded-lg border bg-background p-3 text-center">
                     <div className="flex items-center justify-center gap-1 text-xs text-muted-foreground mb-1 font-semibold uppercase tracking-wider">
@@ -182,7 +181,6 @@ export function AssignContractorDialog({
                   </div>
                 </div>
 
-                {/* Component breakdown toggle */}
                 {estimate.components?.length > 0 && (
                   <div>
                     <button
@@ -228,6 +226,14 @@ export function AssignContractorDialog({
             )}
           </div>
 
+          {/* ── Vision Cost Pipeline Panel ── */}
+          {report && (
+            <CostEstimationPanel
+              report={report}
+              claimedCost={finalBudgetVal > 0 ? finalBudgetVal : undefined}
+            />
+          )}
+
           {/* ── Final Budget Input ── */}
           <div className="space-y-2">
             <Label htmlFor="finalBudget" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
@@ -245,7 +251,6 @@ export function AssignContractorDialog({
               />
             </div>
 
-            {/* Live inflation preview */}
             {estimate && inflationPct !== null && finalBudgetVal > 0 && (
               <div className="pt-1">
                 <InflationBadge pct={inflationPct} />

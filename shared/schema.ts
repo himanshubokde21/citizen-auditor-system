@@ -216,6 +216,40 @@ export type FlagWithReport = ReportFlag & {
   report: Report;
 };
 
+// ─── Cost Estimations ─────────────────────────────────────────────────────────
+
+export const costEstimations = pgTable("cost_estimations", {
+  id: serial("id").primaryKey(),
+  reportId: integer("report_id").notNull().references(() => reports.id, { onDelete: "cascade" }),
+  // Vision analysis (optional — null when text-only)
+  visionAnalysis: text("vision_analysis"),        // JSON string
+  imageCount: integer("image_count").default(0),
+  visionConfidence: doublePrecision("vision_confidence"),
+  // Component extraction
+  components: text("components"),                 // JSON string
+  componentConfidence: doublePrecision("component_confidence"),
+  // Pricing breakdown
+  materialCost: integer("material_cost"),
+  laborCost: integer("labor_cost"),
+  equipmentCost: integer("equipment_cost"),
+  transportCost: integer("transport_cost"),
+  totalEstimatedCost: integer("total_estimated_cost"),
+  // Fraud / audit
+  claimedCost: integer("claimed_cost"),
+  fraudProbability: doublePrecision("fraud_probability"),
+  riskLevel: text("risk_level"),
+  auditRecommendations: text("audit_recommendations"), // JSON string
+  // Meta
+  source: text("source").notNull().default("text"),   // "text" | "vision"
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertCostEstimationSchema = createInsertSchema(costEstimations).omit({
+  id: true, createdAt: true,
+});
+export type CostEstimation = typeof costEstimations.$inferSelect;
+export type InsertCostEstimation = z.infer<typeof insertCostEstimationSchema>;
+
 export type UpdateReportStatusRequest = { status: string };
 export type AssignContractorRequest = {
   contractorId: string;

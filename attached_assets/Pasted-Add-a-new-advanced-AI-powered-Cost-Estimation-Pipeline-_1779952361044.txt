@@ -1,0 +1,210 @@
+Add a new advanced AI-powered Cost Estimation Pipeline feature to the existing Citizen Auditor AI application.
+
+The application already exists. Do NOT rebuild the entire platform.
+
+This feature should integrate into the current report workflow and enable automated infrastructure repair cost estimation from uploaded issue images and reports.
+
+FEATURE GOAL
+
+Create a modular AI-driven cost estimation system that:
+
+Analyzes uploaded infrastructure issue images
+Extracts structured issue details
+Identifies required repair components
+Fetches real-time repair/material pricing
+Calculates estimated repair cost
+Generates audit/fraud insights
+
+The feature must be scalable, modular, and production-ready.
+
+EXISTING APP INTEGRATION
+
+Integrate this feature into the existing report flow:
+
+User Uploads Report
+        ↓
+Existing Report System
+        ↓
+NEW Vision Analysis Pipeline
+        ↓
+NEW Component Extraction Engine
+        ↓
+NEW Pricing Engine
+        ↓
+NEW Cost Estimation Result
+        ↓
+Existing Report Dashboard
+
+Do NOT modify unrelated existing app functionality.
+
+FEATURE 1 — Vision Analysis API Integration
+
+Create a dedicated AI image analysis service using a separate API key/environment variable.
+
+Purpose:
+Analyze uploaded infrastructure issue images and return structured issue data.
+
+The service should detect:
+
+issue type
+severity
+pothole size
+crack dimensions
+water leakage
+road material
+visible infrastructure damage
+confidence score
+
+Example response:
+
+{
+  "issue_type": "pothole",
+  "severity": "high",
+  "dimensions": {
+    "length_cm": 120,
+    "width_cm": 70,
+    "depth_cm": 15
+  },
+  "water_leakage": true,
+  "road_material": "asphalt",
+  "confidence": 0.92
+}
+
+Requirements:
+
+Use async processing
+Support multiple images
+Return structured JSON only
+Add retry/error handling
+Keep service modular for future model replacement
+FEATURE 2 — COMPONENT_EXTRACTION_API
+
+Create a dedicated component extraction service.
+
+Purpose:
+Convert structured issue analysis into required repair components.
+
+Input:
+Vision analysis JSON.
+
+Output example:
+
+{
+  "components": [
+    {
+      "name": "asphalt_mix",
+      "quantity": 45,
+      "unit": "kg"
+    },
+    {
+      "name": "labor",
+      "quantity": 3,
+      "unit": "hours"
+    }
+  ]
+}
+
+Requirements:
+
+Use rule-based + AI-assisted logic
+Keep component templates configurable
+Add confidence scoring
+Support multiple report types
+Maintain structured JSON contracts
+FEATURE 3 — Pricing Engine
+
+Create a pricing calculation API/service.
+
+Purpose:
+Fetch current pricing and calculate total estimated repair cost.
+
+The pricing engine should:
+
+fetch material prices
+fetch labor costs
+fetch equipment rental costs
+apply regional multipliers
+calculate totals
+
+Requirements:
+
+Cache pricing data
+Minimize external API calls
+Add configurable pricing rules
+Return transparent cost breakdown
+
+Example:
+
+{
+  "material_cost": 2500,
+  "labor_cost": 1800,
+  "equipment_cost": 700,
+  "transport_cost": 400,
+  "total": 5400
+}
+FEATURE 4 — Fraud & Audit Insights
+
+Add an audit analysis layer.
+
+Purpose:
+Compare estimated repair cost with government/vendor claimed cost.
+
+Generate:
+
+fraud probability
+anomaly detection
+suspicious inflation alerts
+audit recommendations
+
+Example:
+
+{
+  "estimated_cost": 5400,
+  "claimed_cost": 18000,
+  "fraud_probability": 0.87,
+  "risk_level": "high"
+}
+FRONTEND ADDITIONS
+
+Integrate into existing UI:
+
+Add:
+
+Cost Estimation panel
+Repair breakdown section
+Fraud risk visualization
+Confidence score display
+AI analysis loading states
+Historical estimation comparison
+
+Use existing UI design system and styling.
+
+ENGINEERING REQUIREMENTS
+Keep architecture modular
+Do NOT tightly couple AI logic with pricing logic
+Use environment variables for all API keys
+Use structured JSON everywhere
+Add detailed logging
+Add proper TypeScript types/interfaces
+Add validation middleware
+Add error boundaries
+Make services independently scalable
+SUGGESTED FEATURE FOLDER STRUCTURE
+/services
+  /vision-analysis
+  /component-extraction
+  /pricing-engine
+  /fraud-detection
+
+/modules
+  /cost-estimation
+
+/types
+/utils
+IMPORTANT
+
+Focus ONLY on implementing the new cost estimation feature into the existing Citizen Auditor AI app.
+
+Do not rebuild authentication, dashboard, routing, or unrelated existing systems.
+
+Generate production-quality code and scalable architecture.
