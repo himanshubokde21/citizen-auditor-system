@@ -71,6 +71,9 @@ export const reports = pgTable("reports", {
   descriptionOriginal: text("description_original"),
   descriptionTranslated: text("description_translated"),
   languageCode: text("language_code"),
+
+  // Citizen-uploaded images stored as JSON array of base64 strings
+  images: text("images"),
 });
 
 export const insertReportSchema = createInsertSchema(reports).omit({

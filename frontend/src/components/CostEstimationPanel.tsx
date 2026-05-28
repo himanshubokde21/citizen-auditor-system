@@ -88,8 +88,20 @@ export function CostEstimationPanel({
   report: Report;
   claimedCost?: number;
 }) {
-  const [images, setImages] = useState<ImageInput[]>([]);
-  const [previews, setPreviews] = useState<string[]>([]);
+  // Pre-load citizen-uploaded images if available
+  const citizenImages: ImageInput[] = (() => {
+    try {
+      const raw = (report as any).images;
+      if (!raw) return [];
+      const parsed = JSON.parse(raw) as ImageInput[];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch { return []; }
+  })();
+
+  const citizenPreviews = citizenImages.map(img => `data:${img.mimeType};base64,${img.data}`);
+
+  const [images, setImages] = useState<ImageInput[]>(citizenImages);
+  const [previews, setPreviews] = useState<string[]>(citizenPreviews);
   const [result, setResult] = useState<PipelineResult | null>(null);
   const [showComponents, setShowComponents] = useState(false);
   const [showVision, setShowVision] = useState(false);
