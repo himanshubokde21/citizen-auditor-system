@@ -1,4 +1,4 @@
-import type { Request, Response } from "express";
+import type { Response } from "express";
 import { storage } from "../services/storage.service";
 import { analyzeImages } from "../services/vision.service";
 import { extractComponentsFromVision, extractComponentsFromText } from "../services/component-extraction.service";
@@ -6,93 +6,123 @@ import { calculatePricing, buildAuditInsight } from "../services/pricing.service
 import { db } from "../db";
 import { costEstimations } from "@shared/schema";
 import { eq, desc } from "drizzle-orm";
-import type { RunPipelineRequest, CostEstimationPipelineResult } from "../types/cost-estimation.types";
+import type {
+  RunPipelineRequest,
+  VisionAnalysisResult,
+  ComponentExtractionResult,
+} from "../types/cost-estimation.types";
 import { log } from "../utils/logger.util";
 
-// ─── Run Full Pipeline ─────────────────────────────────────────────────────────
+// ─── Helpers ──────────────────────────────────────────────────────────────────
 
-export async function runPipeline(req: any, res: Response) {
+async function requireAdmin(req: any, res: Response): Promise<boolean> {
+  const profile = await storage.getUserProfile(req.user.claims.sub);
+  if (profile?.role !== "admin") {
+    res.status(403).json({ message: "Admin only" });
+    return false;
+  }
+  return true;
+}
+
+// ─── Step 1: Vision Analysis ──────────────────────────────────────────────────
+
+export async function stepVision(req: any, res: Response) {
   try {
-    const userId = req.user.claims.sub;
-    const profile = await storage.getUserProfile(userId);
-    if (profile?.role !== "admin") return res.status(403).json({ message: "Admin only" });
+    if (!await requireAdmin(req, res)) return;
 
-    const reportId = Number(req.params.reportId);
-    const report = await storage.getReport(reportId);
-    if (!report) return res.status(404).json({ message: "Report not found" });
+    const { images } = req.body as RunPipelineRequest;
 
-    const body: RunPipelineRequest = req.body;
-    const hasImages = body.images && body.images.length > 0;
-    const claimedCost = body.claimedCost ?? report.budget ?? null;
-
-    log(`[cost-estimation] Running ${hasImages ? "vision" : "text"} pipeline for report #${reportId}`);
-
-    // ── Step 1: Vision Analysis (optional) ──────────────────────────────────
-    let vision = null;
-    if (hasImages) {
-      try {
-        vision = await analyzeImages(body.images!);
-      } catch (err: any) {
-        log(`[cost-estimation] Vision failed, falling back to text: ${err.message}`);
-      }
+    if (!images || images.length === 0) {
+      log("[cost-estimation] Step 1: no images — skipping vision");
+      return res.json({ skipped: true, result: null });
     }
 
-    // ── Step 2: Component Extraction ────────────────────────────────────────
-    const extraction = vision
+    log(`[cost-estimation] Step 1: analyzing ${images.length} image(s)`);
+    const result = await analyzeImages(images);
+    res.json({ skipped: false, result });
+  } catch (err: any) {
+    console.error("[cost-estimation] Step 1 error:", err);
+    res.status(500).json({ message: err?.message || "Vision analysis failed" });
+  }
+}
+
+// ─── Step 2: Component / Material Extraction ──────────────────────────────────
+
+export async function stepComponents(req: any, res: Response) {
+  try {
+    if (!await requireAdmin(req, res)) return;
+
+    const { reportId, vision } = req.body as { reportId: number; vision: VisionAnalysisResult | null };
+
+    const report = await storage.getReport(Number(reportId));
+    if (!report) return res.status(404).json({ message: "Report not found" });
+
+    log(`[cost-estimation] Step 2: extracting components for report #${reportId}`);
+    const result = vision
       ? await extractComponentsFromVision(vision, report.area, report.complaintType)
       : await extractComponentsFromText(report.area, report.complaintType, report.description, report.estimatedImpact);
 
-    // ── Step 3: Pricing Engine ───────────────────────────────────────────────
-    const pricing = await calculatePricing(extraction, report.area);
+    res.json(result);
+  } catch (err: any) {
+    console.error("[cost-estimation] Step 2 error:", err);
+    res.status(500).json({ message: err?.message || "Component extraction failed" });
+  }
+}
 
-    // ── Step 4: Fraud / Audit Analysis ──────────────────────────────────────
-    const audit = buildAuditInsight(pricing.total, claimedCost);
+// ─── Step 3: Pricing, Fraud Analysis & Save ───────────────────────────────────
 
-    // ── Step 5: Save to DB ───────────────────────────────────────────────────
+export async function stepPricingAndSave(req: any, res: Response) {
+  try {
+    if (!await requireAdmin(req, res)) return;
+
+    const reportId = Number(req.params.reportId);
+    const { vision, components, claimedCost } = req.body as {
+      vision: VisionAnalysisResult | null;
+      components: ComponentExtractionResult;
+      claimedCost?: number;
+    };
+
+    const report = await storage.getReport(reportId);
+    if (!report) return res.status(404).json({ message: "Report not found" });
+
+    log(`[cost-estimation] Step 3: calculating pricing for report #${reportId}`);
+    const pricing = await calculatePricing(components, report.area);
+
+    const effectiveClaimed = claimedCost ?? report.budget ?? null;
+    const audit = buildAuditInsight(pricing.total, effectiveClaimed);
+
     const [saved] = await db.insert(costEstimations).values({
       reportId,
-      source: hasImages && vision ? "vision" : "text",
+      source: vision ? "vision" : "text",
       visionAnalysis: vision ? JSON.stringify(vision) : null,
-      imageCount: body.images?.length ?? 0,
+      imageCount: vision ? 1 : 0,
       visionConfidence: vision?.confidence ?? null,
-      components: JSON.stringify(extraction.components),
-      componentConfidence: extraction.confidence,
+      components: JSON.stringify(components.components),
+      componentConfidence: components.confidence,
       materialCost: pricing.material_cost,
       laborCost: pricing.labor_cost,
       equipmentCost: pricing.equipment_cost,
       transportCost: pricing.transport_cost,
       totalEstimatedCost: pricing.total,
-      claimedCost: claimedCost ?? null,
+      claimedCost: effectiveClaimed ?? null,
       fraudProbability: audit.fraud_probability,
       riskLevel: audit.risk_level,
       auditRecommendations: JSON.stringify(audit.recommendations),
     }).returning();
 
-    const result: CostEstimationPipelineResult = {
-      reportId,
-      source: saved.source as "text" | "vision",
-      vision,
-      components: extraction,
-      pricing,
-      audit,
-      savedId: saved.id,
-    };
-
-    log(`[cost-estimation] Pipeline complete — total=₹${pricing.total} fraud=${audit.fraud_probability} risk=${audit.risk_level}`);
-    res.json(result);
+    log(`[cost-estimation] Step 3 complete — total=₹${pricing.total} fraud=${audit.fraud_probability} risk=${audit.risk_level}`);
+    res.json({ pricing, audit, savedId: saved.id });
   } catch (err: any) {
-    console.error("[cost-estimation] Pipeline error:", err);
-    res.status(500).json({ message: err?.message || "Cost estimation pipeline failed" });
+    console.error("[cost-estimation] Step 3 error:", err);
+    res.status(500).json({ message: err?.message || "Pricing calculation failed" });
   }
 }
 
-// ─── Get Latest Estimation for Report ─────────────────────────────────────────
+// ─── Get Latest Estimation for Report ────────────────────────────────────────
 
 export async function getEstimation(req: any, res: Response) {
   try {
-    const userId = req.user.claims.sub;
-    const profile = await storage.getUserProfile(userId);
-    if (profile?.role !== "admin") return res.status(403).json({ message: "Admin only" });
+    if (!await requireAdmin(req, res)) return;
 
     const reportId = Number(req.params.reportId);
     const [estimation] = await db
@@ -104,7 +134,6 @@ export async function getEstimation(req: any, res: Response) {
 
     if (!estimation) return res.status(404).json({ message: "No estimation found" });
 
-    // Deserialise JSON fields
     res.json({
       ...estimation,
       visionAnalysis: estimation.visionAnalysis ? JSON.parse(estimation.visionAnalysis) : null,
@@ -113,23 +142,5 @@ export async function getEstimation(req: any, res: Response) {
     });
   } catch (err: any) {
     res.status(500).json({ message: err?.message || "Failed to fetch estimation" });
-  }
-}
-
-// ─── Vision-only (image analysis without full pipeline) ──────────────────────
-
-export async function analyzeVisionOnly(req: any, res: Response) {
-  try {
-    const userId = req.user.claims.sub;
-    const profile = await storage.getUserProfile(userId);
-    if (profile?.role !== "admin") return res.status(403).json({ message: "Admin only" });
-
-    const { images } = req.body as RunPipelineRequest;
-    if (!images || images.length === 0) return res.status(400).json({ message: "images are required" });
-
-    const vision = await analyzeImages(images);
-    res.json(vision);
-  } catch (err: any) {
-    res.status(500).json({ message: err?.message || "Vision analysis failed" });
   }
 }

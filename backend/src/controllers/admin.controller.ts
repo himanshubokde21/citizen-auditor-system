@@ -1,56 +1,6 @@
 import type { Request, Response } from "express";
 import { storage } from "../services/storage.service";
-import { generateContent } from "../services/ai.service";
 import { INFLATION_THRESHOLD_PCT, INFLATION_STATUS_FLAGGED, INFLATION_STATUS_NORMAL } from "../constants/inflation";
-
-export async function getReportEstimate(req: any, res: Response) {
-  try {
-    const userId = req.user.claims.sub;
-    const profile = await storage.getUserProfile(userId);
-    if (profile?.role !== "admin") return res.status(403).json({ message: "Admin only" });
-
-    const report = await storage.getReport(Number(req.params.reportId));
-    if (!report) return res.status(404).json({ message: "Report not found" });
-
-    const aiPrompt = `You are a government civil engineering cost estimator for India.
-
-Analyze the following infrastructure complaint and provide a cost breakdown in Indian Rupees (₹).
-
-Report Details:
-- Area: ${report.area}
-- Type: ${report.complaintType}
-- Description: ${report.description}
-- Estimated Impact: ${report.estimatedImpact}
-
-Extract the work components required and estimate realistic costs in INR. Return ONLY valid JSON with this exact structure:
-{
-  "estimatedCost": <total cost as integer>,
-  "materialCost": <material cost as integer>,
-  "laborCost": <labor cost as integer>,
-  "components": [
-    { "name": "<component name>", "quantity": "<e.g. 50 sqm>", "unitCost": <integer>, "totalCost": <integer> }
-  ],
-  "assumptions": "<brief one-line note about assumptions made>"
-}
-
-Use realistic Indian market rates. Return ONLY valid JSON, no markdown.`;
-
-    const response = await generateContent({ model: "gemini-2.5-flash", contents: aiPrompt });
-    const text = (response.text || "{}").replace(/```json|```/g, "").trim();
-    const data = JSON.parse(text);
-
-    res.json({
-      estimatedCost: data.estimatedCost || 0,
-      materialCost: data.materialCost || 0,
-      laborCost: data.laborCost || 0,
-      components: data.components || [],
-      assumptions: data.assumptions || "",
-    });
-  } catch (err) {
-    console.error("Budget estimation error", err);
-    res.status(500).json({ message: "Failed to generate estimate" });
-  }
-}
 
 export async function allocateBudget(req: any, res: Response) {
   try {

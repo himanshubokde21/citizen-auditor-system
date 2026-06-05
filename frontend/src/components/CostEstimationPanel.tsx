@@ -1,21 +1,25 @@
 import { useState, useRef } from "react";
-import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Report } from "@shared/schema";
 import {
-  Loader2, ScanSearch, ImagePlus, X, CheckCircle2, AlertTriangle,
-  ShieldAlert, Wrench, Package, Truck, ChevronDown, ChevronUp,
-  Eye, Cpu, IndianRupee, BarChart3, CircleDot
+  Loader2, ImagePlus, X, CheckCircle2, AlertTriangle,
+  Eye, Package, IndianRupee, ShieldAlert, Play,
+  ChevronDown, ChevronUp, Wrench, Truck, CircleDot, BarChart3
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 
-// ─── Types ────────────────────────────────────────────────────────────────────
+// ─── Types ─────────────────────────────────────────────────────────────────────
+
+type StepStatus = "waiting" | "running" | "done" | "skipped" | "error";
+
+type ImageInput = { data: string; mimeType: "image/jpeg" | "image/png" | "image/webp" };
 
 type VisionResult = {
-  issue_type: string; severity: string; dimensions: Record<string, number | null>;
-  water_leakage: boolean; road_material: string; visible_damage: string[];
-  confidence: number; raw_description: string;
+  issue_type: string; severity: string;
+  dimensions: Record<string, number | null>;
+  water_leakage: boolean; road_material: string;
+  visible_damage: string[]; confidence: number;
+  raw_description: string;
 };
 
 type RepairComponent = {
@@ -24,7 +28,11 @@ type RepairComponent = {
   unit_cost?: number; total_cost?: number;
 };
 
-type PricingBreakdown = {
+type ComponentResult = {
+  components: RepairComponent[]; confidence: number; issue_summary: string;
+};
+
+type PricingResult = {
   material_cost: number; labor_cost: number; equipment_cost: number;
   transport_cost: number; overhead_cost: number; total: number;
   regional_multiplier: number; assumptions: string;
@@ -37,58 +45,79 @@ type AuditResult = {
   anomalies: string[]; recommendations: string[];
 };
 
-type PipelineResult = {
-  reportId: number; source: "text" | "vision";
-  vision: VisionResult | null;
-  components: { components: RepairComponent[]; confidence: number; issue_summary: string };
-  pricing: PricingBreakdown;
-  audit: AuditResult;
-  savedId: number;
-};
-
-type ImageInput = { data: string; mimeType: "image/jpeg" | "image/png" | "image/webp" };
-
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function fmt(n: number) { return "₹" + n.toLocaleString("en-IN"); }
 
 function riskColor(level: string) {
-  switch (level) {
-    case "critical": return "bg-red-100 text-red-800 border-red-200 dark:bg-red-500/10 dark:text-red-400 dark:border-red-500/25";
-    case "high":     return "bg-orange-100 text-orange-800 border-orange-200 dark:bg-orange-500/10 dark:text-orange-400 dark:border-orange-500/25";
-    case "medium":   return "bg-yellow-100 text-yellow-800 border-yellow-200 dark:bg-yellow-500/10 dark:text-yellow-400 dark:border-yellow-500/25";
-    default:         return "bg-green-100 text-green-800 border-green-200 dark:bg-green-500/10 dark:text-green-400 dark:border-green-500/25";
-  }
+  if (level === "critical") return "bg-red-50 border-red-200 text-red-800 dark:bg-red-500/10 dark:border-red-500/30 dark:text-red-400";
+  if (level === "high")     return "bg-orange-50 border-orange-200 text-orange-800 dark:bg-orange-500/10 dark:border-orange-500/30 dark:text-orange-400";
+  if (level === "medium")   return "bg-yellow-50 border-yellow-200 text-yellow-800 dark:bg-yellow-500/10 dark:border-yellow-500/30 dark:text-yellow-400";
+  return "bg-green-50 border-green-200 text-green-800 dark:bg-green-500/10 dark:border-green-500/30 dark:text-green-400";
 }
 
-function categoryIcon(cat: string) {
-  switch (cat) {
-    case "material":  return <Package className="w-3 h-3" />;
-    case "equipment": return <Wrench className="w-3 h-3" />;
-    case "transport": return <Truck className="w-3 h-3" />;
-    default:          return <CircleDot className="w-3 h-3" />;
-  }
+const STEPS = [
+  { icon: Eye,        label: "Image Analysis",    desc: "Scanning for infrastructure damage"    },
+  { icon: Package,    label: "Material Extraction", desc: "Identifying repair components needed" },
+  { icon: IndianRupee, label: "Cost Estimation",   desc: "Calculating market pricing & totals"  },
+] as const;
+
+function StepRow({
+  index, label, desc, icon: Icon, status, detail,
+}: {
+  index: number; label: string; desc: string;
+  icon: React.ElementType; status: StepStatus; detail?: string;
+}) {
+  const isActive  = status === "running";
+  const isDone    = status === "done" || status === "skipped";
+  const isWaiting = status === "waiting";
+
+  return (
+    <div className={`flex items-start gap-3 p-3 rounded-lg transition-all duration-300 ${
+      isActive  ? "bg-violet-50 dark:bg-violet-500/10 border border-violet-200 dark:border-violet-500/30" :
+      isDone    ? "bg-muted/40 border border-transparent" :
+                  "border border-transparent opacity-50"
+    }`}>
+      {/* Step number / spinner / check */}
+      <div className={`w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 text-xs font-bold transition-colors ${
+        isActive ? "bg-violet-600 text-white" :
+        isDone   ? "bg-green-500 text-white" :
+        status === "error" ? "bg-red-500 text-white" :
+                   "bg-muted text-muted-foreground"
+      }`}>
+        {isActive    ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> :
+         isDone      ? (status === "skipped" ? "—" : <CheckCircle2 className="w-3.5 h-3.5" />) :
+         status === "error" ? <AlertTriangle className="w-3.5 h-3.5" /> :
+                      index + 1}
+      </div>
+
+      {/* Content */}
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2">
+          <Icon className={`w-3.5 h-3.5 flex-shrink-0 ${isActive ? "text-violet-600 dark:text-violet-400" : "text-muted-foreground"}`} />
+          <span className={`text-sm font-semibold ${isActive ? "text-violet-700 dark:text-violet-400" : isDone ? "text-foreground" : "text-muted-foreground"}`}>
+            {label}
+          </span>
+          {status === "skipped" && <span className="text-xs text-muted-foreground italic">(no images)</span>}
+        </div>
+        <p className="text-xs text-muted-foreground mt-0.5">{detail || desc}</p>
+      </div>
+    </div>
+  );
 }
 
-function severityColor(s: string) {
-  switch (s) {
-    case "critical": return "text-red-600 dark:text-red-400";
-    case "high":     return "text-orange-600 dark:text-orange-400";
-    case "medium":   return "text-yellow-600 dark:text-yellow-400";
-    default:         return "text-green-600 dark:text-green-400";
-  }
-}
-
-// ─── Main Component ───────────────────────────────────────────────────────────
+// ─── Main Component ────────────────────────────────────────────────────────────
 
 export function CostEstimationPanel({
   report,
   claimedCost,
+  onEstimateReady,
 }: {
   report: Report;
   claimedCost?: number;
+  onEstimateReady?: (pricing: PricingResult) => void;
 }) {
-  // Pre-load citizen-uploaded images if available
+  // Pre-load citizen-uploaded images
   const citizenImages: ImageInput[] = (() => {
     try {
       const raw = (report as any).images;
@@ -98,34 +127,87 @@ export function CostEstimationPanel({
     } catch { return []; }
   })();
 
-  const citizenPreviews = citizenImages.map(img => `data:${img.mimeType};base64,${img.data}`);
-
-  const [images, setImages] = useState<ImageInput[]>(citizenImages);
-  const [previews, setPreviews] = useState<string[]>(citizenPreviews);
-  const [result, setResult] = useState<PipelineResult | null>(null);
+  const [images, setImages]           = useState<ImageInput[]>(citizenImages);
+  const [previews, setPreviews]       = useState<string[]>(citizenImages.map(i => `data:${i.mimeType};base64,${i.data}`));
+  const [stepStatuses, setStepStatuses] = useState<StepStatus[]>(["waiting", "waiting", "waiting"]);
+  const [stepDetails, setStepDetails]   = useState<(string | undefined)[]>([undefined, undefined, undefined]);
+  const [isRunning, setIsRunning]     = useState(false);
   const [showComponents, setShowComponents] = useState(false);
-  const [showVision, setShowVision] = useState(false);
+  const [showVision, setShowVision]   = useState(false);
+
+  const [visionResult,    setVisionResult]    = useState<VisionResult | null>(null);
+  const [componentResult, setComponentResult] = useState<ComponentResult | null>(null);
+  const [pricingResult,   setPricingResult]   = useState<PricingResult | null>(null);
+  const [auditResult,     setAuditResult]     = useState<AuditResult | null>(null);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const { mutate: runPipeline, isPending } = useMutation({
-    mutationFn: async () => {
-      return await apiRequest("POST", `/api/cost-estimation/pipeline/${report.id}`, {
-        images: images.length > 0 ? images : undefined,
-        claimedCost: claimedCost && claimedCost > 0 ? claimedCost : undefined,
-      }) as PipelineResult;
-    },
-    onSuccess: (data) => setResult(data as PipelineResult),
-  });
+  function setStep(i: number, status: StepStatus, detail?: string) {
+    setStepStatuses(prev => { const n = [...prev]; n[i] = status; return n; });
+    setStepDetails(prev  => { const n = [...prev]; n[i] = detail;  return n; });
+  }
+
+  async function runAnalysis() {
+    setIsRunning(true);
+    setStepStatuses(["waiting", "waiting", "waiting"]);
+    setStepDetails([undefined, undefined, undefined]);
+    setVisionResult(null); setComponentResult(null);
+    setPricingResult(null); setAuditResult(null);
+
+    try {
+      // ── Step 1: Vision Analysis ────────────────────────────────────────────
+      setStep(0, "running");
+      let vision: VisionResult | null = null;
+      if (images.length > 0) {
+        const r = await apiRequest("POST", "/api/cost-estimation/step/vision", { images }) as any;
+        vision = r.result ?? null;
+        if (vision) {
+          setVisionResult(vision);
+          setStep(0, "done", `${vision.issue_type} · ${vision.severity} severity · ${(vision.confidence * 100).toFixed(0)}% confidence`);
+        } else {
+          setStep(0, "skipped");
+        }
+      } else {
+        setStep(0, "skipped");
+      }
+
+      // ── Step 2: Component Extraction ──────────────────────────────────────
+      setStep(1, "running");
+      const components = await apiRequest("POST", "/api/cost-estimation/step/components", {
+        reportId: report.id,
+        vision,
+      }) as ComponentResult;
+      setComponentResult(components);
+      setStep(1, "done", `${components.components?.length ?? 0} components identified`);
+
+      // ── Step 3: Pricing + Save ─────────────────────────────────────────────
+      setStep(2, "running");
+      const { pricing, audit } = await apiRequest(
+        "POST",
+        `/api/cost-estimation/step/pricing-and-save/${report.id}`,
+        { vision, components, claimedCost: claimedCost && claimedCost > 0 ? claimedCost : undefined }
+      ) as { pricing: PricingResult; audit: AuditResult; savedId: number };
+      setPricingResult(pricing);
+      setAuditResult(audit);
+      setStep(2, "done", `Total: ${fmt(pricing.total)} · Risk: ${audit.risk_level}`);
+
+      onEstimateReady?.(pricing);
+    } catch (err: any) {
+      const failedIdx = stepStatuses.findIndex(s => s === "running");
+      if (failedIdx >= 0) setStep(failedIdx, "error", err?.message || "Request failed");
+    } finally {
+      setIsRunning(false);
+    }
+  }
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files || []);
     files.forEach(file => {
       const reader = new FileReader();
-      reader.onload = (ev) => {
+      reader.onload = ev => {
         const dataUrl = ev.target?.result as string;
         const base64 = dataUrl.split(",")[1];
-        const mimeType = file.type as ImageInput["mimeType"];
-        setImages(prev => [...prev, { data: base64, mimeType }]);
+        setImages(prev => [...prev, { data: base64, mimeType: file.type as any }]);
         setPreviews(prev => [...prev, dataUrl]);
       };
       reader.readAsDataURL(file);
@@ -133,221 +215,187 @@ export function CostEstimationPanel({
     e.target.value = "";
   }
 
-  function removeImage(idx: number) {
-    setImages(prev => prev.filter((_, i) => i !== idx));
-    setPreviews(prev => prev.filter((_, i) => i !== idx));
+  function removeImage(i: number) {
+    setImages(prev => prev.filter((_, j) => j !== i));
+    setPreviews(prev => prev.filter((_, j) => j !== i));
   }
 
-  const audit = result?.audit;
-  const pricing = result?.pricing;
+  const isDone = stepStatuses.every(s => s === "done" || s === "skipped");
+  const hasRun = pricingResult !== null;
 
   return (
-    <div className="rounded-xl border bg-muted/40 overflow-hidden">
+    <div className="rounded-xl border overflow-hidden">
       {/* Header */}
       <div className="flex items-center gap-2 px-4 py-3 border-b bg-violet-50 dark:bg-violet-500/10">
-        <ScanSearch className="w-4 h-4 text-violet-600 dark:text-violet-400" />
+        <ShieldAlert className="w-4 h-4 text-violet-600 dark:text-violet-400" />
         <span className="text-sm font-bold uppercase tracking-wider text-violet-700 dark:text-violet-400">
-          Vision Cost Pipeline
+          AI Cost Analysis Pipeline
         </span>
-        {result && (
-          <Badge variant="outline" className="ml-auto text-xs border-violet-300 text-violet-700 dark:text-violet-400">
-            {result.source === "vision" ? "Image Analysis" : "Text Analysis"}
-          </Badge>
+        {hasRun && isDone && (
+          <span className="ml-auto text-xs font-mono font-bold text-violet-700 dark:text-violet-400">
+            {fmt(pricingResult!.total)}
+          </span>
         )}
       </div>
 
       <div className="p-4 space-y-4">
 
         {/* Image Upload */}
-        <div className="space-y-2">
-          <p className="text-xs text-muted-foreground">
-            Upload site photos for vision-enhanced cost analysis, or run without images for text-based estimation.
-          </p>
-
-          {previews.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {previews.map((src, i) => (
-                <div key={i} className="relative w-16 h-16 rounded-lg overflow-hidden border group">
-                  <img src={src} alt={`upload-${i}`} className="w-full h-full object-cover" />
+        {!hasRun && (
+          <div className="space-y-2">
+            {previews.length > 0 ? (
+              <div className="flex flex-wrap gap-2">
+                {previews.map((src, i) => (
+                  <div key={i} className="relative w-14 h-14 rounded-lg overflow-hidden border group">
+                    <img src={src} className="w-full h-full object-cover" alt="" />
+                    <button
+                      type="button"
+                      onClick={() => removeImage(i)}
+                      className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity"
+                      data-testid={`button-remove-img-${i}`}
+                    >
+                      <X className="w-4 h-4 text-white" />
+                    </button>
+                  </div>
+                ))}
+                {previews.length < 5 && (
                   <button
                     type="button"
-                    onClick={() => removeImage(i)}
-                    className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity"
-                    data-testid={`button-remove-image-${i}`}
+                    onClick={() => fileInputRef.current?.click()}
+                    className="w-14 h-14 rounded-lg border-2 border-dashed border-muted-foreground/30 flex items-center justify-center hover:border-violet-400 hover:bg-violet-50 dark:hover:bg-violet-500/10 transition-colors"
                   >
-                    <X className="w-4 h-4 text-white" />
+                    <ImagePlus className="w-4 h-4 text-muted-foreground" />
                   </button>
-                </div>
-              ))}
+                )}
+              </div>
+            ) : (
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="w-16 h-16 rounded-lg border-2 border-dashed border-muted-foreground/30 flex items-center justify-center hover:border-violet-400 hover:bg-violet-50 dark:hover:bg-violet-500/10 transition-colors"
-                data-testid="button-add-more-images"
+                className="w-full flex items-center gap-2 px-3 py-2.5 rounded-lg border-2 border-dashed border-muted-foreground/25 text-muted-foreground hover:border-violet-400 hover:bg-violet-50 dark:hover:bg-violet-500/10 hover:text-violet-600 dark:hover:text-violet-400 transition-colors text-xs"
+                data-testid="button-upload-images"
               >
-                <ImagePlus className="w-4 h-4 text-muted-foreground" />
+                <ImagePlus className="w-4 h-4 flex-shrink-0" />
+                Add site photos for vision analysis (optional — JPEG / PNG / WebP)
               </button>
-            </div>
-          )}
+            )}
+            {citizenImages.length > 0 && previews.length === citizenImages.length && (
+              <p className="text-xs text-violet-600 dark:text-violet-400 font-medium pl-0.5">
+                ✓ {citizenImages.length} citizen-uploaded photo{citizenImages.length > 1 ? "s" : ""} pre-loaded
+              </p>
+            )}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              className="hidden"
+              onChange={handleFileChange}
+              data-testid="input-image-upload"
+            />
+          </div>
+        )}
 
-          {previews.length === 0 && (
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="w-full flex items-center gap-2 px-4 py-3 rounded-lg border-2 border-dashed border-muted-foreground/30 text-muted-foreground hover:border-violet-400 hover:bg-violet-50 dark:hover:bg-violet-500/10 hover:text-violet-600 dark:hover:text-violet-400 transition-colors text-sm"
-              data-testid="button-upload-images"
-            >
-              <ImagePlus className="w-4 h-4 flex-shrink-0" />
-              Add site photos (optional) — JPEG, PNG, or WebP
-            </button>
-          )}
-
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            multiple
-            className="hidden"
-            onChange={handleFileChange}
-            data-testid="input-image-upload"
-          />
+        {/* 3-Step Progress */}
+        <div className="space-y-2">
+          {STEPS.map((step, i) => (
+            <StepRow
+              key={i}
+              index={i}
+              icon={step.icon}
+              label={step.label}
+              desc={step.desc}
+              status={stepStatuses[i]}
+              detail={stepDetails[i]}
+            />
+          ))}
         </div>
 
         {/* Run Button */}
-        {!result && (
+        {!hasRun && (
           <Button
             type="button"
             variant="outline"
             className="w-full border-violet-300 text-violet-700 dark:text-violet-400 hover:bg-violet-50 dark:hover:bg-violet-500/10 font-semibold"
-            onClick={() => runPipeline()}
-            disabled={isPending}
+            onClick={runAnalysis}
+            disabled={isRunning}
             data-testid="button-run-pipeline"
           >
-            {isPending ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin mr-2" />
-                Running AI Pipeline…
-              </>
+            {isRunning ? (
+              <><Loader2 className="w-4 h-4 animate-spin mr-2" />Running Analysis…</>
             ) : (
-              <>
-                <Cpu className="w-4 h-4 mr-2" />
+              <><Play className="w-4 h-4 mr-2" />
                 {images.length > 0
-                  ? `Run Vision Analysis (${images.length} image${images.length > 1 ? "s" : ""})`
-                  : "Run Text-Based Estimation"}
+                  ? `Start Analysis (${images.length} image${images.length > 1 ? "s" : ""})`
+                  : "Start Analysis (text-based)"}
               </>
             )}
           </Button>
         )}
 
-        {/* Loading Steps */}
-        {isPending && (
-          <div className="space-y-2">
-            {[
-              { icon: Eye,       label: images.length > 0 ? "Vision analysis…" : "Skipping vision (no images)" },
-              { icon: Package,   label: "Extracting repair components…" },
-              { icon: IndianRupee, label: "Fetching market prices…" },
-              { icon: ShieldAlert, label: "Running fraud audit…" },
-            ].map((step, i) => (
-              <div key={i} className="flex items-center gap-2 text-xs text-muted-foreground animate-pulse">
-                <step.icon className="w-3.5 h-3.5 text-violet-500" />
-                {step.label}
-              </div>
-            ))}
-          </div>
-        )}
-
         {/* Results */}
-        {result && !isPending && (
-          <div className="space-y-4">
+        {hasRun && pricingResult && auditResult && (
+          <div className="space-y-3">
 
-            {/* Vision Analysis (collapsible) */}
-            {result.vision && (
-              <div className="rounded-lg border overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => setShowVision(v => !v)}
-                  className="w-full flex items-center gap-2 px-3 py-2 bg-muted/60 text-xs font-semibold hover:bg-muted transition-colors"
-                  data-testid="button-toggle-vision"
-                >
-                  <Eye className="w-3.5 h-3.5 text-violet-600" />
-                  Vision Analysis
-                  <span className={`ml-1 font-normal ${severityColor(result.vision.severity)}`}>
-                    — {result.vision.issue_type} ({result.vision.severity})
-                  </span>
-                  <span className="ml-auto text-muted-foreground">
-                    {(result.vision.confidence * 100).toFixed(0)}% confidence
-                    {showVision ? <ChevronUp className="w-3 h-3 inline ml-1" /> : <ChevronDown className="w-3 h-3 inline ml-1" />}
-                  </span>
-                </button>
-                {showVision && (
-                  <div className="px-3 py-3 text-xs space-y-2">
-                    <p className="text-muted-foreground italic">"{result.vision.raw_description}"</p>
-                    <div className="grid grid-cols-2 gap-x-4 gap-y-1">
-                      <span className="text-muted-foreground">Material</span>
-                      <span className="font-medium capitalize">{result.vision.road_material}</span>
-                      <span className="text-muted-foreground">Water Leakage</span>
-                      <span className={`font-medium ${result.vision.water_leakage ? "text-red-600" : "text-green-600"}`}>
-                        {result.vision.water_leakage ? "Yes" : "No"}
-                      </span>
-                      {result.vision.dimensions?.length_cm && (
-                        <>
-                          <span className="text-muted-foreground">Dimensions</span>
-                          <span className="font-medium font-mono">
-                            {result.vision.dimensions.length_cm}×{result.vision.dimensions.width_cm}
-                            {result.vision.dimensions.depth_cm ? `×${result.vision.dimensions.depth_cm}` : ""} cm
-                          </span>
-                        </>
-                      )}
-                    </div>
-                    {result.vision.visible_damage.length > 0 && (
-                      <div className="flex flex-wrap gap-1 pt-1">
-                        {result.vision.visible_damage.map((d, i) => (
-                          <span key={i} className="px-1.5 py-0.5 rounded bg-muted text-muted-foreground">{d}</span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
+            {/* Vision Summary (collapsible) */}
+            {visionResult && (
+              <button
+                type="button"
+                onClick={() => setShowVision(v => !v)}
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-lg bg-muted/50 text-xs font-medium hover:bg-muted transition-colors text-left"
+                data-testid="button-toggle-vision"
+              >
+                <Eye className="w-3.5 h-3.5 text-violet-600 flex-shrink-0" />
+                <span className="capitalize">{visionResult.issue_type}</span>
+                <span className="text-muted-foreground ml-1">— {visionResult.raw_description.slice(0, 60)}…</span>
+                {showVision ? <ChevronUp className="w-3 h-3 ml-auto" /> : <ChevronDown className="w-3 h-3 ml-auto" />}
+              </button>
             )}
-
-            {/* Issue summary */}
-            {result.components.issue_summary && (
-              <p className="text-xs text-muted-foreground italic px-1">
-                {result.components.issue_summary}
-              </p>
+            {showVision && visionResult && (
+              <div className="px-3 py-2 rounded-lg border text-xs space-y-1.5">
+                <p className="italic text-muted-foreground">"{visionResult.raw_description}"</p>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+                  <span className="text-muted-foreground">Severity</span>
+                  <span className="font-medium capitalize">{visionResult.severity}</span>
+                  <span className="text-muted-foreground">Material</span>
+                  <span className="font-medium capitalize">{visionResult.road_material}</span>
+                  <span className="text-muted-foreground">Water Leak</span>
+                  <span className={`font-medium ${visionResult.water_leakage ? "text-red-600" : "text-green-600"}`}>
+                    {visionResult.water_leakage ? "Yes" : "No"}
+                  </span>
+                </div>
+              </div>
             )}
 
             {/* Pricing Grid */}
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2">
               {[
-                { label: "Material",  value: pricing!.material_cost,  icon: Package },
-                { label: "Labour",    value: pricing!.labor_cost,     icon: CircleDot },
-                { label: "Equipment", value: pricing!.equipment_cost, icon: Wrench },
-                { label: "Transport", value: pricing!.transport_cost, icon: Truck },
-              ].map(({ label, value, icon: Icon }) => (
-                <div key={label} className="rounded-lg border bg-background p-2.5 text-center">
-                  <div className="flex items-center justify-center gap-1 text-xs text-muted-foreground mb-1 font-semibold uppercase tracking-wider">
-                    <Icon className="w-3 h-3" /> {label}
+                { l: "Material",  v: pricingResult.material_cost,  I: Package },
+                { l: "Labour",    v: pricingResult.labor_cost,     I: CircleDot },
+                { l: "Equipment", v: pricingResult.equipment_cost, I: Wrench },
+                { l: "Transport", v: pricingResult.transport_cost, I: Truck },
+              ].map(({ l, v, I }) => (
+                <div key={l} className="rounded-lg border bg-muted/30 p-2.5">
+                  <div className="flex items-center gap-1 text-xs text-muted-foreground mb-1">
+                    <I className="w-3 h-3" /> {l}
                   </div>
-                  <div className="font-mono font-bold text-sm text-foreground">{fmt(value)}</div>
+                  <div className="font-mono font-bold text-sm">{fmt(v)}</div>
                 </div>
               ))}
             </div>
 
             {/* Total */}
-            <div className="flex items-center justify-between rounded-lg border border-violet-200 dark:border-violet-500/30 bg-violet-50 dark:bg-violet-500/10 px-4 py-3">
+            <div className="flex items-center justify-between rounded-lg border border-violet-200 dark:border-violet-500/30 bg-violet-50 dark:bg-violet-500/10 px-4 py-2.5">
               <div className="flex items-center gap-2 text-sm font-bold text-violet-700 dark:text-violet-400">
-                <BarChart3 className="w-4 h-4" />
-                Total Pipeline Estimate
+                <BarChart3 className="w-4 h-4" /> Total Estimate
               </div>
               <div className="font-mono font-bold text-lg text-violet-700 dark:text-violet-400" data-testid="pipeline-total">
-                {fmt(pricing!.total)}
+                {fmt(pricingResult.total)}
               </div>
             </div>
 
             {/* Component Breakdown */}
-            {result.components.components.length > 0 && (
+            {pricingResult.components?.length > 0 && (
               <div>
                 <button
                   type="button"
@@ -356,28 +404,22 @@ export function CostEstimationPanel({
                   data-testid="button-toggle-components"
                 >
                   {showComponents ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                  {showComponents ? "Hide" : "View"} {result.components.components.length} repair components
+                  {showComponents ? "Hide" : "View"} {pricingResult.components.length} repair components
                 </button>
                 {showComponents && (
-                  <div className="mt-2 rounded-lg border overflow-hidden text-xs">
+                  <div className="mt-2 rounded-lg border text-xs overflow-hidden">
                     <table className="w-full">
                       <thead className="bg-muted text-muted-foreground">
                         <tr>
                           <th className="text-left px-3 py-2 font-semibold">Component</th>
-                          <th className="text-center px-2 py-2 font-semibold">Type</th>
                           <th className="text-right px-3 py-2 font-semibold">Qty</th>
                           <th className="text-right px-3 py-2 font-semibold">Cost</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {pricing!.components.map((c, i) => (
+                        {pricingResult.components.map((c, i) => (
                           <tr key={i} className="border-t">
                             <td className="px-3 py-1.5 font-medium">{c.name}</td>
-                            <td className="px-2 py-1.5 text-center">
-                              <span className="inline-flex items-center gap-1 text-muted-foreground">
-                                {categoryIcon(c.category)}
-                              </span>
-                            </td>
                             <td className="px-3 py-1.5 text-right text-muted-foreground font-mono">{c.quantity} {c.unit}</td>
                             <td className="px-3 py-1.5 text-right font-mono">{fmt(c.total_cost ?? 0)}</td>
                           </tr>
@@ -390,80 +432,73 @@ export function CostEstimationPanel({
             )}
 
             {/* Fraud / Audit */}
-            {audit && (
-              <div className={`rounded-lg border p-3 space-y-2 ${riskColor(audit.risk_level)}`}>
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-sm font-bold">
-                    <ShieldAlert className="w-4 h-4" />
-                    Fraud Risk Assessment
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-mono font-bold uppercase tracking-wider">
-                      {audit.risk_level}
-                    </span>
-                    <span className="text-xs font-mono">
-                      {(audit.fraud_probability * 100).toFixed(0)}%
-                    </span>
-                  </div>
+            <div className={`rounded-lg border p-3 space-y-2 ${riskColor(auditResult.risk_level)}`}>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-sm font-bold">
+                  <ShieldAlert className="w-4 h-4" /> Fraud Risk
                 </div>
-
-                {audit.claimed_cost !== null && audit.claimed_cost > 0 && (
-                  <div className="text-xs grid grid-cols-2 gap-x-4 gap-y-0.5 pt-1">
-                    <span className="opacity-75">Estimated</span>
-                    <span className="font-mono font-bold">{fmt(audit.estimated_cost)}</span>
-                    <span className="opacity-75">Claimed</span>
-                    <span className="font-mono font-bold">{fmt(audit.claimed_cost)}</span>
-                    {audit.difference !== null && (
-                      <>
-                        <span className="opacity-75">Difference</span>
-                        <span className={`font-mono font-bold ${audit.difference > 0 ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400"}`}>
-                          {audit.difference > 0 ? "+" : ""}{fmt(audit.difference)}
-                        </span>
-                      </>
-                    )}
-                  </div>
-                )}
-
-                {audit.anomalies.length > 0 && (
-                  <ul className="text-xs space-y-0.5">
-                    {audit.anomalies.map((a, i) => (
-                      <li key={i} className="flex items-start gap-1.5">
-                        <AlertTriangle className="w-3 h-3 mt-0.5 flex-shrink-0" />
-                        {a}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-
-                {audit.recommendations.length > 0 && (
-                  <ul className="text-xs space-y-0.5 border-t border-current/20 pt-2">
-                    {audit.recommendations.map((r, i) => (
-                      <li key={i} className="flex items-start gap-1.5">
-                        <CheckCircle2 className="w-3 h-3 mt-0.5 flex-shrink-0" />
-                        {r}
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                <div className="flex items-center gap-2 text-xs font-mono font-bold">
+                  <span className="uppercase tracking-wider">{auditResult.risk_level}</span>
+                  <span className="opacity-75">{(auditResult.fraud_probability * 100).toFixed(0)}%</span>
+                </div>
               </div>
+
+              {auditResult.claimed_cost && auditResult.claimed_cost > 0 && (
+                <div className="text-xs grid grid-cols-2 gap-x-4 gap-y-0.5">
+                  <span className="opacity-75">AI Estimate</span>
+                  <span className="font-mono font-bold">{fmt(auditResult.estimated_cost)}</span>
+                  <span className="opacity-75">Claimed</span>
+                  <span className="font-mono font-bold">{fmt(auditResult.claimed_cost)}</span>
+                  {auditResult.difference !== null && (
+                    <>
+                      <span className="opacity-75">Difference</span>
+                      <span className={`font-mono font-bold ${auditResult.difference > 0 ? "text-red-600 dark:text-red-400" : ""}`}>
+                        {auditResult.difference > 0 ? "+" : ""}{fmt(auditResult.difference)}
+                      </span>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {auditResult.anomalies.length > 0 && (
+                <ul className="text-xs space-y-0.5">
+                  {auditResult.anomalies.map((a, i) => (
+                    <li key={i} className="flex items-start gap-1.5">
+                      <AlertTriangle className="w-3 h-3 mt-0.5 flex-shrink-0" />{a}
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {auditResult.recommendations.length > 0 && (
+                <ul className="text-xs space-y-0.5 border-t border-current/20 pt-2">
+                  {auditResult.recommendations.map((r, i) => (
+                    <li key={i} className="flex items-start gap-1.5">
+                      <CheckCircle2 className="w-3 h-3 mt-0.5 flex-shrink-0" />{r}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            {pricingResult.assumptions && (
+              <p className="text-xs text-muted-foreground italic px-1">{pricingResult.assumptions}</p>
             )}
 
-            {/* Pricing assumptions */}
-            {pricing?.assumptions && (
-              <p className="text-xs text-muted-foreground px-1 italic">{pricing.assumptions}</p>
-            )}
-
-            {/* Re-run button */}
-            <Button
+            {/* Re-run */}
+            <button
               type="button"
-              variant="ghost"
-              size="sm"
-              className="w-full text-xs text-violet-600 dark:text-violet-400 hover:bg-violet-50 dark:hover:bg-violet-500/10"
-              onClick={() => { setResult(null); }}
-              data-testid="button-rerun-pipeline"
+              onClick={() => {
+                setStepStatuses(["waiting", "waiting", "waiting"]);
+                setStepDetails([undefined, undefined, undefined]);
+                setPricingResult(null); setAuditResult(null);
+                setVisionResult(null); setComponentResult(null);
+              }}
+              className="w-full text-xs text-violet-600 dark:text-violet-400 hover:underline py-1"
+              data-testid="button-rerun"
             >
-              Run Again
-            </Button>
+              ↺ Run again with different images
+            </button>
           </div>
         )}
       </div>

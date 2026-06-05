@@ -1,7 +1,6 @@
 import { Router } from "express";
 import { isAuthenticated } from "../middlewares/auth.middleware";
 import {
-  getReportEstimate,
   allocateBudget,
   getFlags,
   approveFlag,
@@ -11,7 +10,6 @@ import {
 
 const router = Router();
 
-router.get("/report-estimate/:reportId", isAuthenticated, getReportEstimate);
 router.post("/allocate-budget/:reportId", isAuthenticated, allocateBudget);
 router.get("/flags", isAuthenticated, getFlags);
 router.post("/flags/:id/approve", isAuthenticated, approveFlag);
