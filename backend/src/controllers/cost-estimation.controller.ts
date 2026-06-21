@@ -16,17 +16,28 @@ async function requireAdmin(req: any, res: Response): Promise<boolean> {
 }
 
 // ── Step 1: Vision Analysis ────────────────────────────────────────────────────
+// Always returns 200. If vision fails (quota, network), returns skipped=true + warning
+// so the frontend can continue to Steps 2 & 3 with text-based analysis.
 export async function stepVision(req: any, res: Response) {
   try {
     if (!await requireAdmin(req, res)) return;
     const { images } = req.body as { images?: ImageInput[] };
+
     if (!images || images.length === 0) {
       log("[cost-estimation] Step 1: no images — skipping vision");
-      return res.json({ skipped: true, result: null });
+      return res.json({ skipped: true, result: null, warning: null });
     }
+
     log(`[cost-estimation] Step 1: analyzing ${images.length} image(s)`);
-    const result = await analyzeImages(images);
-    res.json({ skipped: false, result });
+    try {
+      const result = await analyzeImages(images);
+      return res.json({ skipped: false, result, warning: null });
+    } catch (visionErr: any) {
+      // Vision failed (quota exceeded, network error, etc.)
+      // Return a graceful skip so the pipeline can continue with text data
+      log(`[cost-estimation] Step 1 vision failed (graceful skip): ${visionErr.message}`);
+      return res.json({ skipped: true, result: null, warning: visionErr.message });
+    }
   } catch (err: any) {
     console.error("[cost-estimation] Step 1 error:", err);
     res.status(500).json({ message: err?.message || "Vision analysis failed" });

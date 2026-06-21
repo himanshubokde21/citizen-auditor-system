@@ -171,10 +171,12 @@ export function CostEstimationPanel({
             : "";
           setStep(0, "done", `${vision.issue_type}${dimStr} · ${vision.severity} severity · ${(vision.confidence * 100).toFixed(0)}% confidence`);
         } else {
-          setStep(0, "skipped");
+          // Vision skipped or failed — show warning but continue pipeline
+          const warn = r.warning ? `Skipped: ${r.warning}` : "No images — skipped";
+          setStep(0, "skipped", warn);
         }
       } else {
-        setStep(0, "skipped");
+        setStep(0, "skipped", "No images uploaded — using report text");
       }
 
       // ── Step 2: Material Catalogue (DB lookup — instant) ───────────────────
