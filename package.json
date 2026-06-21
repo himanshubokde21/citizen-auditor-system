@@ -50,7 +50,7 @@
     "cmdk": "^1.1.1",
     "connect-pg-simple": "^10.0.0",
     "date-fns": "^3.6.0",
-    "drizzle-orm": "^0.39.3",
+    "drizzle-orm": "^0.45.2",
     "drizzle-zod": "^0.7.1",
     "embla-carousel-react": "^8.6.0",
     "express": "^5.2.1",
@@ -112,7 +112,16 @@
   },
   "overrides": {
     "drizzle-kit": {
-      "@esbuild-kit/esm-loader": "npm:tsx@^4.20.4"
+      "@esbuild-kit/esm-loader": "npm:tsx@^4.22.0"
+    },
+    "vite": {
+      "esbuild": "^0.28.1"
+    },
+    "tsx": {
+      "esbuild": "^0.28.1"
+    },
+    "@esbuild-kit/esm-loader": {
+      "esbuild": "^0.28.1"
     }
   },
   "optionalDependencies": {
