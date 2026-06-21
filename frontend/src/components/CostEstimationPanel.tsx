@@ -57,9 +57,9 @@ function riskColor(level: string) {
 }
 
 const STEPS = [
-  { icon: Eye,        label: "Image Analysis",    desc: "Scanning for infrastructure damage"    },
-  { icon: Package,    label: "Material Extraction", desc: "Identifying repair components needed" },
-  { icon: IndianRupee, label: "Cost Estimation",   desc: "Calculating market pricing & totals"  },
+  { icon: Eye,         label: "Image Analysis",       desc: "AI scans photos for damage type, depth & dimensions" },
+  { icon: Package,     label: "Material Catalogue",   desc: "Instant DB lookup — no API call, always fast"        },
+  { icon: IndianRupee, label: "Cost Estimation",      desc: "Market pricing API (cached 5 min per issue type)"    },
 ] as const;
 
 function StepRow({
@@ -154,8 +154,10 @@ export function CostEstimationPanel({
     setVisionResult(null); setComponentResult(null);
     setPricingResult(null); setAuditResult(null);
 
+    let currentStep = 0;
     try {
       // ── Step 1: Vision Analysis ────────────────────────────────────────────
+      currentStep = 0;
       setStep(0, "running");
       let vision: VisionResult | null = null;
       if (images.length > 0) {
@@ -163,7 +165,11 @@ export function CostEstimationPanel({
         vision = r.result ?? null;
         if (vision) {
           setVisionResult(vision);
-          setStep(0, "done", `${vision.issue_type} · ${vision.severity} severity · ${(vision.confidence * 100).toFixed(0)}% confidence`);
+          const dims = vision.dimensions;
+          const dimStr = dims.depth_cm
+            ? ` · ${dims.depth_cm}cm deep${dims.width_cm ? ` × ${dims.width_cm}cm wide` : ""}`
+            : "";
+          setStep(0, "done", `${vision.issue_type}${dimStr} · ${vision.severity} severity · ${(vision.confidence * 100).toFixed(0)}% confidence`);
         } else {
           setStep(0, "skipped");
         }
@@ -171,16 +177,18 @@ export function CostEstimationPanel({
         setStep(0, "skipped");
       }
 
-      // ── Step 2: Component Extraction ──────────────────────────────────────
+      // ── Step 2: Material Catalogue (DB lookup — instant) ───────────────────
+      currentStep = 1;
       setStep(1, "running");
       const components = await apiRequest("POST", "/api/cost-estimation/step/components", {
         reportId: report.id,
         vision,
       }) as ComponentResult;
       setComponentResult(components);
-      setStep(1, "done", `${components.components?.length ?? 0} components identified`);
+      setStep(1, "done", `${components.components?.length ?? 0} items from catalogue · ${components.issue_summary}`);
 
-      // ── Step 3: Pricing + Save ─────────────────────────────────────────────
+      // ── Step 3: Pricing (cached 5 min) + Save ─────────────────────────────
+      currentStep = 2;
       setStep(2, "running");
       const { pricing, audit } = await apiRequest(
         "POST",
@@ -193,8 +201,7 @@ export function CostEstimationPanel({
 
       onEstimateReady?.(pricing);
     } catch (err: any) {
-      const failedIdx = stepStatuses.findIndex(s => s === "running");
-      if (failedIdx >= 0) setStep(failedIdx, "error", err?.message || "Request failed");
+      setStep(currentStep, "error", err?.message || "Request failed");
     } finally {
       setIsRunning(false);
     }

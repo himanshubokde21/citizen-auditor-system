@@ -5,7 +5,8 @@ import {
   integer,
   doublePrecision,
   timestamp,
-  date
+  date,
+  boolean
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -48,10 +49,8 @@ export const reports = pgTable("reports", {
   duration: text("duration"),
   requiredSkills: text("required_skills"),
 
-  // Progress tracking by contractor
   progressNote: text("progress_note"),
 
-  // AI-based budget estimation (set during admin budget allocation)
   estimatedCost: integer("estimated_cost"),
   materialCost: integer("material_cost"),
   laborCost: integer("labor_cost"),
@@ -72,7 +71,6 @@ export const reports = pgTable("reports", {
   descriptionTranslated: text("description_translated"),
   languageCode: text("language_code"),
 
-  // Citizen-uploaded images stored as JSON array of base64 strings
   images: text("images"),
 });
 
@@ -100,7 +98,26 @@ export const insertReportSchema = createInsertSchema(reports).omit({
 export type Report = typeof reports.$inferSelect;
 export type InsertReport = z.infer<typeof insertReportSchema>;
 
-// Bids table — contractor bids on published contracts
+// ─── Repair Materials Catalogue ───────────────────────────────────────────────
+// Pre-seeded per complaint type so Step 2 is a fast DB lookup (no AI call)
+
+export const repairMaterials = pgTable("repair_materials", {
+  id: serial("id").primaryKey(),
+  complaintType: text("complaint_type").notNull(),   // e.g. "pothole", "broken road"
+  severity: text("severity").notNull(),              // "low" | "medium" | "high" | "critical"
+  name: text("name").notNull(),                      // e.g. "Bituminous Macadam"
+  quantity: doublePrecision("quantity").notNull(),
+  unit: text("unit").notNull(),                      // "kg" | "sqm" | "hours" | "units" | "litre" | "trips"
+  category: text("category").notNull(),              // "material" | "labor" | "equipment" | "transport"
+  isActive: boolean("is_active").notNull().default(true),
+});
+
+export const insertRepairMaterialSchema = createInsertSchema(repairMaterials).omit({ id: true });
+export type RepairMaterial = typeof repairMaterials.$inferSelect;
+export type InsertRepairMaterial = z.infer<typeof insertRepairMaterialSchema>;
+
+// ─── Bids ─────────────────────────────────────────────────────────────────────
+
 export const bids = pgTable("bids", {
   id: serial("id").primaryKey(),
   reportId: integer("report_id").notNull().references(() => reports.id, { onDelete: "cascade" }),
@@ -108,7 +125,7 @@ export const bids = pgTable("bids", {
   bidAmount: integer("bid_amount").notNull(),
   completionTime: text("completion_time").notNull(),
   notes: text("notes"),
-  status: text("status").notNull().default("pending"), // pending | accepted | rejected
+  status: text("status").notNull().default("pending"),
   timestamp: timestamp("timestamp").defaultNow().notNull(),
 });
 
@@ -152,7 +169,6 @@ export type TransparencyProjectRow = TransparencyProject & {
   inflationPct: number | null;
   delayDays: number | null;
   reportStatus: string | null;
-  // AI-sourced budget fields (only present for live report-derived rows)
   aiEstimatedCost: number | null;
   materialCost: number | null;
   laborCost: number | null;
@@ -177,7 +193,7 @@ export type AdminStats = {
   avgInflationPct: number;
 };
 
-// ─── Report Flags (Citizen Whistleblower) ─────────────────────────────────────
+// ─── Report Flags ─────────────────────────────────────────────────────────────
 
 export const FLAG_CATEGORIES = [
   "budget_inflation",
@@ -224,26 +240,21 @@ export type FlagWithReport = ReportFlag & {
 export const costEstimations = pgTable("cost_estimations", {
   id: serial("id").primaryKey(),
   reportId: integer("report_id").notNull().references(() => reports.id, { onDelete: "cascade" }),
-  // Vision analysis (optional — null when text-only)
-  visionAnalysis: text("vision_analysis"),        // JSON string
+  visionAnalysis: text("vision_analysis"),
   imageCount: integer("image_count").default(0),
   visionConfidence: doublePrecision("vision_confidence"),
-  // Component extraction
-  components: text("components"),                 // JSON string
+  components: text("components"),
   componentConfidence: doublePrecision("component_confidence"),
-  // Pricing breakdown
   materialCost: integer("material_cost"),
   laborCost: integer("labor_cost"),
   equipmentCost: integer("equipment_cost"),
   transportCost: integer("transport_cost"),
   totalEstimatedCost: integer("total_estimated_cost"),
-  // Fraud / audit
   claimedCost: integer("claimed_cost"),
   fraudProbability: doublePrecision("fraud_probability"),
   riskLevel: text("risk_level"),
-  auditRecommendations: text("audit_recommendations"), // JSON string
-  // Meta
-  source: text("source").notNull().default("text"),   // "text" | "vision"
+  auditRecommendations: text("audit_recommendations"),
+  source: text("source").notNull().default("text"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

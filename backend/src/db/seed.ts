@@ -3,9 +3,11 @@ import { userProfiles, reports, transparencyProjects } from "@shared/schema";
 import { users } from "@shared/models/auth";
 import { eq } from "drizzle-orm";
 import { sha256 } from "../utils/hash.util";
+import { seedRepairMaterials } from "./seed-materials";
 
 export async function seedDatabase() {
   console.log("Seeding database...");
+  await seedRepairMaterials();
 
   // ── 1. Create Demo Users ────────────────────────────────────────────────────
 

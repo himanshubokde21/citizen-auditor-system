@@ -1,98 +1,87 @@
-import { GoogleGenAI } from "@google/genai";
+import { db } from "../db";
+import { repairMaterials } from "@shared/schema";
+import { eq, and } from "drizzle-orm";
 import type { VisionAnalysisResult, ComponentExtractionResult, RepairComponent } from "../types/cost-estimation.types";
 import { log } from "../utils/logger.util";
 
-function getClient(): GoogleGenAI {
-  return new GoogleGenAI({ apiKey: process.env.COMPONENT_EXTRACTION_API });
+const TYPE_MAP: Record<string, string> = {
+  "pothole":                "pothole",
+  "potholes":               "pothole",
+  "broken road":            "broken_road",
+  "broken road / potholes": "pothole",
+  "road damage":            "broken_road",
+  "crack":                  "crack",
+  "road crack":             "crack",
+  "water leakage":          "water_leakage",
+  "water leak":             "water_leakage",
+  "pipeline burst":         "water_leakage",
+  "sewage":                 "sewage",
+  "sewage overflow":        "sewage",
+  "drainage":               "sewage",
+  "garbage":                "garbage",
+  "waste":                  "garbage",
+  "street light":           "street_light",
+  "streetlight":            "street_light",
+  "bridge damage":          "bridge_damage",
+  "broken bench":           "other",
+  "graffiti":               "other",
+};
+
+function normalizeType(raw: string): string {
+  const lower = raw.toLowerCase().trim();
+  return TYPE_MAP[lower] ?? "other";
 }
 
-function buildPromptFromVision(vision: VisionAnalysisResult, area: string, complaintType: string): string {
-  return `You are a civil engineering procurement specialist for India.
-
-Based on this infrastructure issue analysis, identify ALL required repair components.
-
-Issue Details:
-- Location: ${area}
-- Type: ${complaintType}
-- Detected Issue: ${vision.issue_type} (severity: ${vision.severity})
-- Dimensions: ${JSON.stringify(vision.dimensions)}
-- Road Material: ${vision.road_material}
-- Water Leakage: ${vision.water_leakage}
-- Damage Observed: ${vision.visible_damage.join(", ")}
-- Description: ${vision.raw_description}
-
-Return ONLY valid JSON:
-{
-  "components": [
-    { "name": "<material/service name>", "quantity": <number>, "unit": "<kg|sqm|hours|units|litre|trips>", "category": "<material|labor|equipment|transport>" }
-  ],
-  "confidence": <0.0 to 1.0>,
-  "issue_summary": "<one-line summary of work required>"
+function guessSeverity(impact: string): string {
+  const l = (impact || "").toLowerCase();
+  if (l.includes("critical") || l.includes("extreme")) return "critical";
+  if (l.includes("high"))   return "high";
+  if (l.includes("medium")) return "medium";
+  return "low";
 }
 
-Rules:
-- Include ALL materials, labour hours, equipment, and transport needed
-- Use realistic Indian market quantities
-- Be specific (e.g. "bituminous macadam" not just "asphalt")
-- Return ONLY valid JSON, no markdown`;
-}
-
-function buildPromptFromText(area: string, complaintType: string, description: string, estimatedImpact: string): string {
-  return `You are a civil engineering procurement specialist for India.
-
-Based on this infrastructure complaint, identify ALL required repair components.
-
-Report Details:
-- Location: ${area}
-- Type: ${complaintType}
-- Description: ${description}
-- Estimated Impact: ${estimatedImpact}
-
-Return ONLY valid JSON:
-{
-  "components": [
-    { "name": "<material/service name>", "quantity": <number>, "unit": "<kg|sqm|hours|units|litre|trips>", "category": "<material|labor|equipment|transport>" }
-  ],
-  "confidence": <0.0 to 1.0>,
-  "issue_summary": "<one-line summary of work required>"
-}
-
-Rules:
-- Include ALL materials, labour hours, equipment, and transport needed
-- Use realistic Indian market quantities
-- Be specific (e.g. "bituminous macadam" not just "asphalt")
-- Return ONLY valid JSON, no markdown`;
-}
-
-export async function extractComponentsFromVision(
-  vision: VisionAnalysisResult,
-  area: string,
+export async function getMaterialsFromDB(
   complaintType: string,
+  severity: string,
 ): Promise<ComponentExtractionResult> {
-  const client = getClient();
-  const prompt = buildPromptFromVision(vision, area, complaintType);
-  log(`[component-extraction] Extracting from vision analysis (${vision.issue_type})`);
+  const canonical = normalizeType(complaintType);
+  log(`[materials] DB lookup: type=${canonical} severity=${severity}`);
 
-  const response = await client.models.generateContent({ model: "gemini-2.5-flash", contents: prompt });
-  const raw = (response.text || "{}").replace(/```json|```/g, "").trim();
-  const parsed = JSON.parse(raw) as ComponentExtractionResult;
-  log(`[component-extraction] Got ${parsed.components?.length ?? 0} components, confidence=${parsed.confidence}`);
-  return parsed;
+  let rows = await db.select().from(repairMaterials).where(
+    and(eq(repairMaterials.complaintType, canonical), eq(repairMaterials.severity, severity), eq(repairMaterials.isActive, true))
+  );
+
+  if (rows.length === 0 && severity !== "medium") {
+    rows = await db.select().from(repairMaterials).where(
+      and(eq(repairMaterials.complaintType, canonical), eq(repairMaterials.severity, "medium"), eq(repairMaterials.isActive, true))
+    );
+  }
+
+  if (rows.length === 0) {
+    rows = await db.select().from(repairMaterials).where(
+      and(eq(repairMaterials.complaintType, "other"), eq(repairMaterials.severity, "medium"), eq(repairMaterials.isActive, true))
+    );
+  }
+
+  const components: RepairComponent[] = rows.map(r => ({
+    name:     r.name,
+    quantity: r.quantity,
+    unit:     r.unit,
+    category: r.category as RepairComponent["category"],
+  }));
+
+  return {
+    components,
+    confidence: 0.9,
+    issue_summary: `${canonical.replace(/_/g, " ")} repair (${severity} severity) — ${components.length} components from catalogue`,
+  };
 }
 
-export async function extractComponentsFromText(
-  area: string,
+export async function extractComponents(
+  vision: VisionAnalysisResult | null,
   complaintType: string,
-  description: string,
   estimatedImpact: string,
 ): Promise<ComponentExtractionResult> {
-  const client = getClient();
-  const prompt = buildPromptFromText(area, complaintType, description, estimatedImpact);
-  log(`[component-extraction] Extracting from text (${complaintType})`);
-
-  const response = await client.models.generateContent({ model: "gemini-2.5-flash", contents: prompt });
-  const raw = (response.text || "{}").replace(/```json|```/g, "").trim();
-  const parsed = JSON.parse(raw) as ComponentExtractionResult;
-  log(`[component-extraction] Got ${parsed.components?.length ?? 0} components, confidence=${parsed.confidence}`);
-  return parsed;
+  const severity = vision?.severity ?? guessSeverity(estimatedImpact);
+  return getMaterialsFromDB(complaintType, severity);
 }

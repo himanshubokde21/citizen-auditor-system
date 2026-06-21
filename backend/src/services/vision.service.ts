@@ -1,72 +1,84 @@
-import { GoogleGenAI } from "@google/genai";
 import type { VisionAnalysisResult, ImageInput } from "../types/cost-estimation.types";
 import { log } from "../utils/logger.util";
 
-function getClient(): GoogleGenAI {
-  return new GoogleGenAI({ apiKey: process.env.IMAGE_ANALYSIS_API });
+async function callGeminiVision(imageData: string, mimeType: string): Promise<string> {
+  const apiKey = process.env.IMAGE_ANALYSIS_API;
+  if (!apiKey) throw new Error("IMAGE_ANALYSIS_API key not set");
+
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
+
+  const body = {
+    contents: [{
+      parts: [
+        { inline_data: { mime_type: mimeType, data: imageData } },
+        { text: VISION_PROMPT },
+      ],
+    }],
+    generationConfig: { temperature: 0.1, maxOutputTokens: 1024 },
+  };
+
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(30_000),
+  });
+
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(`Vision API error ${res.status}: ${err}`);
+  }
+
+  const json = await res.json() as any;
+  const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!text) throw new Error("Empty response from Vision API");
+  return text;
 }
 
 const VISION_PROMPT = `You are an expert infrastructure damage analyst for Indian municipal authorities.
 
-Analyze this infrastructure issue image and return ONLY valid JSON with this exact structure:
+Analyze the image and return ONLY valid JSON. No markdown, no explanation, no code blocks.
+
 {
-  "issue_type": "<pothole|crack|water_leakage|broken_road|garbage|sewage|street_light|bridge_damage|other>",
-  "severity": "<low|medium|high|critical>",
+  "issue_type": "pothole|crack|water_leakage|broken_road|garbage|sewage|street_light|bridge_damage|other",
+  "severity": "low|medium|high|critical",
   "dimensions": {
     "length_cm": <number or null>,
     "width_cm": <number or null>,
     "depth_cm": <number or null>,
     "area_sqm": <number or null>
   },
-  "water_leakage": <true|false>,
-  "road_material": "<asphalt|concrete|gravel|unknown>",
-  "visible_damage": ["<damage description 1>", "<damage description 2>"],
-  "confidence": <0.0 to 1.0>,
-  "raw_description": "<one sentence description of what you see>"
+  "water_leakage": true|false,
+  "road_material": "asphalt|concrete|gravel|unknown",
+  "visible_damage": ["damage 1", "damage 2"],
+  "confidence": 0.0-1.0,
+  "raw_description": "one sentence description"
 }
 
-Rules:
-- Use realistic dimensions based on visual scale cues
-- Set confidence based on image clarity and your certainty
-- Return ONLY valid JSON, no markdown, no explanation`;
+Estimate dimensions from visual scale cues. Return ONLY the JSON object, nothing else.`;
 
 export async function analyzeImage(image: ImageInput): Promise<VisionAnalysisResult> {
-  const client = getClient();
   log(`[vision] Analyzing image (${image.mimeType})`);
-
-  const response = await client.models.generateContent({
-    model: "gemini-2.5-flash",
-    contents: [
-      {
-        role: "user",
-        parts: [
-          { inlineData: { mimeType: image.mimeType, data: image.data } },
-          { text: VISION_PROMPT },
-        ],
-      },
-    ] as any,
-  });
-
-  const raw = (response.text || "{}").replace(/```json|```/g, "").trim();
-  const parsed = JSON.parse(raw) as VisionAnalysisResult;
+  const raw = await callGeminiVision(image.data, image.mimeType);
+  const cleaned = raw.replace(/```json|```/g, "").trim();
+  const parsed = JSON.parse(cleaned) as VisionAnalysisResult;
   log(`[vision] Result: ${parsed.issue_type} severity=${parsed.severity} confidence=${parsed.confidence}`);
   return parsed;
 }
 
 export async function analyzeImages(images: ImageInput[]): Promise<VisionAnalysisResult> {
   if (images.length === 0) throw new Error("No images provided");
-  if (images.length === 1) return analyzeImage(images[0]);
-
-  // For multiple images — analyze each and merge, taking highest-confidence result
-  const results = await Promise.all(images.map(img => analyzeImage(img).catch(err => {
-    log(`[vision] Image analysis failed: ${err.message}`);
-    return null;
-  })));
-
+  const toAnalyze = images.slice(0, 3);
+  const results = await Promise.all(
+    toAnalyze.map(img =>
+      analyzeImage(img).catch(err => {
+        log(`[vision] Image failed: ${err.message}`);
+        return null;
+      })
+    )
+  );
   const valid = results.filter((r): r is VisionAnalysisResult => r !== null);
   if (valid.length === 0) throw new Error("All image analyses failed");
-
-  // Merge: pick the highest confidence result, combine visible_damage from all
   const best = valid.reduce((a, b) => a.confidence >= b.confidence ? a : b);
   const allDamage = [...new Set(valid.flatMap(r => r.visible_damage))];
   return { ...best, visible_damage: allDamage };
