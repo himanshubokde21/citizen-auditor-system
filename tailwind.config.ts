@@ -76,10 +76,10 @@ export default {
           border: "var(--sidebar-accent-border)"
         },
         status: {
-          online: "rgb(34 197 94)",
+          online: "rgb(1, 161, 54)",
           away: "rgb(245 158 11)",
-          busy: "rgb(239 68 68)",
-          offline: "rgb(156 163 175)",
+          busy: "rgb(255, 0, 0)",
+          offline: "rgb(147, 147, 147)",
         },
       },
       fontFamily: {
