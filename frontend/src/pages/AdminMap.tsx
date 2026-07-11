@@ -101,7 +101,7 @@ export default function AdminMap() {
 
   const getStatusColor = (status: string) => {
     const statusColorMap: Record<string, { bg: string; text: string }> = {
-      "Report Sent": { bg: "#fce7f3", text: "#be185d" },
+      "Report Sent": { bg: "#fce7f3", text: "#c2145c" },
       "Received": { bg: "#bfdbfe", text: "#1e40af" },
       "Admin Verified": { bg: "#e9d5ff", text: "#7e22ce" },
       "Budget Allocated": { bg: "#fee2e2", text: "#dc2626" },
@@ -110,7 +110,7 @@ export default function AdminMap() {
       "Work Completed": { bg: "#f3e8ff", text: "#d91e63" },
       "Feedback Submitted": { bg: "#bfdbfe", text: "#1e40af" }
     };
-    return statusColorMap[status] || { bg: "#f3f4f6", text: "#374151" };
+    return statusColorMap[status] || { bg: "#f3f4f6", text: "#313a49" };
   };
 
   const getSeverityColor = (score: number) => {
