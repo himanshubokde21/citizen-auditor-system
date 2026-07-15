@@ -6,8 +6,9 @@ import { calculatePricing, buildAuditInsight } from "../services/pricing.service
 import { db } from "../db";
 import { costEstimations } from "@shared/schema";
 import { eq, desc } from "drizzle-orm";
-import type { ImageInput, VisionAnalysisResult, ComponentExtractionResult } from "../types/cost-estimation.types";
+import type { ImageInput, VisionAnalysisResult, ComponentExtractionResult, RunPipelineRequest } from "../types/cost-estimation.types";
 import { log } from "../utils/logger.util";
+import { proto } from "../proto";
 
 async function requireAdmin(req: any, res: Response): Promise<boolean> {
   const profile = await storage.getUserProfile(req.user.claims.sub);
@@ -124,5 +125,106 @@ export async function getEstimation(req: any, res: Response) {
     });
   } catch (err: any) {
     res.status(500).json({ message: err?.message || "Failed to fetch estimation" });
+  }
+}
+
+// ── Single-pass pipeline: runs all 3 stages server-side ───────────────────────
+// Uses protobuf to encode and validate inter-stage messages so the schema is
+// enforced at every boundary — no extra browser round-trips needed.
+export async function runPipeline(req: any, res: Response) {
+  try {
+    if (!await requireAdmin(req, res)) return;
+
+    const reportId = Number(req.params.reportId);
+    const { images, claimedCost } = req.body as RunPipelineRequest;
+
+    const report = await storage.getReport(reportId);
+    if (!report) return res.status(404).json({ message: "Report not found" });
+
+    // ── Stage 1: Vision Analysis ─────────────────────────────────────────────
+    log(`[pipeline] reportId=${reportId} stage=vision images=${images?.length ?? 0}`);
+    let visionResult: VisionAnalysisResult | null = null;
+    let visionSkipped = true;
+    let visionWarning: string | null = null;
+
+    if (images && images.length > 0) {
+      try {
+        visionResult = await analyzeImages(images);
+        visionSkipped = false;
+        // Encode through protobuf to validate the schema contract
+        const visionBuf = proto.encodeVision(visionResult);
+        visionResult = proto.decodeVision(visionBuf);
+        log(`[pipeline] stage=vision ok confidence=${visionResult.confidence}`);
+      } catch (e: any) {
+        visionWarning = e.message;
+        log(`[pipeline] stage=vision skipped: ${visionWarning}`);
+      }
+    }
+
+    // ── Stage 2: Component Extraction ────────────────────────────────────────
+    log(`[pipeline] reportId=${reportId} stage=components`);
+    const rawComponents = await extractComponents(
+      visionResult,
+      report.complaintType,
+      report.estimatedImpact,
+    );
+    // Encode through protobuf to validate schema contract
+    const componentsBuf = proto.encodeComponents(rawComponents);
+    const components: ComponentExtractionResult = proto.decodeComponents(componentsBuf);
+    log(`[pipeline] stage=components ok count=${components.components.length}`);
+
+    // ── Stage 3: Pricing + Audit ──────────────────────────────────────────────
+    log(`[pipeline] reportId=${reportId} stage=pricing`);
+    const severity = visionResult?.severity ?? "medium";
+    const rawPricing = await calculatePricing(
+      components,
+      report.area,
+      report.complaintType,
+      severity,
+    );
+    // Encode through protobuf to validate schema contract
+    const pricingBuf = proto.encodePricing(rawPricing);
+    const pricing = proto.decodePricing(pricingBuf);
+    log(`[pipeline] stage=pricing ok total=₹${pricing.total}`);
+
+    const effectiveClaimed = claimedCost ?? report.budget ?? null;
+    const audit = buildAuditInsight(pricing.total, effectiveClaimed);
+
+    // ── Persist ───────────────────────────────────────────────────────────────
+    const [saved] = await db.insert(costEstimations).values({
+      reportId,
+      source: visionSkipped ? "text" : "vision",
+      visionAnalysis: visionResult ? JSON.stringify(visionResult) : null,
+      imageCount: images?.length ?? 0,
+      visionConfidence: visionResult?.confidence ?? null,
+      components: JSON.stringify(components.components),
+      componentConfidence: components.confidence,
+      materialCost: pricing.material_cost,
+      laborCost: pricing.labor_cost,
+      equipmentCost: pricing.equipment_cost,
+      transportCost: pricing.transport_cost,
+      totalEstimatedCost: pricing.total,
+      claimedCost: effectiveClaimed ?? null,
+      fraudProbability: audit.fraud_probability,
+      riskLevel: audit.risk_level,
+      auditRecommendations: JSON.stringify(audit.recommendations),
+    }).returning();
+
+    log(`[pipeline] reportId=${reportId} done — risk=${audit.risk_level} savedId=${saved.id}`);
+
+    res.json({
+      reportId,
+      source: visionSkipped ? "text" : "vision",
+      visionSkipped,
+      visionWarning,
+      vision: visionResult,
+      components,
+      pricing,
+      audit,
+      savedId: saved.id,
+    });
+  } catch (err: any) {
+    console.error("[pipeline] error:", err);
+    res.status(500).json({ message: err?.message || "Pipeline failed" });
   }
 }

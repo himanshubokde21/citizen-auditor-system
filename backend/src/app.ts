@@ -5,6 +5,7 @@ import { errorHandler } from "./middlewares/error.middleware";
 import { applySecurityMiddleware } from "./middlewares/security.middleware";
 import { apiLimiter, aiLimiter, authLimiter } from "./middlewares/rate-limit.middleware";
 import { cacheHeaders } from "./middlewares/cache-headers.middleware";
+import { yoga } from "./graphql";
 import { setupAuth, registerAuthRoutes } from "./replit_integrations/auth";
 import { registerChatRoutes } from "./replit_integrations/chat";
 import { seedDatabase } from "./db/seed";
@@ -63,6 +64,11 @@ export async function createApp() {
 
   app.use("/api/cost-estimation", costEstimationRouter);
   registerChatRoutes(app);
+
+  // ── GraphQL endpoint ─────────────────────────────────────────────────────────
+  // Exposes reports, transparency, blockchain, flags via a single flexible query.
+  // GraphiQL playground available at /graphql in development.
+  app.use("/graphql", yoga);
 
   app.use(errorHandler);
 
