@@ -2,6 +2,9 @@ import express from "express";
 import { createServer } from "http";
 import { requestLogger } from "./middlewares/logger.middleware";
 import { errorHandler } from "./middlewares/error.middleware";
+import { applySecurityMiddleware } from "./middlewares/security.middleware";
+import { apiLimiter, aiLimiter, authLimiter } from "./middlewares/rate-limit.middleware";
+import { cacheHeaders } from "./middlewares/cache-headers.middleware";
 import { setupAuth, registerAuthRoutes } from "./replit_integrations/auth";
 import { registerChatRoutes } from "./replit_integrations/chat";
 import { seedDatabase } from "./db/seed";
@@ -24,25 +27,41 @@ export async function createApp() {
   const app = express();
   const httpServer = createServer(app);
 
+  // ── Security & Compression ───────────────────────────────────────────────────
+  applySecurityMiddleware(app);
+
   app.use(express.json({
+    limit: "10mb", // allow image uploads via base64
     verify: (req, _res, buf) => { req.rawBody = buf; },
   }));
   app.use(express.urlencoded({ extended: false }));
   app.use(requestLogger);
 
+  // ── Rate limiting ────────────────────────────────────────────────────────────
+  app.use("/api", apiLimiter);
+  app.use("/api/login", authLimiter);
+  app.use("/api/callback", authLimiter);
+  app.use("/api/cost-estimation", aiLimiter);
+  app.use("/api/reports/generate", aiLimiter);
+  app.use("/api/reports/translate", aiLimiter);
+
+  // ── Auth ─────────────────────────────────────────────────────────────────────
   await seedDatabase();
   await setupAuth(app);
   registerAuthRoutes(app);
 
-  // ── API Routes ──────────────────────────────────────────────────────────────
+  // ── API Routes ───────────────────────────────────────────────────────────────
   app.use("/api/users",        userRouter);
   app.use("/api/reports",      reportRouter);
   app.use("/api/bids",         bidRouter);
   app.use("/api/admin",        adminRouter);
-  app.use("/api/transparency", transparencyRouter);
   app.use("/api/flags",        flagRouter);
-  app.use("/api/blockchain",       blockchainRouter);
-  app.use("/api/cost-estimation",  costEstimationRouter);
+
+  // Cache-Control headers for public read-heavy routes (30s browser cache)
+  app.use("/api/transparency", cacheHeaders(30), transparencyRouter);
+  app.use("/api/blockchain",   cacheHeaders(60), blockchainRouter);
+
+  app.use("/api/cost-estimation", costEstimationRouter);
   registerChatRoutes(app);
 
   app.use(errorHandler);
