@@ -16,28 +16,56 @@ async function requireAdmin(req: any, res: Response): Promise<boolean> {
   return true;
 }
 
+// ─── Helper: load images stored in the report record ─────────────────────────
+// This avoids sending large base64 payloads over the wire twice.
+function getReportImages(report: any): ImageInput[] {
+  try {
+    const raw = report.images;
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 // ── Step 1: Vision Analysis ────────────────────────────────────────────────────
-// Always returns 200. If vision fails (quota, network), returns skipped=true + warning
-// so the frontend can continue to Steps 2 & 3 with text-based analysis.
+// Body: { reportId: number, additionalImages?: ImageInput[] }
+// The backend fetches citizen-uploaded images from the report record so the
+// frontend never needs to re-send large base64 payloads.
 export async function stepVision(req: any, res: Response) {
   try {
     if (!await requireAdmin(req, res)) return;
-    const { images } = req.body as { images?: ImageInput[] };
 
-    if (!images || images.length === 0) {
-      log("[cost-estimation] Step 1: no images — skipping vision");
-      return res.json({ skipped: true, result: null, warning: null });
+    const { reportId, additionalImages } = req.body as {
+      reportId: number;
+      additionalImages?: ImageInput[];
+    };
+
+    if (!reportId) {
+      return res.status(400).json({ message: "reportId is required" });
     }
 
-    log(`[cost-estimation] Step 1: analyzing ${images.length} image(s)`);
+    const report = await storage.getReport(Number(reportId));
+    if (!report) return res.status(404).json({ message: "Report not found" });
+
+    // Combine citizen images (from DB) + any additional images the admin added
+    const citizenImages = getReportImages(report);
+    const extra = Array.isArray(additionalImages) ? additionalImages : [];
+    const allImages = [...citizenImages, ...extra];
+
+    if (allImages.length === 0) {
+      log("[cost-estimation] Step 1: no images in report — skipping vision");
+      return res.json({ skipped: true, result: null, warning: null, imageCount: 0 });
+    }
+
+    log(`[cost-estimation] Step 1: analyzing ${allImages.length} image(s) for ${report.complaintType}`);
     try {
-      const result = await analyzeImages(images);
-      return res.json({ skipped: false, result, warning: null });
+      const result = await analyzeImages(allImages, report.complaintType);
+      return res.json({ skipped: false, result, warning: null, imageCount: allImages.length });
     } catch (visionErr: any) {
-      // Vision failed (quota exceeded, network error, etc.)
-      // Return a graceful skip so the pipeline can continue with text data
       log(`[cost-estimation] Step 1 vision failed (graceful skip): ${visionErr.message}`);
-      return res.json({ skipped: true, result: null, warning: visionErr.message });
+      return res.json({ skipped: true, result: null, warning: visionErr.message, imageCount: allImages.length });
     }
   } catch (err: any) {
     console.error("[cost-estimation] Step 1 error:", err);
@@ -53,7 +81,7 @@ export async function stepComponents(req: any, res: Response) {
     const report = await storage.getReport(Number(reportId));
     if (!report) return res.status(404).json({ message: "Report not found" });
     log(`[cost-estimation] Step 2: DB material lookup for report #${reportId}`);
-    const result = await extractComponents(vision, report.complaintType, report.estimatedImpact);
+    const result = await extractComponents(vision, report.complaintType, report.estimatedImpact ?? "");
     res.json(result);
   } catch (err: any) {
     console.error("[cost-estimation] Step 2 error:", err);
@@ -129,29 +157,31 @@ export async function getEstimation(req: any, res: Response) {
 }
 
 // ── Single-pass pipeline: runs all 3 stages server-side ───────────────────────
-// Uses protobuf to encode and validate inter-stage messages so the schema is
-// enforced at every boundary — no extra browser round-trips needed.
+// Uses protobuf to encode and validate inter-stage messages.
 export async function runPipeline(req: any, res: Response) {
   try {
     if (!await requireAdmin(req, res)) return;
 
     const reportId = Number(req.params.reportId);
-    const { images, claimedCost } = req.body as RunPipelineRequest;
+    const { additionalImages, claimedCost } = req.body as RunPipelineRequest & { additionalImages?: ImageInput[] };
 
     const report = await storage.getReport(reportId);
     if (!report) return res.status(404).json({ message: "Report not found" });
 
     // ── Stage 1: Vision Analysis ─────────────────────────────────────────────
-    log(`[pipeline] reportId=${reportId} stage=vision images=${images?.length ?? 0}`);
+    const citizenImages = getReportImages(report);
+    const extra = Array.isArray(additionalImages) ? additionalImages : [];
+    const allImages = [...citizenImages, ...extra];
+
+    log(`[pipeline] reportId=${reportId} stage=vision images=${allImages.length}`);
     let visionResult: VisionAnalysisResult | null = null;
     let visionSkipped = true;
     let visionWarning: string | null = null;
 
-    if (images && images.length > 0) {
+    if (allImages.length > 0) {
       try {
-        visionResult = await analyzeImages(images);
+        visionResult = await analyzeImages(allImages, report.complaintType);
         visionSkipped = false;
-        // Encode through protobuf to validate the schema contract
         const visionBuf = proto.encodeVision(visionResult);
         visionResult = proto.decodeVision(visionBuf);
         log(`[pipeline] stage=vision ok confidence=${visionResult.confidence}`);
@@ -166,36 +196,25 @@ export async function runPipeline(req: any, res: Response) {
     const rawComponents = await extractComponents(
       visionResult,
       report.complaintType,
-      report.estimatedImpact,
+      report.estimatedImpact ?? "",
     );
-    // Encode through protobuf to validate schema contract
     const componentsBuf = proto.encodeComponents(rawComponents);
     const components: ComponentExtractionResult = proto.decodeComponents(componentsBuf);
-    log(`[pipeline] stage=components ok count=${components.components.length}`);
 
     // ── Stage 3: Pricing + Audit ──────────────────────────────────────────────
-    log(`[pipeline] reportId=${reportId} stage=pricing`);
     const severity = visionResult?.severity ?? "medium";
-    const rawPricing = await calculatePricing(
-      components,
-      report.area,
-      report.complaintType,
-      severity,
-    );
-    // Encode through protobuf to validate schema contract
+    const rawPricing = await calculatePricing(components, report.area, report.complaintType, severity);
     const pricingBuf = proto.encodePricing(rawPricing);
     const pricing = proto.decodePricing(pricingBuf);
-    log(`[pipeline] stage=pricing ok total=₹${pricing.total}`);
 
     const effectiveClaimed = claimedCost ?? report.budget ?? null;
     const audit = buildAuditInsight(pricing.total, effectiveClaimed);
 
-    // ── Persist ───────────────────────────────────────────────────────────────
     const [saved] = await db.insert(costEstimations).values({
       reportId,
       source: visionSkipped ? "text" : "vision",
       visionAnalysis: visionResult ? JSON.stringify(visionResult) : null,
-      imageCount: images?.length ?? 0,
+      imageCount: allImages.length,
       visionConfidence: visionResult?.confidence ?? null,
       components: JSON.stringify(components.components),
       componentConfidence: components.confidence,
@@ -210,18 +229,10 @@ export async function runPipeline(req: any, res: Response) {
       auditRecommendations: JSON.stringify(audit.recommendations),
     }).returning();
 
-    log(`[pipeline] reportId=${reportId} done — risk=${audit.risk_level} savedId=${saved.id}`);
-
     res.json({
-      reportId,
-      source: visionSkipped ? "text" : "vision",
-      visionSkipped,
-      visionWarning,
-      vision: visionResult,
-      components,
-      pricing,
-      audit,
-      savedId: saved.id,
+      reportId, source: visionSkipped ? "text" : "vision",
+      visionSkipped, visionWarning, vision: visionResult,
+      components, pricing, audit, savedId: saved.id,
     });
   } catch (err: any) {
     console.error("[pipeline] error:", err);

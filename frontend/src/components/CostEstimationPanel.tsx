@@ -4,7 +4,8 @@ import { Report } from "@shared/schema";
 import {
   Loader2, ImagePlus, X, CheckCircle2, AlertTriangle,
   Eye, Package, IndianRupee, ShieldAlert, Play,
-  ChevronDown, ChevronUp, Wrench, Truck, CircleDot, BarChart3
+  ChevronDown, ChevronUp, Wrench, Truck, CircleDot, BarChart3,
+  ImageOff, WifiOff,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -56,10 +57,14 @@ function riskColor(level: string) {
   return "bg-green-50 border-green-200 text-green-800 dark:bg-green-500/10 dark:border-green-500/30 dark:text-green-400";
 }
 
+function isQuotaError(msg: string) {
+  return msg.toLowerCase().includes("quota") || msg.toLowerCase().includes("429") || msg.toLowerCase().includes("resource_exhausted");
+}
+
 const STEPS = [
-  { icon: Eye,         label: "Image Analysis",       desc: "AI scans photos for damage type, depth & dimensions" },
-  { icon: Package,     label: "Material Catalogue",   desc: "Instant DB lookup — no API call, always fast"        },
-  { icon: IndianRupee, label: "Cost Estimation",      desc: "Market pricing API (cached 5 min per issue type)"    },
+  { icon: Eye,         label: "Image Analysis",       desc: "AI scans site photos for damage type, dimensions & severity" },
+  { icon: Package,     label: "Material Catalogue",   desc: "Instant DB lookup — no API call, always fast"               },
+  { icon: IndianRupee, label: "Cost Estimation",      desc: "Market pricing API (cached 5 min per issue type)"           },
 ] as const;
 
 function StepRow({
@@ -70,37 +75,43 @@ function StepRow({
 }) {
   const isActive  = status === "running";
   const isDone    = status === "done" || status === "skipped";
-  const isWaiting = status === "waiting";
+  const isError   = status === "error";
 
   return (
     <div className={`flex items-start gap-3 p-3 rounded-lg transition-all duration-300 ${
       isActive  ? "bg-violet-50 dark:bg-violet-500/10 border border-violet-200 dark:border-violet-500/30" :
       isDone    ? "bg-muted/40 border border-transparent" :
+      isError   ? "bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30" :
                   "border border-transparent opacity-50"
     }`}>
-      {/* Step number / spinner / check */}
       <div className={`w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 text-xs font-bold transition-colors ${
-        isActive ? "bg-violet-600 text-white" :
-        isDone   ? "bg-green-500 text-white" :
-        status === "error" ? "bg-red-500 text-white" :
-                   "bg-muted text-muted-foreground"
+        isActive  ? "bg-violet-600 text-white" :
+        isError   ? "bg-red-500 text-white" :
+        isDone    ? "bg-green-500 text-white" :
+                    "bg-muted text-muted-foreground"
       }`}>
-        {isActive    ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> :
-         isDone      ? (status === "skipped" ? "—" : <CheckCircle2 className="w-3.5 h-3.5" />) :
-         status === "error" ? <AlertTriangle className="w-3.5 h-3.5" /> :
-                      index + 1}
+        {isActive  ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> :
+         isError   ? <AlertTriangle className="w-3.5 h-3.5" /> :
+         isDone    ? (status === "skipped" ? "—" : <CheckCircle2 className="w-3.5 h-3.5" />) :
+                     index + 1}
       </div>
 
-      {/* Content */}
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
           <Icon className={`w-3.5 h-3.5 flex-shrink-0 ${isActive ? "text-violet-600 dark:text-violet-400" : "text-muted-foreground"}`} />
-          <span className={`text-sm font-semibold ${isActive ? "text-violet-700 dark:text-violet-400" : isDone ? "text-foreground" : "text-muted-foreground"}`}>
+          <span className={`text-sm font-semibold ${
+            isActive ? "text-violet-700 dark:text-violet-400" :
+            isDone   ? "text-foreground" :
+            isError  ? "text-red-600 dark:text-red-400" :
+                       "text-muted-foreground"
+          }`}>
             {label}
           </span>
-          {status === "skipped" && <span className="text-xs text-muted-foreground italic">(no images)</span>}
+          {status === "skipped" && <span className="text-xs text-muted-foreground italic">(skipped)</span>}
         </div>
-        <p className="text-xs text-muted-foreground mt-0.5">{detail || desc}</p>
+        <p className={`text-xs mt-0.5 break-words ${isError ? "text-red-600 dark:text-red-400" : "text-muted-foreground"}`}>
+          {detail || desc}
+        </p>
       </div>
     </div>
   );
@@ -117,23 +128,25 @@ export function CostEstimationPanel({
   claimedCost?: number;
   onEstimateReady?: (pricing: PricingResult) => void;
 }) {
-  // Pre-load citizen-uploaded images
-  const citizenImages: ImageInput[] = (() => {
+  // Count citizen-uploaded images (stored in report.images — fetched by backend)
+  const citizenImageCount: number = (() => {
     try {
       const raw = (report as any).images;
-      if (!raw) return [];
-      const parsed = JSON.parse(raw) as ImageInput[];
-      return Array.isArray(parsed) ? parsed : [];
-    } catch { return []; }
+      if (!raw) return 0;
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.length : 0;
+    } catch { return 0; }
   })();
 
-  const [images, setImages]           = useState<ImageInput[]>(citizenImages);
-  const [previews, setPreviews]       = useState<string[]>(citizenImages.map(i => `data:${i.mimeType};base64,${i.data}`));
+  // Only track NEW images added by the admin in this session
+  const [additionalImages, setAdditionalImages] = useState<ImageInput[]>([]);
+  const [additionalPreviews, setAdditionalPreviews] = useState<string[]>([]);
+
   const [stepStatuses, setStepStatuses] = useState<StepStatus[]>(["waiting", "waiting", "waiting"]);
   const [stepDetails, setStepDetails]   = useState<(string | undefined)[]>([undefined, undefined, undefined]);
-  const [isRunning, setIsRunning]     = useState(false);
+  const [isRunning, setIsRunning]       = useState(false);
   const [showComponents, setShowComponents] = useState(false);
-  const [showVision, setShowVision]   = useState(false);
+  const [showVision, setShowVision]     = useState(false);
 
   const [visionResult,    setVisionResult]    = useState<VisionResult | null>(null);
   const [componentResult, setComponentResult] = useState<ComponentResult | null>(null);
@@ -141,6 +154,8 @@ export function CostEstimationPanel({
   const [auditResult,     setAuditResult]     = useState<AuditResult | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const totalImageCount = citizenImageCount + additionalImages.length;
 
   function setStep(i: number, status: StepStatus, detail?: string) {
     setStepStatuses(prev => { const n = [...prev]; n[i] = status; return n; });
@@ -157,26 +172,36 @@ export function CostEstimationPanel({
     let currentStep = 0;
     try {
       // ── Step 1: Vision Analysis ────────────────────────────────────────────
+      // Send reportId — backend fetches citizen images from DB.
+      // Only send additionalImages (admin-added) if any.
       currentStep = 0;
       setStep(0, "running");
       let vision: VisionResult | null = null;
-      if (images.length > 0) {
-        const r = await apiRequest("POST", "/api/cost-estimation/step/vision", { images }) as any;
-        vision = r.result ?? null;
-        if (vision) {
-          setVisionResult(vision);
-          const dims = vision.dimensions;
-          const dimStr = dims.depth_cm
-            ? ` · ${dims.depth_cm}cm deep${dims.width_cm ? ` × ${dims.width_cm}cm wide` : ""}`
-            : "";
-          setStep(0, "done", `${vision.issue_type}${dimStr} · ${vision.severity} severity · ${(vision.confidence * 100).toFixed(0)}% confidence`);
-        } else {
-          // Vision skipped or failed — show warning but continue pipeline
-          const warn = r.warning ? `Skipped: ${r.warning}` : "No images — skipped";
-          setStep(0, "skipped", warn);
-        }
+
+      const visionBody: any = { reportId: report.id };
+      if (additionalImages.length > 0) visionBody.additionalImages = additionalImages;
+
+      const r = await apiRequest("POST", "/api/cost-estimation/step/vision", visionBody) as any;
+      vision = r.result ?? null;
+
+      if (vision) {
+        setVisionResult(vision);
+        const dims = vision.dimensions;
+        const dimStr = dims.depth_cm
+          ? ` · ${dims.depth_cm}cm deep${dims.width_cm ? ` × ${dims.width_cm}cm wide` : ""}`
+          : "";
+        setStep(0, "done", `${vision.issue_type.replace(/_/g, " ")}${dimStr} · ${vision.severity} severity · ${(vision.confidence * 100).toFixed(0)}% confidence`);
+      } else if (r.imageCount === 0) {
+        setStep(0, "skipped", "No site photos in report — using text-based analysis");
+      } else if (r.warning) {
+        // API call was made but failed (quota, network, etc.)
+        const isQuota = isQuotaError(r.warning);
+        setStep(0, "skipped", isQuota
+          ? "⚠ API quota exceeded — vision skipped, using text fallback"
+          : `Vision skipped: ${r.warning.slice(0, 120)}`
+        );
       } else {
-        setStep(0, "skipped", "No images uploaded — using report text");
+        setStep(0, "skipped", "Vision analysis skipped — continuing with text data");
       }
 
       // ── Step 2: Material Catalogue (DB lookup — instant) ───────────────────
@@ -187,7 +212,8 @@ export function CostEstimationPanel({
         vision,
       }) as ComponentResult;
       setComponentResult(components);
-      setStep(1, "done", `${components.components?.length ?? 0} items from catalogue · ${components.issue_summary}`);
+      const summary = components.issue_summary || `${report.complaintType} repair`;
+      setStep(1, "done", `${components.components?.length ?? 0} items from catalogue · ${summary}`);
 
       // ── Step 3: Pricing (cached 5 min) + Save ─────────────────────────────
       currentStep = 2;
@@ -203,7 +229,12 @@ export function CostEstimationPanel({
 
       onEstimateReady?.(pricing);
     } catch (err: any) {
-      setStep(currentStep, "error", err?.message || "Request failed");
+      const msg = err?.message || "Request failed";
+      const isQuota = isQuotaError(msg);
+      setStep(currentStep, "error", isQuota
+        ? "⚠ API quota exceeded (free tier limit) — try again later or upgrade API plan"
+        : msg
+      );
     } finally {
       setIsRunning(false);
     }
@@ -215,18 +246,18 @@ export function CostEstimationPanel({
       const reader = new FileReader();
       reader.onload = ev => {
         const dataUrl = ev.target?.result as string;
-        const base64 = dataUrl.split(",")[1];
-        setImages(prev => [...prev, { data: base64, mimeType: file.type as any }]);
-        setPreviews(prev => [...prev, dataUrl]);
+        const base64  = dataUrl.split(",")[1];
+        setAdditionalImages(prev => [...prev, { data: base64, mimeType: file.type as any }]);
+        setAdditionalPreviews(prev => [...prev, dataUrl]);
       };
       reader.readAsDataURL(file);
     });
     e.target.value = "";
   }
 
-  function removeImage(i: number) {
-    setImages(prev => prev.filter((_, j) => j !== i));
-    setPreviews(prev => prev.filter((_, j) => j !== i));
+  function removeAdditionalImage(i: number) {
+    setAdditionalImages(prev => prev.filter((_, j) => j !== i));
+    setAdditionalPreviews(prev => prev.filter((_, j) => j !== i));
   }
 
   const isDone = stepStatuses.every(s => s === "done" || s === "skipped");
@@ -249,50 +280,60 @@ export function CostEstimationPanel({
 
       <div className="p-4 space-y-4">
 
-        {/* Image Upload */}
+        {/* Image Section */}
         {!hasRun && (
           <div className="space-y-2">
-            {previews.length > 0 ? (
+            {/* Citizen pre-loaded images badge */}
+            {citizenImageCount > 0 && (
+              <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-violet-50 dark:bg-violet-500/10 border border-violet-200 dark:border-violet-500/20">
+                <Eye className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400 flex-shrink-0" />
+                <span className="text-xs text-violet-700 dark:text-violet-400 font-medium">
+                  {citizenImageCount} citizen-uploaded photo{citizenImageCount > 1 ? "s" : ""} ready for analysis
+                </span>
+              </div>
+            )}
+
+            {/* Admin-added additional images */}
+            {additionalPreviews.length > 0 && (
               <div className="flex flex-wrap gap-2">
-                {previews.map((src, i) => (
+                {additionalPreviews.map((src, i) => (
                   <div key={i} className="relative w-14 h-14 rounded-lg overflow-hidden border group">
                     <img src={src} className="w-full h-full object-cover" alt="" />
                     <button
                       type="button"
-                      onClick={() => removeImage(i)}
+                      onClick={() => removeAdditionalImage(i)}
                       className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity"
-                      data-testid={`button-remove-img-${i}`}
+                      data-testid={`button-remove-extra-img-${i}`}
                     >
                       <X className="w-4 h-4 text-white" />
                     </button>
                   </div>
                 ))}
-                {previews.length < 5 && (
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="w-14 h-14 rounded-lg border-2 border-dashed border-muted-foreground/30 flex items-center justify-center hover:border-violet-400 hover:bg-violet-50 dark:hover:bg-violet-500/10 transition-colors"
-                  >
-                    <ImagePlus className="w-4 h-4 text-muted-foreground" />
-                  </button>
-                )}
               </div>
-            ) : (
+            )}
+
+            {/* Add additional images button */}
+            {additionalPreviews.length < 3 && (
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="w-full flex items-center gap-2 px-3 py-2.5 rounded-lg border-2 border-dashed border-muted-foreground/25 text-muted-foreground hover:border-violet-400 hover:bg-violet-50 dark:hover:bg-violet-500/10 hover:text-violet-600 dark:hover:text-violet-400 transition-colors text-xs"
-                data-testid="button-upload-images"
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-lg border-2 border-dashed border-muted-foreground/25 text-muted-foreground hover:border-violet-400 hover:bg-violet-50 dark:hover:bg-violet-500/10 hover:text-violet-600 dark:hover:text-violet-400 transition-colors text-xs"
+                data-testid="button-upload-extra-images"
               >
                 <ImagePlus className="w-4 h-4 flex-shrink-0" />
-                Add site photos for vision analysis (optional — JPEG / PNG / WebP)
+                {citizenImageCount > 0
+                  ? "Add additional site photos (optional)"
+                  : "Upload site photos for visual analysis (optional — JPEG / PNG / WebP)"}
               </button>
             )}
-            {citizenImages.length > 0 && previews.length === citizenImages.length && (
-              <p className="text-xs text-violet-600 dark:text-violet-400 font-medium pl-0.5">
-                ✓ {citizenImages.length} citizen-uploaded photo{citizenImages.length > 1 ? "s" : ""} pre-loaded
-              </p>
+
+            {citizenImageCount === 0 && additionalPreviews.length === 0 && (
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-muted/40 text-xs text-muted-foreground">
+                <ImageOff className="w-3.5 h-3.5 flex-shrink-0" />
+                No photos in this report — analysis will use text description only
+              </div>
             )}
+
             <input
               ref={fileInputRef}
               type="file"
@@ -334,8 +375,8 @@ export function CostEstimationPanel({
               <><Loader2 className="w-4 h-4 animate-spin mr-2" />Running Analysis…</>
             ) : (
               <><Play className="w-4 h-4 mr-2" />
-                {images.length > 0
-                  ? `Start Analysis (${images.length} image${images.length > 1 ? "s" : ""})`
+                {totalImageCount > 0
+                  ? `Start Analysis (${totalImageCount} image${totalImageCount > 1 ? "s" : ""})`
                   : "Start Analysis (text-based)"}
               </>
             )}
@@ -346,7 +387,7 @@ export function CostEstimationPanel({
         {hasRun && pricingResult && auditResult && (
           <div className="space-y-3">
 
-            {/* Vision Summary (collapsible) */}
+            {/* Vision Summary */}
             {visionResult && (
               <button
                 type="button"
@@ -355,7 +396,7 @@ export function CostEstimationPanel({
                 data-testid="button-toggle-vision"
               >
                 <Eye className="w-3.5 h-3.5 text-violet-600 flex-shrink-0" />
-                <span className="capitalize">{visionResult.issue_type}</span>
+                <span className="capitalize">{visionResult.issue_type.replace(/_/g, " ")}</span>
                 <span className="text-muted-foreground ml-1">— {visionResult.raw_description.slice(0, 60)}…</span>
                 {showVision ? <ChevronUp className="w-3 h-3 ml-auto" /> : <ChevronDown className="w-3 h-3 ml-auto" />}
               </button>
@@ -363,7 +404,7 @@ export function CostEstimationPanel({
             {showVision && visionResult && (
               <div className="px-3 py-2 rounded-lg border text-xs space-y-1.5">
                 <p className="italic text-muted-foreground">"{visionResult.raw_description}"</p>
-                <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+                <div className="grid grid-cols-2 gap-x-4 gap-y-1">
                   <span className="text-muted-foreground">Severity</span>
                   <span className="font-medium capitalize">{visionResult.severity}</span>
                   <span className="text-muted-foreground">Material</span>
@@ -372,6 +413,12 @@ export function CostEstimationPanel({
                   <span className={`font-medium ${visionResult.water_leakage ? "text-red-600" : "text-green-600"}`}>
                     {visionResult.water_leakage ? "Yes" : "No"}
                   </span>
+                  {visionResult.visible_damage?.length > 0 && (
+                    <>
+                      <span className="text-muted-foreground">Damage</span>
+                      <span className="font-medium">{visionResult.visible_damage.join(", ")}</span>
+                    </>
+                  )}
                 </div>
               </div>
             )}
@@ -503,10 +550,10 @@ export function CostEstimationPanel({
                 setPricingResult(null); setAuditResult(null);
                 setVisionResult(null); setComponentResult(null);
               }}
-              className="w-full text-xs text-violet-600 dark:text-violet-400 hover:underline py-1"
-              data-testid="button-rerun"
+              className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-2"
+              data-testid="button-rerun-pipeline"
             >
-              ↺ Run again with different images
+              Re-run analysis
             </button>
           </div>
         )}
