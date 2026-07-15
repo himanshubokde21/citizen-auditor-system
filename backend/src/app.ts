@@ -3,6 +3,7 @@ import { createServer } from "http";
 import { requestLogger } from "./middlewares/logger.middleware";
 import { errorHandler } from "./middlewares/error.middleware";
 import { setupAuth, registerAuthRoutes } from "./replit_integrations/auth";
+import { registerChatRoutes } from "./replit_integrations/chat";
 import { seedDatabase } from "./db/seed";
 import userRouter from "./routes/user.router";
 import reportRouter from "./routes/report.router";
@@ -42,6 +43,7 @@ export async function createApp() {
   app.use("/api/flags",        flagRouter);
   app.use("/api/blockchain",       blockchainRouter);
   app.use("/api/cost-estimation",  costEstimationRouter);
+  registerChatRoutes(app);
 
   app.use(errorHandler);
 

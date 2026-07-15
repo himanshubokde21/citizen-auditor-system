@@ -71,6 +71,45 @@ Rules:
   return text;
 }
 
+// ─── Formula-based fallback (used when API quota is exhausted) ────────────────
+
+const UNIT_RATES: Record<string, number> = {
+  kg: 85, sqm: 1200, hours: 650, units: 950, litre: 120, trips: 2200,
+};
+
+const SEVERITY_MULTIPLIER: Record<string, number> = {
+  low: 0.7, medium: 1.0, high: 1.4, critical: 1.9,
+};
+
+function formulaPricing(
+  extraction: ComponentExtractionResult,
+  severity: string,
+): PricingBreakdown {
+  const mult = SEVERITY_MULTIPLIER[severity] ?? 1.0;
+  let material_cost = 0, labor_cost = 0, equipment_cost = 0, transport_cost = 0;
+
+  const pricedComponents = extraction.components.map(c => {
+    const unitRate = UNIT_RATES[c.unit] ?? 500;
+    const unit_cost = Math.round(unitRate * mult);
+    const total_cost = Math.round(unit_cost * c.quantity);
+    if (c.category === "material")  material_cost  += total_cost;
+    if (c.category === "labor")     labor_cost     += total_cost;
+    if (c.category === "equipment") equipment_cost += total_cost;
+    if (c.category === "transport") transport_cost += total_cost;
+    return { ...c, unit_cost, total_cost };
+  });
+
+  const overhead_cost = Math.round((material_cost + labor_cost + equipment_cost) * 0.05);
+  const total = material_cost + labor_cost + equipment_cost + transport_cost + overhead_cost;
+
+  return {
+    material_cost, labor_cost, equipment_cost, transport_cost, overhead_cost,
+    total, regional_multiplier: mult,
+    components: pricedComponents,
+    assumptions: "Formula-based estimate using standard Indian market rates (API quota exhausted)",
+  };
+}
+
 // ─── Main entry point ─────────────────────────────────────────────────────────
 
 export async function calculatePricing(
@@ -84,18 +123,24 @@ export async function calculatePricing(
 
   if (cached) {
     log(`[pricing] Cache HIT for ${key} — skipping API call`);
-    // Re-attach the actual components from this report (quantities may differ)
     return { ...cached, components: extraction.components.map(c => ({ ...c, unit_cost: 0, total_cost: 0 })) };
   }
 
   log(`[pricing] Cache MISS for ${key} — calling API`);
-  const raw = await callPricingAPI(extraction.components, area);
-  const cleaned = raw.replace(/```json|```/g, "").trim();
-  const pricing = JSON.parse(cleaned) as PricingBreakdown;
-
-  log(`[pricing] Total: ₹${pricing.total} (mat=${pricing.material_cost} lab=${pricing.labor_cost})`);
-  pricingCache.set(key, { data: pricing, at: Date.now() });
-  return pricing;
+  try {
+    const raw = await callPricingAPI(extraction.components, area);
+    const cleaned = raw.replace(/```json|```/g, "").trim();
+    const pricing = JSON.parse(cleaned) as PricingBreakdown;
+    log(`[pricing] API total: ₹${pricing.total} (mat=${pricing.material_cost} lab=${pricing.labor_cost})`);
+    pricingCache.set(key, { data: pricing, at: Date.now() });
+    return pricing;
+  } catch (err: any) {
+    log(`[pricing] API failed (${err.message.slice(0, 60)}) — using formula fallback`);
+    const fallback = formulaPricing(extraction, severity);
+    log(`[pricing] Formula total: ₹${fallback.total}`);
+    pricingCache.set(key, { data: fallback, at: Date.now() });
+    return fallback;
+  }
 }
 
 // ─── Fraud / Audit ────────────────────────────────────────────────────────────
