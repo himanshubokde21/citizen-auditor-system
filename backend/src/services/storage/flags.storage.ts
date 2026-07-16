@@ -3,10 +3,22 @@ import { reportFlags } from "@shared/models/report-flags";
 import { reports } from "@shared/models/reports";
 import { bids } from "@shared/models/bids";
 import { eq, desc, and } from "drizzle-orm";
+import { cache, TTL } from "../../cache";
 import type { ReportFlag } from "@shared/models/report-flags";
 import type { Report } from "@shared/models/reports";
 import type { CorruptionStats } from "../../types/storage.types";
 import { INFLATION_THRESHOLD_PCT } from "../../constants/inflation";
+
+const KEY = {
+  counts:     () => "flags:counts",
+  all:        () => "flags:all",
+  corruption: () => "flags:corruption",
+  userFlag:   (reportId: number, userId: string) => `flags:user:${reportId}:${userId}`,
+};
+
+function invalidateFlags() {
+  return cache.flush("flags:*");
+}
 
 export async function flagReport(
   reportId: number,
@@ -21,9 +33,7 @@ export async function flagReport(
 
   if (inflationPct !== null && inflationPct <= INFLATION_THRESHOLD_PCT && category === "budget_inflation") {
     return {
-      flag: {} as ReportFlag,
-      inflationPct,
-      blocked: true,
+      flag: {} as ReportFlag, inflationPct, blocked: true,
       blockReason: `Inflation is only ${inflationPct.toFixed(1)}% — below the ${INFLATION_THRESHOLD_PCT}% threshold for flagging`,
     };
   }
@@ -35,32 +45,45 @@ export async function flagReport(
 
   if (inflationPct !== null && inflationPct > INFLATION_THRESHOLD_PCT) {
     await db.update(reports).set({ status: "Under Investigation" }).where(eq(reports.id, reportId));
+    await cache.flush("reports:*");
   }
 
+  await invalidateFlags();
   return { flag, inflationPct, blocked: false };
 }
 
 export async function hasUserFlaggedReport(reportId: number, userId: string): Promise<boolean> {
+  const key = KEY.userFlag(reportId, userId);
+  const cached = await cache.get<boolean>(key);
+  if (cached !== null) return cached;
   const [flag] = await db.select().from(reportFlags)
     .where(and(eq(reportFlags.reportId, reportId), eq(reportFlags.userId, userId)));
-  return !!flag;
+  const result = !!flag;
+  await cache.set(key, result, TTL.MEDIUM);
+  return result;
 }
 
 export async function getFlagCountsAll(): Promise<Record<number, number>> {
+  const cached = await cache.get<Record<number, number>>(KEY.counts());
+  if (cached) return cached;
   const flags = await db.select({ reportId: reportFlags.reportId }).from(reportFlags)
     .where(eq(reportFlags.status, "pending"));
   const counts: Record<number, number> = {};
   for (const f of flags) counts[f.reportId] = (counts[f.reportId] || 0) + 1;
+  await cache.set(KEY.counts(), counts, TTL.MEDIUM);
   return counts;
 }
 
 export async function getAllFlagsWithReports(): Promise<{ flag: ReportFlag; report: Report }[]> {
+  const cached = await cache.get<{ flag: ReportFlag; report: Report }[]>(KEY.all());
+  if (cached) return cached;
   const allFlags = await db.select().from(reportFlags).orderBy(desc(reportFlags.timestamp));
   const result: { flag: ReportFlag; report: Report }[] = [];
   for (const flag of allFlags) {
     const [report] = await db.select().from(reports).where(eq(reports.id, flag.reportId));
     if (report) result.push({ flag, report });
   }
+  await cache.set(KEY.all(), result, TTL.MEDIUM);
   return result;
 }
 
@@ -69,6 +92,8 @@ export async function approveFlag(flagId: number): Promise<void> {
   if (!flag) throw new Error("Flag not found");
   await db.update(reportFlags).set({ status: "approved" }).where(eq(reportFlags.id, flagId));
   await db.update(reports).set({ status: "Cancelled" }).where(eq(reports.id, flag.reportId));
+  await invalidateFlags();
+  await cache.flush("reports:*");
 }
 
 export async function dismissFlag(flagId: number): Promise<void> {
@@ -78,9 +103,14 @@ export async function dismissFlag(flagId: number): Promise<void> {
   if (flag.preFlagStatus) {
     await db.update(reports).set({ status: flag.preFlagStatus }).where(eq(reports.id, flag.reportId));
   }
+  await invalidateFlags();
+  await cache.flush("reports:*");
 }
 
 export async function getCorruptionStats(): Promise<CorruptionStats> {
+  const cached = await cache.get<CorruptionStats>(KEY.corruption());
+  if (cached) return cached;
+
   const allReports = await db.select().from(reports);
   const allFlags = await db.select().from(reportFlags).where(eq(reportFlags.status, "pending"));
   const allBids = await db.select().from(bids);
@@ -134,5 +164,7 @@ export async function getCorruptionStats(): Promise<CorruptionStats> {
     100 - (flaggedCount / totalReports) * 40 - (directCount / totalReports) * 30 - (singleBidCount / totalReports) * 20
   ));
 
-  return { flaggedReports, singleBidContracts, directAssignments, contractorConcentration, trustScore: Math.round(trustScore) };
+  const result: CorruptionStats = { flaggedReports, singleBidContracts, directAssignments, contractorConcentration, trustScore: Math.round(trustScore) };
+  await cache.set(KEY.corruption(), result, TTL.MEDIUM);
+  return result;
 }

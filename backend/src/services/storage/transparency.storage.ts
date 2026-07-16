@@ -5,11 +5,18 @@ import { bids } from "@shared/models/bids";
 import { users } from "@shared/models/auth";
 import { eq, isNotNull, and } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
+import { cache, TTL } from "../../cache";
 import type {
-  InsertTransparencyProject, TransparencyProject,
+  InsertTransparencyProject,
   TransparencyProjectRow, ContractorStats, AdminStats,
 } from "@shared/models/transparency-projects";
 import { DEPARTMENT_MAP, REAL_PROJECT_STATUSES } from "../../constants/inflation";
+
+const KEY = {
+  projects:     () => "transparency:projects",
+  contractors:  () => "transparency:contractors",
+  admins:       () => "transparency:admins",
+};
 
 function parseDurationDays(duration: string | null): number {
   if (!duration) return 30;
@@ -80,9 +87,13 @@ export async function seedTransparencyProjects(projects: InsertTransparencyProje
   const [existing] = await db.select().from(transparencyProjects).limit(1);
   if (existing) return;
   for (const p of projects) await db.insert(transparencyProjects).values(p);
+  await cache.flush("transparency:*");
 }
 
 export async function getTransparencyProjects(): Promise<TransparencyProjectRow[]> {
+  const cached = await cache.get<TransparencyProjectRow[]>(KEY.projects());
+  if (cached) return cached;
+
   const contractors = alias(users, "contractors");
   const admins = alias(users, "admins");
 
@@ -188,10 +199,14 @@ export async function getTransparencyProjects(): Promise<TransparencyProjectRow[
       });
     });
 
-  return [...staticResult, ...reportResult];
+  const result = [...staticResult, ...reportResult];
+  await cache.set(KEY.projects(), result, TTL.LONG);
+  return result;
 }
 
 export async function getTransparencyContractorStats(): Promise<ContractorStats[]> {
+  const cached = await cache.get<ContractorStats[]>(KEY.contractors());
+  if (cached) return cached;
   const projects = await getTransparencyProjects();
   const map = new Map<string, { name: string; rows: TransparencyProjectRow[] }>();
   for (const p of projects) {
@@ -199,20 +214,22 @@ export async function getTransparencyContractorStats(): Promise<ContractorStats[
     if (!map.has(p.contractorId)) map.set(p.contractorId, { name: p.contractorName, rows: [] });
     map.get(p.contractorId)!.rows.push(p);
   }
-  return Array.from(map.entries()).map(([id, { name, rows }]) => {
+  const result = Array.from(map.entries()).map(([id, { name, rows }]) => {
     const withDelay = rows.filter(r => r.delayDays != null);
     const withInflation = rows.filter(r => r.inflationPct != null);
     return {
-      contractorId: id,
-      contractorName: name,
-      totalProjects: rows.length,
+      contractorId: id, contractorName: name, totalProjects: rows.length,
       avgDelayDays: withDelay.length ? withDelay.reduce((s, r) => s + r.delayDays!, 0) / withDelay.length : 0,
       avgInflationPct: withInflation.length ? withInflation.reduce((s, r) => s + r.inflationPct!, 0) / withInflation.length : 0,
     };
   });
+  await cache.set(KEY.contractors(), result, TTL.LONG);
+  return result;
 }
 
 export async function getTransparencyAdminStats(): Promise<AdminStats[]> {
+  const cached = await cache.get<AdminStats[]>(KEY.admins());
+  if (cached) return cached;
   const projects = await getTransparencyProjects();
   const map = new Map<string, { name: string; rows: TransparencyProjectRow[] }>();
   for (const p of projects) {
@@ -220,15 +237,15 @@ export async function getTransparencyAdminStats(): Promise<AdminStats[]> {
     if (!map.has(p.adminId)) map.set(p.adminId, { name: p.adminName, rows: [] });
     map.get(p.adminId)!.rows.push(p);
   }
-  return Array.from(map.entries()).map(([id, { name, rows }]) => {
+  const result = Array.from(map.entries()).map(([id, { name, rows }]) => {
     const withDelay = rows.filter(r => r.delayDays != null);
     const withInflation = rows.filter(r => r.inflationPct != null);
     return {
-      adminId: id,
-      adminName: name,
-      supervisedProjects: rows.length,
+      adminId: id, adminName: name, supervisedProjects: rows.length,
       avgDelayDays: withDelay.length ? withDelay.reduce((s, r) => s + r.delayDays!, 0) / withDelay.length : 0,
       avgInflationPct: withInflation.length ? withInflation.reduce((s, r) => s + r.inflationPct!, 0) / withInflation.length : 0,
     };
   });
+  await cache.set(KEY.admins(), result, TTL.LONG);
+  return result;
 }

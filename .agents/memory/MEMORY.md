@@ -1,0 +1,1 @@
+- [Protobuf + GraphQL layer](proto-graphql.md) — proto at `backend/src/proto/`, GraphQL at `backend/src/graphql/`, pipeline at `POST /api/cost-estimation/run/:reportId`
