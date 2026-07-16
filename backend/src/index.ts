@@ -1,3 +1,4 @@
+import { createServer } from "http";
 import { createApp } from "./app";
 import { log } from "./utils/logger.util";
 import { ENV } from "./config/env";
@@ -17,4 +18,11 @@ import { ENV } from "./config/env";
     { port: ENV.PORT, host: "0.0.0.0", reusePort: true },
     () => log(`serving on port ${ENV.PORT}`)
   );
+
+  if (ENV.PORT !== 3000) {
+    const fallbackServer = createServer(app);
+    fallbackServer.listen({ port: 3000, host: "0.0.0.0" }, () =>
+      log("also listening on port 3000 (OAuth callback compatibility)")
+    );
+  }
 })();
