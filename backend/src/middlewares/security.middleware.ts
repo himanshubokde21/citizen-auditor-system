@@ -3,12 +3,12 @@ import compression from "compression";
 import type { Express } from "express";
 
 export function applySecurityMiddleware(app: Express) {
-  // Helmet sets secure HTTP headers
   app.use(helmet({
-    contentSecurityPolicy: false, // Vite dev server uses inline scripts
-    crossOriginEmbedderPolicy: false,
+    contentSecurityPolicy: false,       // Vite dev server uses inline scripts
+    crossOriginEmbedderPolicy: false,   // Required for Replit iframe embedding
+    frameguard: false,                  // Allow iframe embedding in Replit workspace
+    hsts: false,                        // Replit proxy handles TLS — avoid HSTS conflicts
   }));
 
-  // Gzip all responses > 1 KB
   app.use(compression());
 }
