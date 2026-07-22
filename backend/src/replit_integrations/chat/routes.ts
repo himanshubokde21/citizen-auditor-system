@@ -1,6 +1,7 @@
 import type { Express, Request, Response } from "express";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { chatStorage } from "./storage";
+import { validateRequest, conversationParamsSchema, createConversationBodySchema, sendMessageBodySchema, emptyQuerySchema } from "../../zod";
 
 // Using Google AI Studio API
 const ai = new GoogleGenerativeAI({
@@ -9,7 +10,7 @@ const ai = new GoogleGenerativeAI({
 
 export function registerChatRoutes(app: Express): void {
   // Get all conversations
-  app.get("/api/conversations", async (req: Request, res: Response) => {
+  app.get("/api/conversations", validateRequest({ query: emptyQuerySchema }), async (req: Request, res: Response) => {
     try {
       const conversations = await chatStorage.getAllConversations();
       res.json(conversations);
@@ -20,7 +21,7 @@ export function registerChatRoutes(app: Express): void {
   });
 
   // Get single conversation with messages
-  app.get("/api/conversations/:id", async (req: Request, res: Response) => {
+  app.get("/api/conversations/:id", validateRequest({ params: conversationParamsSchema, query: emptyQuerySchema }), async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
       const conversation = await chatStorage.getConversation(id);
@@ -36,7 +37,7 @@ export function registerChatRoutes(app: Express): void {
   });
 
   // Create new conversation
-  app.post("/api/conversations", async (req: Request, res: Response) => {
+  app.post("/api/conversations", validateRequest({ body: createConversationBodySchema, query: emptyQuerySchema }), async (req: Request, res: Response) => {
     try {
       const { title } = req.body;
       const conversation = await chatStorage.createConversation(title || "New Chat");
@@ -48,7 +49,7 @@ export function registerChatRoutes(app: Express): void {
   });
 
   // Delete conversation
-  app.delete("/api/conversations/:id", async (req: Request, res: Response) => {
+  app.delete("/api/conversations/:id", validateRequest({ params: conversationParamsSchema, query: emptyQuerySchema }), async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
       await chatStorage.deleteConversation(id);
@@ -60,7 +61,7 @@ export function registerChatRoutes(app: Express): void {
   });
 
   // Send message and get AI response (streaming)
-  app.post("/api/conversations/:id/messages", async (req: Request, res: Response) => {
+  app.post("/api/conversations/:id/messages", validateRequest({ params: conversationParamsSchema, body: sendMessageBodySchema, query: emptyQuerySchema }), async (req: Request, res: Response) => {
     try {
       const conversationId = parseInt(req.params.id);
       const { content } = req.body;

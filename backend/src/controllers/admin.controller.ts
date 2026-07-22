@@ -15,9 +15,6 @@ export const allocateBudget = AsyncHandler(async (req: Request, res: Response) =
 
     const { finalBudget, estimatedCost, materialCost, laborCost, duration, requiredSkills } = req.body;
 
-    if (!finalBudget || finalBudget <= 0) throw new ApiError(400, "finalBudget is required and must be positive");
-    if (!estimatedCost || estimatedCost <= 0) throw new ApiError(400, "estimatedCost is required");
-    if (!duration || !requiredSkills) throw new ApiError(400, "duration and requiredSkills are required");
 
     const inflationPercentage = ((finalBudget - estimatedCost) / estimatedCost) * 100;
     const inflationStatus = inflationPercentage > INFLATION_THRESHOLD_PCT ? INFLATION_STATUS_FLAGGED : INFLATION_STATUS_NORMAL;
