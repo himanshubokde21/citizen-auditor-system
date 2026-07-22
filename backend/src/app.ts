@@ -6,7 +6,7 @@ import { applySecurityMiddleware } from "./middlewares/security.middleware";
 import { apiLimiter, aiLimiter, authLimiter } from "./middlewares/rate-limit.middleware";
 import { cacheHeaders } from "./middlewares/cache-headers.middleware";
 import { yoga } from "./graphql";
-import { setupAuth, registerAuthRoutes } from "./replit_integrations/auth";
+import { registerAuthRoutes } from "./auth/routes";
 import { registerChatRoutes } from "./replit_integrations/chat";
 import { seedDatabase } from "./db/seed";
 import userRouter from "./routes/user.router";
@@ -38,14 +38,13 @@ export async function createApp() {
   app.use(requestLogger);
 
   app.use("/api", apiLimiter);
-  app.use("/api/login", authLimiter);
-  app.use("/api/callback", authLimiter);
+  app.use("/api/auth/login", authLimiter);
+  app.use("/api/auth/signup", authLimiter);
   app.use("/api/cost-estimation", aiLimiter);
   app.use("/api/reports/generate", aiLimiter);
   app.use("/api/reports/translate", aiLimiter);
 
   await seedDatabase();
-  await setupAuth(app);
   registerAuthRoutes(app);
 
   app.use("/api/users", userRouter);

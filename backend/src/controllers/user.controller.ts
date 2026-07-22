@@ -1,12 +1,12 @@
 import type { Request, Response } from "express";
 import { storage } from "../services/storage.service";
-import { authStorage } from "../replit_integrations/auth";
+import { getAuthUser } from "../auth/auth.service";
 import { AsyncHandler } from "../utils/Asynchandler.util";
 import { ApiResponse } from "../utils/ApiResponse.util";
 
 export const getMe = AsyncHandler(async (req: Request, res: Response) => {
     const userId = req.users?.id as string;
-    const user = await authStorage.getUser(userId);
+    const user = await getAuthUser(userId);
     const profile = await storage.getUserProfile(userId);
     res
     .status(200)
