@@ -12,9 +12,9 @@ export async function seedDatabase() {
   // ── 1. Create Demo Users ────────────────────────────────────────────────────
 
   const demoUsers = [
-    { email: "citizen@test.com",    firstName: "Demo", lastName: "Citizen",    role: "citizen" },
-    { email: "contractor@test.com", firstName: "Demo", lastName: "Contractor", role: "contractor" },
-    { email: "admin@test.com",      firstName: "Demo", lastName: "Admin",      role: "admin" },
+    { email: "citizen@gmail.com",    password: "citizen123", firstName: "Demo", lastName: "Citizen",    role: "citizen" },
+    { email: "contractor@gmail.com", password: "auditor123", firstName: "Demo", lastName: "Contractor", role: "contractor" },
+    { email: "admin@gmail.com",      password: "admin123", firstName: "Demo", lastName: "Admin",      role: "admin" },
   ];
 
   const createdUsers = [];
@@ -25,7 +25,7 @@ export async function seedDatabase() {
     if (!existingUser) {
       console.log(`Creating user ${u.email}...`);
       const [newUserId] = await db.insert(users).values({
-        email: u.email, firstName: u.firstName, lastName: u.lastName,
+        email: u.email, password: u.password, firstName: u.firstName, lastName: u.lastName,
       }).returning({ id: users.id });
       [existingUser] = await db.select().from(users).where(eq(users.id, newUserId.id));
     }

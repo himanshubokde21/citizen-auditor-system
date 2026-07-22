@@ -22,7 +22,7 @@ export const aiLimiter = rateLimit({
 // ─── Auth endpoints ───────────────────────────────────────────────────────────
 export const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,  // 15 minute window
-  max: 30,                    // 30 login/callback attempts
+  max: 30,                    // 30 login/sign-up attempts
   standardHeaders: true,
   legacyHeaders: false,
   message: { message: "Too many authentication attempts — try again later." },

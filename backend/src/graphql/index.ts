@@ -159,8 +159,8 @@ export const yoga = createYoga<context>({
   graphqlEndpoint: "/graphql",
   graphiql: process.env.NODE_ENV !== "production",
   context: async ({ req }) => {
-    const user = (req as any).user;
-    const userId = user?.claims?.sub ?? null;
+    const cookieHeader = req.headers.cookie ?? "";
+    const userId = cookieHeader.split(";").map((cookie: string) => cookie.trim()).find((cookie: string) => cookie.startsWith("auth_user_id="))?.split("=")[1] ?? null;
     let isAdmin = false;
     if (userId) {
       try {

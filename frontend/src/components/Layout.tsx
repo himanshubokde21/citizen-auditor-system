@@ -94,7 +94,6 @@ export function Layout({ children }: { children: ReactNode }) {
 
         <Button variant="outline" className="w-full justify-start gap-2" onClick={async () => {
           await logout();
-          await fetch("/api/users/reset-role", { method: "POST" });
           window.location.href = "/";
         }}>
           <LogOut className="w-4 h-4" />
