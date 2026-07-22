@@ -10,10 +10,10 @@ if (!process.env.DATABASE_URL) {
 
 export const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  max: 20,              // max connections in pool
-  min: 2,               // keep 2 warm connections ready
-  idleTimeoutMillis: 30_000,  // close idle connections after 30s
-  connectionTimeoutMillis: 5_000, // fail fast if can't connect in 5s
+  max: 20,              
+  min: 2,             
+  idleTimeoutMillis: 30_000, 
+  connectionTimeoutMillis: 5_000, 
   allowExitOnIdle: false,
 });
 

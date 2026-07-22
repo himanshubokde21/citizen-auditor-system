@@ -1,26 +1,31 @@
 import type { Request, Response } from "express";
 import { storage } from "../services/storage.service";
+import { AsyncHandler } from "../utils/Asynchandler.util";
+import { ApiResponse } from "../utils/ApiResponse.util";
 
-export async function getProjects(_req: Request, res: Response) {
-  try {
-    res.json(await storage.getTransparencyProjects());
-  } catch {
-    res.status(500).json({ message: "Failed to fetch transparency projects" });
-  }
-}
+export const getProjects = AsyncHandler(async (_req: Request, res: Response) => {
+  const transparencyProjects = await storage.getTransparencyProjects();
+  res
+  .status(200)
+  .json(
+    new ApiResponse(200, {TransparencyProjects: transparencyProjects}, "Successfully fetched all transparency projects")
+  );
+})
 
-export async function getContractorStats(_req: Request, res: Response) {
-  try {
-    res.json(await storage.getTransparencyContractorStats());
-  } catch {
-    res.status(500).json({ message: "Failed to fetch contractor stats" });
-  }
-}
+export const getContractorStats = AsyncHandler(async (_req: Request, res: Response) => {
+  const contracctorStats = await storage.getTransparencyContractorStats();
+  res
+  .status(200)
+  .json(
+    new ApiResponse(200, {ContractorStats: contracctorStats}, "Successfully fetched all contractor stats")
+  );
+})
 
-export async function getAdminStats(_req: Request, res: Response) {
-  try {
-    res.json(await storage.getTransparencyAdminStats());
-  } catch {
-    res.status(500).json({ message: "Failed to fetch admin stats" });
-  }
-}
+export const getAdminStats = AsyncHandler(async (_req: Request, res: Response) => {
+  const adminStats = await storage.getTransparencyAdminStats();
+  res
+  .status(200)
+  .json(
+    new ApiResponse(200, {AdminStats: adminStats}, "Successfully fetched all admin stats")
+  );
+})

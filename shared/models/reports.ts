@@ -1,4 +1,4 @@
-import { pgTable, serial, text, integer, doublePrecision, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, integer, doublePrecision, timestamp, boolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { users } from "./auth";
@@ -11,7 +11,7 @@ export const reports = pgTable("reports", {
   complaintType: text("complaint_type").notNull(),
   description: text("description").notNull(),
   estimatedImpact: text("estimated_impact").notNull(),
-  fundMisuseEstimate: text("fund_misuse_estimate"),
+  isVerifiedByAdmin: boolean("is-verified-by-admmin").notNull().default(false),
 
   aiSummary: text("ai_summary"),
   severityScore: integer("severity_score").notNull().default(0),

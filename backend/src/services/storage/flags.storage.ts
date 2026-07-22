@@ -1,9 +1,9 @@
-import { db } from "../../db";
+import { db } from "../../db/database";
 import { reportFlags } from "@shared/models/report-flags";
 import { reports } from "@shared/models/reports";
 import { bids } from "@shared/models/bids";
 import { eq, desc, and } from "drizzle-orm";
-import { cache, TTL } from "../../cache";
+import { cache, TTL } from "../../cache/redis";
 import type { ReportFlag } from "@shared/models/report-flags";
 import type { Report } from "@shared/models/reports";
 import type { CorruptionStats } from "../../types/storage.types";

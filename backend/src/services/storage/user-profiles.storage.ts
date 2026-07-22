@@ -1,4 +1,4 @@
-import { db } from "../../db";
+import { db } from "../../db/database";
 import { userProfiles } from "@shared/models/user-profiles";
 import { eq } from "drizzle-orm";
 import type { UserProfile } from "@shared/models/user-profiles";

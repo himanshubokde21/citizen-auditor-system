@@ -1,4 +1,4 @@
-import { db } from "../../db";
+import { db } from "../../db/database";
 import { bids } from "@shared/models/bids";
 import { reports } from "@shared/models/reports";
 import { users } from "@shared/models/auth";

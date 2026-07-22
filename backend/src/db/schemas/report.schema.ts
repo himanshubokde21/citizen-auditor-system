@@ -1,4 +1,3 @@
-// Re-export report-related schema from the shared module
 export {
   reports,
   insertReportSchema,

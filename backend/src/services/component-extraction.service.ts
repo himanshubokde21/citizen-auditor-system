@@ -1,4 +1,4 @@
-import { db } from "../db";
+import { db } from "../db/database";
 import { repairMaterials } from "@shared/schema";
 import { eq, and } from "drizzle-orm";
 import type { VisionAnalysisResult, ComponentExtractionResult, RepairComponent } from "../types/cost-estimation.types";
