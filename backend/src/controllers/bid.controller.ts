@@ -1,12 +1,11 @@
 import type { Request, Response } from "express";
 import { storage } from "../services/storage.service";
-import { api } from "@shared/routes";
 import { AsyncHandler } from "../utils/Asynchandler.util";
 import ApiError from "../utils/ApiError.util";
 import { ApiResponse } from "../utils/ApiResponse.util";
 
 export const submitBid = AsyncHandler(async (req: Request, res: Response) => {
-  const input = api.bids.submit.input.parse(req.body);
+  const input = req.body;
   const contractorId = req.users?.id as string;
   const reportId = Number(req.params.id);
 
@@ -60,7 +59,7 @@ export const getMyBids = AsyncHandler(async (req: Request, res: Response) => {
 
 export const getMyBidForReport = AsyncHandler(async (req: Request, res: Response) => {
   const contractorId = req.users?.id as string;
-  const bid = await storage.getExistingBid(Number(req.params.requestId), contractorId);
+  const bid = await storage.getExistingBid(Number(req.params.id), contractorId);
   res
   .status(200)
   .json(

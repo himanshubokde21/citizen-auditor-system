@@ -32,7 +32,7 @@ export function useUpdateRole() {
         credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to update role");
-      return api.users.updateRole.responses[200].parse(await res.json());
+      return await res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [api.users.me.path] });

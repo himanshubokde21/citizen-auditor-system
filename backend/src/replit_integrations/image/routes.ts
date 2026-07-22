@@ -1,14 +1,12 @@
 import type { Express, Request, Response } from "express";
 import { ai } from "./client";
+import { validateRequest, generateImageBodySchema, emptyQuerySchema } from "../../zod";
 
 export function registerImageRoutes(app: Express): void {
-  app.post("/api/generate-image", async (req: Request, res: Response) => {
+  app.post("/api/generate-image", validateRequest({ body: generateImageBodySchema, query: emptyQuerySchema }), async (req: Request, res: Response) => {
     try {
       const { prompt } = req.body;
 
-      if (!prompt) {
-        return res.status(400).json({ error: "Prompt is required" });
-      }
 
       // Note: Google Gemini API doesn't support image generation
       // This route accepts the prompt and returns a message indicating the limitation

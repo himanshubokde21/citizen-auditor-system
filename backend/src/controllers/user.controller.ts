@@ -1,8 +1,6 @@
 import type { Request, Response } from "express";
 import { storage } from "../services/storage.service";
 import { authStorage } from "../replit_integrations/auth";
-import { api } from "@shared/routes";
-import { z } from "zod";
 import { AsyncHandler } from "../utils/Asynchandler.util";
 import { ApiResponse } from "../utils/ApiResponse.util";
 
@@ -18,7 +16,7 @@ export const getMe = AsyncHandler(async (req: Request, res: Response) => {
 })
 
 export const updateRole = AsyncHandler(async (req: Request, res: Response) => {
-  const input = api.users.updateRole.input.parse(req.body);
+  const input = req.body;
   const userId = req.users?.id as string;
   await storage.setUserProfileRole(userId, input.role);
   res

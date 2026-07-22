@@ -1,6 +1,5 @@
 import type { Request, Response } from "express";
 import { storage } from "../services/storage.service";
-import { api } from "@shared/routes";
 import { detectLanguage, translateText, getLanguageName, hasNonLatinCharacters } from "../services/translate.service";
 import { generateContent } from "../services/ai.service";
 import ApiError from "../utils/ApiError.util";
@@ -35,7 +34,7 @@ export const listAvailableContracts = AsyncHandler(async (_req: Request, res: Re
 })
 
 export const getReport = AsyncHandler(async (req: Request, res: Response) => {
-  const report = await storage.getReport(Number(req.params.requestId));
+  const report = await storage.getReport(Number(req.params.id));
   if (!report) return res.status(404).json({ message: "Report not found" });
   res
   .status(200)
@@ -45,7 +44,7 @@ export const getReport = AsyncHandler(async (req: Request, res: Response) => {
 })
 
 export const createReport = AsyncHandler(async (req: Request, res: Response) => {
-  const input = api.reports.create.input.parse(req.body);
+  const input = req.body;
   const userId = req.users?.id as string;
 
   const originalDescription = input.description;
@@ -87,8 +86,8 @@ export const createReport = AsyncHandler(async (req: Request, res: Response) => 
 })
 
 export const updateStatus = AsyncHandler(async (req: Request, res: Response) => {
-    const input = api.reports.updateStatus.input.parse(req.body);
-    const report = await storage.updateReportStatus(Number(req.params.requestId), input.status);
+    const input = req.body;
+    const report = await storage.updateReportStatus(Number(req.params.id), input.status);
     res
     .status(200)
     .json(
@@ -97,7 +96,7 @@ export const updateStatus = AsyncHandler(async (req: Request, res: Response) => 
 })
 
 export const assignContractor = AsyncHandler(async (req: Request, res: Response) => {
-  const input = api.reports.assignContractor.input.parse(req.body);
+  const input = req.body;
   const report = await storage.assignContractor(Number(req.params.id), input as any);
   res
   .status(200)
@@ -107,7 +106,7 @@ export const assignContractor = AsyncHandler(async (req: Request, res: Response)
 })
 
 export const submitFeedback = AsyncHandler(async (req: Request, res: Response) => {
-    const input = api.reports.submitFeedback.input.parse(req.body);
+    const input = req.body;
     const report = await storage.submitFeedback(Number(req.params.id), input);
     res
     .status(200)
@@ -117,7 +116,7 @@ export const submitFeedback = AsyncHandler(async (req: Request, res: Response) =
 })
 
 export const updateProgress = AsyncHandler(async (req: Request, res: Response) => {
-  const input = api.reports.updateProgress.input.parse(req.body);
+  const input = req.body;
   const contractorId = req.users?.id as string;
   const report = await storage.updateProgress(Number(req.params.id), contractorId, input.progressNote);
   res
@@ -128,7 +127,7 @@ export const updateProgress = AsyncHandler(async (req: Request, res: Response) =
 })
 
 export const generateAi = AsyncHandler(async (req: Request, res: Response) => {
-    const { prompt } = api.reports.generateAi.input.parse(req.body);
+    const { prompt } = req.body;
     const aiPrompt = `You are a civic audit assistant.\n\nExtract details from the user's report into JSON format with these exact keys:\narea\ncomplaintType\ndescription\nestimatedImpact\nfundMisuseEstimate\n\nIf something is unclear, estimate reasonably.\n\nUser Report:\n${prompt}\n\nReturn ONLY valid JSON, no markdown.`;
     const response = await generateContent({ model: "gemini-2.5-flash", contents: aiPrompt });
     const text = (response.text || "{}").replace(/```json|```/g, "").trim();
@@ -155,9 +154,6 @@ export const generateAi = AsyncHandler(async (req: Request, res: Response) => {
 
 export const translateFreeText = AsyncHandler(async (req: Request, res: Response) => {
   const { text } = req.body;
-  if (!text || typeof text !== "string" || !text.trim()) {
-    return res.status(400).json({ message: "text is required" });
-  }
   const detectedLang = await detectLanguage(text.trim());
   const langName = getLanguageName(detectedLang);
 
@@ -195,7 +191,7 @@ export const translateFreeText = AsyncHandler(async (req: Request, res: Response
 })
 
 export const translateReport = AsyncHandler(async (req: Request, res: Response) => {
-    const report = await storage.getReport(Number(req.params.requestId));
+    const report = await storage.getReport(Number(req.params.id));
     if (!report) return res.status(404).json({ message: "Report not found" });
 
     const originalText = report.descriptionOriginal || report.description;

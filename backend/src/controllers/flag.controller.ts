@@ -12,8 +12,6 @@ export const flagReport = AsyncHandler(async (req: Request, res: Response) => {
   const profile = await storage.getUserProfile(userId);
   if (profile?.role !== "citizen") throw new ApiError(400, "Only citizens can raise flags");
 
-  if (!category || !reason) throw new ApiError(400, "Category and reason are required");
-  if (reason.trim().length < 10) throw new ApiError(400, "Reason must be at least 10 characters");
 
   const alreadyFlagged = await storage.hasUserFlaggedReport(reportId, userId);
   if (alreadyFlagged) throw new ApiError(409, "You have already flagged this report");
