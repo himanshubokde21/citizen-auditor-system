@@ -101,7 +101,7 @@ civicaudit/
 │       ├── lib/             # Query client, utils
 │       └── pages/           # Dashboard, Reports, Admin, Transparency, etc.
 │
-├── shared/
+├── backend/shared/
 │   ├── schema.ts            # Drizzle table definitions + Zod schemas
 │   ├── routes.ts            # Typed API route contracts
 │   └── models/              # Auth + chat models
