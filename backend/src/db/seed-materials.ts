@@ -1,12 +1,7 @@
-import { db } from "./index";
+import { db } from "./database";
 import { repairMaterials } from "@shared/schema";
-import { eq } from "drizzle-orm";
 
 type Row = { complaintType: string; severity: string; name: string; quantity: number; unit: string; category: string };
-
-// ─── Material Catalogue ───────────────────────────────────────────────────────
-// Each complaint type has 4 severity bands × a set of materials.
-// Quantities are realistic Indian municipal market standards.
 
 const CATALOGUE: Row[] = [
 

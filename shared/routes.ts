@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { insertReportSchema, reports } from './schema';
-import { users } from './models/auth';
 
 export const errorSchemas = {
   validation: z.object({ message: z.string(), field: z.string().optional() }),

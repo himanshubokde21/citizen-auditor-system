@@ -1,11 +1,11 @@
-import { db } from "../../db";
+import { db } from "../../db/database";
 import { transparencyProjects } from "@shared/models/transparency-projects";
 import { reports } from "@shared/models/reports";
 import { bids } from "@shared/models/bids";
 import { users } from "@shared/models/auth";
 import { eq, isNotNull, and } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { cache, TTL } from "../../cache";
+import { cache, TTL } from "../../cache/redis";
 import type {
   InsertTransparencyProject,
   TransparencyProjectRow, ContractorStats, AdminStats,

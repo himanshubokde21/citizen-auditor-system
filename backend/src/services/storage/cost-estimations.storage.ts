@@ -1,4 +1,4 @@
-import { db } from "../../db";
+import { db } from "../../db/database";
 import { costEstimations } from "@shared/models/cost-estimations";
 import { eq, desc } from "drizzle-orm";
 import type { CostEstimation } from "@shared/models/cost-estimations";

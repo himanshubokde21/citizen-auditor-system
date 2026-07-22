@@ -2,8 +2,6 @@ import Redis from "ioredis";
 import { LRUCache } from "lru-cache";
 import { log } from "../utils/logger.util";
 
-// ─── Unified Cache Interface ──────────────────────────────────────────────────
-
 export interface ICache {
   get<T>(key: string): Promise<T | null>;
   set(key: string, value: unknown, ttlSeconds: number): Promise<void>;
@@ -12,13 +10,11 @@ export interface ICache {
   isRedis: boolean;
 }
 
-// ─── In-Memory LRU Cache (fallback) ──────────────────────────────────────────
-
 class MemoryCache implements ICache {
   readonly isRedis = false;
   private store = new LRUCache<string, { value: unknown; exp: number }>({
     max: 1000,
-    ttl: 60 * 60 * 1000, // max 1 hour TTL
+    ttl: 60 * 60 * 1000, 
   });
 
   async get<T>(key: string): Promise<T | null> {
@@ -44,8 +40,6 @@ class MemoryCache implements ICache {
     }
   }
 }
-
-// ─── Redis Cache ──────────────────────────────────────────────────────────────
 
 class RedisCache implements ICache {
   readonly isRedis = true;
@@ -83,7 +77,6 @@ class RedisCache implements ICache {
   }
 }
 
-// ─── Factory: pick Redis if REDIS_URL is set, else memory ────────────────────
 
 function createCache(): ICache {
   const redisUrl = process.env.REDIS_URL;
@@ -96,8 +89,6 @@ function createCache(): ICache {
 }
 
 export const cache = createCache();
-
-// ─── TTL Constants ────────────────────────────────────────────────────────────
 
 export const TTL = {
   SHORT:  60,          // 1 minute  — user-specific volatile data

@@ -1,8 +1,8 @@
-import { db } from "../../db";
+import { db } from "../../db/database";
 import { reports } from "@shared/models/reports";
 import { eq, desc, isNotNull, isNull, or, and } from "drizzle-orm";
 import crypto from "crypto";
-import { cache, TTL } from "../../cache";
+import { cache, TTL } from "../../cache/redis";
 import type {
   Report, InsertReport,
   AssignContractorRequest, SubmitFeedbackRequest,

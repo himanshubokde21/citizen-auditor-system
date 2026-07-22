@@ -5,9 +5,7 @@ import { getAllReports, getAvailableContracts, getReport, getReportsByUser } fro
 import { getTransparencyProjects } from "../services/storage/transparency.storage";
 import { getFlagCountsAll } from "../services/storage/flags.storage";
 
-// ─── Type Definitions ─────────────────────────────────────────────────────────
-
-const typeDefs = /* GraphQL */ `
+const typeDefs = `
   type Report {
     id: Int!
     area: String!
@@ -147,14 +145,16 @@ const resolvers = {
   },
 };
 
-// ─── Schema ───────────────────────────────────────────────────────────────────
+interface context {
+  req: Request;
+  res: Response;
+  userId?: string;
+  isAdmin?: boolean;
+}
 
-const schema = createSchema({ typeDefs, resolvers });
+const schema = createSchema<context>({ typeDefs, resolvers });
 
-// ─── Yoga instance ────────────────────────────────────────────────────────────
-// graphql-yoga passes Express req/res as the server context when mounted via Express
-
-export const yoga = createYoga<{ req: Request; res: Response }>({
+export const yoga = createYoga<context>({
   schema,
   graphqlEndpoint: "/graphql",
   graphiql: process.env.NODE_ENV !== "production",
@@ -167,7 +167,6 @@ export const yoga = createYoga<{ req: Request; res: Response }>({
         const profile = await storage.getUserProfile(userId);
         isAdmin = profile?.role === "admin";
       } catch {
-        // ignore — unauthenticated queries still work for public resolvers
       }
     }
     return { userId, isAdmin };

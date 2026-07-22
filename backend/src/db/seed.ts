@@ -1,4 +1,4 @@
-import { db } from "./index";
+import { db } from "./database";
 import { userProfiles, reports, transparencyProjects } from "@shared/schema";
 import { users } from "@shared/models/auth";
 import { eq } from "drizzle-orm";
