@@ -1,9 +1,8 @@
 import { pgTable, timestamp, varchar, text, uuid} from "drizzle-orm/pg-core";
-import { departmentEnum, verificationStatusEnum } from "@constants/routes.ts"
+import { DepartmentEnum, VerificationStatusEnum, UserRoleEnum } from "@shared/constants/routes"
 import { addresses } from "./address"
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod"
-import { UserRole } from "@constants/user";
 
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -11,7 +10,7 @@ export const users = pgTable("users", {
   password: varchar("password"),
   profileImageUrl: varchar("profile_image_url"),
   profileImageId: varchar("profile_image_id"),
-  role: UserRole("role").notNull().default("citizen"),
+  role: UserRoleEnum("role").notNull(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdateFn(() => new Date()),
 });
@@ -30,9 +29,9 @@ export const admins = pgTable("admins", {
   officeLocationId: uuid("office_location_id").references(() => addresses.id).notNull(),
   employeeId: text("employee_id"),
   governmentId: text("government_id"),
-  department: departmentEnum("department"),
+  department: DepartmentEnum("department").notNull(),
   approvedBy: text("approved_by"),
-  varificationStatus: verificationStatusEnum("verification_status"),
+  varificationStatus: VerificationStatusEnum("verification_status"),
 });
 
 export const contractors = pgTable("contractors", {
@@ -45,7 +44,7 @@ export const contractors = pgTable("contractors", {
   licenseDocument: text("license_document"),
   gstNumber: text("gst_number"),
   governmentRegistrationNumber: text("government_registration_number"),
-  varificationStatus: verificationStatusEnum("verification_status"),
+  varificationStatus: VerificationStatusEnum("verification_status"),
   varifiedAt: timestamp("varified_at").defaultNow(),
 });
 

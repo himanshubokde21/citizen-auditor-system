@@ -1,6 +1,7 @@
 import Redis from "ioredis";
 import { LRUCache } from "lru-cache";
 import { log } from "../utils/logger.util";
+import { ENV } from "../config/env";
 
 export interface ICache {
   get<T>(key: string): Promise<T | null>;
@@ -35,7 +36,7 @@ class MemoryCache implements ICache {
   async flush(pattern?: string): Promise<void> {
     if (!pattern) { this.store.clear(); return; }
     const prefix = pattern.replace(/\*$/, "");
-    for (const key of this.store.keys()) {
+    for await (const key of this.store.keys()) {
       if (key.startsWith(prefix)) this.store.delete(key);
     }
   }
@@ -79,7 +80,7 @@ class RedisCache implements ICache {
 
 
 function createCache(): ICache {
-  const redisUrl = process.env.REDIS_URL;
+  const redisUrl = ENV.REDIS_URL;
   if (redisUrl) {
     log("[cache] Using Redis cache");
     return new RedisCache(redisUrl);

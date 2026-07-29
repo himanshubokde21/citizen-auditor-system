@@ -7,7 +7,7 @@ import { cache, TTL } from "../../cache/redis";
 import type { ReportFlag } from "@shared/models/report-flags";
 import type { Report } from "@shared/models/reports";
 import type { CorruptionStats } from "../../types/storage.types";
-import { INFLATION_THRESHOLD_PCT } from "../../constants/inflation";
+import { INFLATION_THRESHOLD_PCT } from "../../../inflation";
 
 const KEY = {
   counts:     () => "flags:counts",

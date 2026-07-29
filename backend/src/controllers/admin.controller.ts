@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import { storage } from "../services/storage.service";
-import { INFLATION_THRESHOLD_PCT, INFLATION_STATUS_FLAGGED, INFLATION_STATUS_NORMAL } from "../constants/inflation";
+import { INFLATION_THRESHOLD_PCT, INFLATION_STATUS_FLAGGED, INFLATION_STATUS_NORMAL } from "../../inflation";
 import { ApiResponse } from "../utils/ApiResponse.util";
 import { ApiError } from "../utils/ApiError.util";
 import { AsyncHandler } from "../utils/Asynchandler.util";

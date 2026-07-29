@@ -12,7 +12,7 @@ export const bids = pgTable("bids", {
   contractorId: uuid("contractor_id").notNull().references(() => users.id),
   bidAmount: integer("bid_amount").notNull(),
   completionTime: text("completion_time").notNull(),
-  statement: text("contractor_statement").references(() => messages.id).notNull(),
+  statement: text("contractor_statement").notNull(),
   status: text("status").notNull().default("pending"),
   submittedAt: timestamp("submitted_at").defaultNow().notNull(),
 });

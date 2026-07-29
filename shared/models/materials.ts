@@ -4,7 +4,7 @@ import { z } from "zod";
 import { reports } from "./reports";
 
 export const materials = pgTable("materials", {
-  id: uuid("id").primaryKey(),
+  id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
   price: decimal("price").notNull(),
   unit: text("unit").notNull(),

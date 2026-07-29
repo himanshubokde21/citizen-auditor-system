@@ -3,7 +3,6 @@ import { Link as LinkIcon, Box, CheckCircle } from "lucide-react";
 import { Report } from "@shared/schema";
 
 export function BlockchainVisualizer({ reports }: { reports: Report[] }) {
-  // Sort by ID/timestamp to show chain order
   const chain = [...reports].sort((a, b) => a.id - b.id);
 
   if (reports.length === 0) {

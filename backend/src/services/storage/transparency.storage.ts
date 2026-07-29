@@ -10,7 +10,7 @@ import type {
   InsertTransparencyProject,
   TransparencyProjectRow, ContractorStats, AdminStats,
 } from "@shared/models/transparency-projects";
-import { DEPARTMENT_MAP, REAL_PROJECT_STATUSES } from "../../constants/inflation";
+import { DEPARTMENT_MAP, REAL_PROJECT_STATUSES } from "../../../inflation";
 
 const KEY = {
   projects:     () => "transparency:projects",

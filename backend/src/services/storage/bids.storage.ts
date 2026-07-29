@@ -6,7 +6,7 @@ import { eq, desc, and } from "drizzle-orm";
 import type { Bid, BidWithContractor } from "@shared/models/bids";
 import type { Report } from "@shared/models/reports";
 import type { SubmitBidData } from "../../types/storage.types";
-import { INFLATION_THRESHOLD_PCT, INFLATION_STATUS_FLAGGED, INFLATION_STATUS_NORMAL } from "../../constants/inflation";
+import { INFLATION_THRESHOLD_PCT, INFLATION_STATUS_FLAGGED, INFLATION_STATUS_NORMAL } from "../../../inflation";
 
 export async function submitBid(data: SubmitBidData): Promise<Bid> {
   const [bid] = await db.insert(bids).values({
