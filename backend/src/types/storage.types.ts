@@ -1,6 +1,8 @@
-import type { Report, UserProfile, Bid, BidWithContractor, InsertReport, AssignContractorRequest, SubmitFeedbackRequest, TransparencyProjectRow, ContractorStats, AdminStats, InsertTransparencyProject, ReportFlag } from "@shared/schema";
+import type { Report, Bid, BidWithContractor, InsertReport, AssignContractorRequest, SubmitFeedbackRequest, TransparencyProjectRow, ContractorStats, AdminStats, InsertTransparencyProject, ReportFlag, User } from "@shared/schema";
 
-export type { Report, UserProfile, Bid, BidWithContractor, InsertReport, AssignContractorRequest, SubmitFeedbackRequest, TransparencyProjectRow, ContractorStats, AdminStats, InsertTransparencyProject, ReportFlag };
+export type { Report, Bid, BidWithContractor, InsertReport, AssignContractorRequest, SubmitFeedbackRequest, TransparencyProjectRow, ContractorStats, AdminStats, InsertTransparencyProject, ReportFlag };
+
+export type UserProfile = User;
 
 export type CorruptionStats = {
   flaggedReports: { report: Report; flagCount: number; topCategory: string }[];
@@ -12,25 +14,25 @@ export type CorruptionStats = {
 
 export type AllocateBudgetData = {
   finalBudget: number;
-  estimatedCost: number;
-  materialCost: number;
-  laborCost: number;
-  inflationPercentage: number;
-  inflationStatus: string;
+  estimatedCost?: number;
+  materialCost?: number;
+  laborCost?: number;
+  inflationPercentage?: number;
+  inflationStatus?: string;
   duration: string;
-  requiredSkills: string;
+  requiredSkills?: string;
 };
 
 export type SubmitBidData = {
-  reportId: number;
+  reportId: string;
   contractorId: string;
   bidAmount: number;
   completionTime: string;
-  notes?: string;
+  statement: string;
 };
 
 export type UpdateTranslationData = {
-  descriptionOriginal: string;
+  descriptionOriginal?: string;
   descriptionTranslated: string;
   languageCode: string;
 };

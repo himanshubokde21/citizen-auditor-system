@@ -1,92 +1,27 @@
 import { db } from "../../db/database";
 import { transparencyProjects } from "@shared/models/transparency-projects";
-import { reports } from "@shared/models/reports";
-import { bids } from "@shared/models/bids";
-import { users } from "@shared/models/auth";
-import { eq, isNotNull, and } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
+import { contractors, admins } from "@shared/models/auth";
+import { eq } from "drizzle-orm";
 import { cache, TTL } from "../../cache/redis";
-import type {
-  InsertTransparencyProject,
-  TransparencyProjectRow, ContractorStats, AdminStats,
-} from "@shared/models/transparency-projects";
-import { DEPARTMENT_MAP, REAL_PROJECT_STATUSES } from "../../../inflation";
+import type { InsertTransparencyProject, TransparencyProjectRow, ContractorStats, AdminStats } from "@shared/models/transparency-projects";
 
-const KEY = {
-  projects:     () => "transparency:projects",
-  contractors:  () => "transparency:contractors",
-  admins:       () => "transparency:admins",
-};
+const KEY = { projects: () => "transparency:projects", contractors: () => "transparency:contractors", admins: () => "transparency:admins" };
 
-function parseDurationDays(duration: string | null): number {
-  if (!duration) return 30;
-  const s = duration.toLowerCase().trim();
-  const num = parseFloat(s);
-  if (isNaN(num)) return 30;
-  if (s.includes("month")) return Math.round(num * 30);
-  if (s.includes("week")) return Math.round(num * 7);
-  if (s.includes("day")) return Math.round(num);
-  return 30;
+function toNumber(value: string | number | null): number | null {
+  if (value === null) return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
 }
 
-function addDays(date: Date, days: number): string {
-  const d = new Date(date);
-  d.setDate(d.getDate() + days);
-  return d.toISOString().split("T")[0];
-}
-
-function toDateStr(d: Date | string): string {
-  return new Date(d).toISOString().split("T")[0];
-}
-
-function getDept(type: string): string {
-  const t = type.toLowerCase();
-  for (const [key, val] of Object.entries(DEPARTMENT_MAP)) {
-    if (t.includes(key)) return val;
-  }
-  return "Municipal Services";
-}
-
-function buildRow(r: {
-  id: number; projectName: string; department: string;
-  contractorId: string | null; adminId: string | null;
-  estimatedBudget: number; finalCost: number | null;
-  startDate: string; expectedCompletionDate: string;
-  actualCompletionDate: string | null;
-  contractorName: string; adminName: string;
-  reportStatus?: string | null;
-  aiEstimatedCost?: number | null;
-  materialCost?: number | null;
-  laborCost?: number | null;
-  storedInflationPct?: number | null;
-  inflationStatus?: string | null;
-  adminBudget?: number | null;
-}): TransparencyProjectRow {
-  const inflationPct = r.finalCost != null
-    ? ((r.finalCost - r.estimatedBudget) / r.estimatedBudget) * 100
-    : null;
-  const delayDays = r.actualCompletionDate
-    ? Math.round(
-        (new Date(r.actualCompletionDate).getTime() - new Date(r.expectedCompletionDate).getTime())
-        / (1000 * 60 * 60 * 24)
-      )
-    : null;
-  return {
-    ...r, inflationPct, delayDays,
-    reportStatus: r.reportStatus ?? null,
-    aiEstimatedCost: r.aiEstimatedCost ?? null,
-    materialCost: r.materialCost ?? null,
-    laborCost: r.laborCost ?? null,
-    storedInflationPct: r.storedInflationPct ?? null,
-    inflationStatus: r.inflationStatus ?? null,
-    adminBudget: r.adminBudget ?? null,
-  };
+function calculateDelay(expected: string, actual: string | null): number | null {
+  if (!actual) return null;
+  return Math.round((new Date(actual).getTime() - new Date(expected).getTime()) / (1000 * 60 * 60 * 24));
 }
 
 export async function seedTransparencyProjects(projects: InsertTransparencyProject[]): Promise<void> {
   const [existing] = await db.select().from(transparencyProjects).limit(1);
   if (existing) return;
-  for (const p of projects) await db.insert(transparencyProjects).values(p);
+  for (const project of projects) await db.insert(transparencyProjects).values(project);
   await cache.flush("transparency:*");
 }
 
@@ -94,10 +29,7 @@ export async function getTransparencyProjects(): Promise<TransparencyProjectRow[
   const cached = await cache.get<TransparencyProjectRow[]>(KEY.projects());
   if (cached) return cached;
 
-  const contractors = alias(users, "contractors");
-  const admins = alias(users, "admins");
-
-  const staticRows = await db.select({
+  const rows = await db.select({
     id: transparencyProjects.id,
     projectName: transparencyProjects.projectName,
     department: transparencyProjects.department,
@@ -108,98 +40,41 @@ export async function getTransparencyProjects(): Promise<TransparencyProjectRow[
     startDate: transparencyProjects.startDate,
     expectedCompletionDate: transparencyProjects.expectedCompletionDate,
     actualCompletionDate: transparencyProjects.actualCompletionDate,
-    contractorFirstName: contractors.firstName,
-    contractorLastName: contractors.lastName,
-    contractorEmail: contractors.email,
-    adminFirstName: admins.firstName,
-    adminLastName: admins.lastName,
-    adminEmail: admins.email,
+    contractorName: contractors.contractorName,
+    adminEmployeeId: admins.employeeId,
   })
     .from(transparencyProjects)
     .leftJoin(contractors, eq(transparencyProjects.contractorId, contractors.id))
     .leftJoin(admins, eq(transparencyProjects.adminId, admins.id));
 
-  const staticResult: TransparencyProjectRow[] = staticRows.map(r =>
-    buildRow({
-      id: r.id,
-      projectName: r.projectName,
-      department: r.department,
-      contractorId: r.contractorId,
-      adminId: r.adminId,
-      estimatedBudget: r.estimatedBudget,
-      finalCost: r.finalCost,
-      startDate: r.startDate,
-      expectedCompletionDate: r.expectedCompletionDate,
-      actualCompletionDate: r.actualCompletionDate,
-      contractorName: [r.contractorFirstName, r.contractorLastName].filter(Boolean).join(" ") || r.contractorEmail || "N/A",
-      adminName: [r.adminFirstName, r.adminLastName].filter(Boolean).join(" ") || r.adminEmail || "N/A",
-    })
-  );
+  const result = rows.map((row): TransparencyProjectRow => {
+    const estimatedBudget = toNumber(row.estimatedBudget) ?? 0;
+    const finalCost = toNumber(row.finalCost);
+    return {
+      id: row.id,
+      projectName: row.projectName,
+      department: row.department,
+      contractorId: row.contractorId,
+      adminId: row.adminId,
+      estimatedBudget: row.estimatedBudget,
+      finalCost: row.finalCost,
+      startDate: row.startDate,
+      expectedCompletionDate: row.expectedCompletionDate,
+      actualCompletionDate: row.actualCompletionDate,
+      contractorName: row.contractorName || "N/A",
+      adminName: row.adminEmployeeId || "City Administration",
+      inflationPct: finalCost !== null && estimatedBudget > 0 ? ((finalCost - estimatedBudget) / estimatedBudget) * 100 : null,
+      delayDays: calculateDelay(row.expectedCompletionDate, row.actualCompletionDate),
+      reportStatus: null,
+      aiEstimatedCost: null,
+      materialCost: null,
+      laborCost: null,
+      storedInflationPct: null,
+      inflationStatus: null,
+      adminBudget: null,
+    };
+  });
 
-  const REAL_SET = new Set(REAL_PROJECT_STATUSES);
-  const COMPLETED = new Set(["Work Completed", "Feedback Submitted"]);
-  const contractorAlias = alias(users, "rpt_contractor");
-
-  const reportRows = await db.select({
-    id: reports.id,
-    area: reports.area,
-    complaintType: reports.complaintType,
-    budget: reports.budget,
-    duration: reports.duration,
-    status: reports.status,
-    contractorId: reports.contractorId,
-    timestamp: reports.timestamp,
-    contractorFirstName: contractorAlias.firstName,
-    contractorLastName: contractorAlias.lastName,
-    contractorEmail: contractorAlias.email,
-    estimatedCost: reports.estimatedCost,
-    materialCost: reports.materialCost,
-    laborCost: reports.laborCost,
-    inflationPercentage: reports.inflationPercentage,
-    inflationStatus: reports.inflationStatus,
-  })
-    .from(reports)
-    .leftJoin(contractorAlias, eq(reports.contractorId, contractorAlias.id))
-    .where(and(isNotNull(reports.budget), isNotNull(reports.contractorId)));
-
-  const acceptedBids = await db.select({ reportId: bids.reportId, bidAmount: bids.bidAmount })
-    .from(bids).where(eq(bids.status, "accepted"));
-  const bidMap = new Map<number, number>(acceptedBids.map(b => [b.reportId, b.bidAmount]));
-
-  const reportResult: TransparencyProjectRow[] = reportRows
-    .filter(r => REAL_SET.has(r.status))
-    .map(r => {
-      const startDate = toDateStr(r.timestamp);
-      const durationDays = parseDurationDays(r.duration);
-      const expectedCompletionDate = addDays(r.timestamp, durationDays);
-      const actualCompletionDate = COMPLETED.has(r.status) ? addDays(r.timestamp, durationDays) : null;
-      const finalCost = bidMap.get(r.id) ?? null;
-      const contractorName = [r.contractorFirstName, r.contractorLastName].filter(Boolean).join(" ") || r.contractorEmail || "N/A";
-      const aiBase = r.estimatedCost ?? r.budget!;
-      return buildRow({
-        id: 10000 + r.id,
-        projectName: `${r.area} – ${r.complaintType}`,
-        department: getDept(r.complaintType),
-        contractorId: r.contractorId,
-        adminId: null,
-        estimatedBudget: aiBase,
-        finalCost,
-        startDate,
-        expectedCompletionDate,
-        actualCompletionDate,
-        contractorName,
-        adminName: "City Administration",
-        reportStatus: r.status,
-        aiEstimatedCost: r.estimatedCost ?? null,
-        materialCost: r.materialCost ?? null,
-        laborCost: r.laborCost ?? null,
-        storedInflationPct: r.inflationPercentage ?? null,
-        inflationStatus: r.inflationStatus ?? null,
-        adminBudget: r.budget ?? null,
-      });
-    });
-
-  const result = [...staticResult, ...reportResult];
   await cache.set(KEY.projects(), result, TTL.LONG);
   return result;
 }
@@ -214,14 +89,10 @@ export async function getTransparencyContractorStats(): Promise<ContractorStats[
     if (!map.has(p.contractorId)) map.set(p.contractorId, { name: p.contractorName, rows: [] });
     map.get(p.contractorId)!.rows.push(p);
   }
-  const result = Array.from(map.entries()).map(([id, { name, rows }]) => {
-    const withDelay = rows.filter(r => r.delayDays != null);
-    const withInflation = rows.filter(r => r.inflationPct != null);
-    return {
-      contractorId: id, contractorName: name, totalProjects: rows.length,
-      avgDelayDays: withDelay.length ? withDelay.reduce((s, r) => s + r.delayDays!, 0) / withDelay.length : 0,
-      avgInflationPct: withInflation.length ? withInflation.reduce((s, r) => s + r.inflationPct!, 0) / withInflation.length : 0,
-    };
+  const result = Array.from(map.entries()).map(([contractorId, { name, rows }]) => {
+    const delays = rows.filter(r => r.delayDays !== null);
+    const inflations = rows.filter(r => r.inflationPct !== null);
+    return { contractorId, contractorName: name, totalProjects: rows.length, avgDelayDays: delays.length ? delays.reduce((s, r) => s + r.delayDays!, 0) / delays.length : 0, avgInflationPct: inflations.length ? inflations.reduce((s, r) => s + r.inflationPct!, 0) / inflations.length : 0 };
   });
   await cache.set(KEY.contractors(), result, TTL.LONG);
   return result;
@@ -237,14 +108,10 @@ export async function getTransparencyAdminStats(): Promise<AdminStats[]> {
     if (!map.has(p.adminId)) map.set(p.adminId, { name: p.adminName, rows: [] });
     map.get(p.adminId)!.rows.push(p);
   }
-  const result = Array.from(map.entries()).map(([id, { name, rows }]) => {
-    const withDelay = rows.filter(r => r.delayDays != null);
-    const withInflation = rows.filter(r => r.inflationPct != null);
-    return {
-      adminId: id, adminName: name, supervisedProjects: rows.length,
-      avgDelayDays: withDelay.length ? withDelay.reduce((s, r) => s + r.delayDays!, 0) / withDelay.length : 0,
-      avgInflationPct: withInflation.length ? withInflation.reduce((s, r) => s + r.inflationPct!, 0) / withInflation.length : 0,
-    };
+  const result = Array.from(map.entries()).map(([adminId, { name, rows }]) => {
+    const delays = rows.filter(r => r.delayDays !== null);
+    const inflations = rows.filter(r => r.inflationPct !== null);
+    return { adminId, adminName: name, supervisedProjects: rows.length, avgDelayDays: delays.length ? delays.reduce((s, r) => s + r.delayDays!, 0) / delays.length : 0, avgInflationPct: inflations.length ? inflations.reduce((s, r) => s + r.inflationPct!, 0) / inflations.length : 0 };
   });
   await cache.set(KEY.admins(), result, TTL.LONG);
   return result;

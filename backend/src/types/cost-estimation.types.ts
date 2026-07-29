@@ -64,13 +64,13 @@ export type AuditResult = {
 // ─── Full Pipeline Result ─────────────────────────────────────────────────────
 
 export type CostEstimationPipelineResult = {
-  reportId: number;
+  reportId: string;
   source: "text" | "vision";
   vision: VisionAnalysisResult | null;
   components: ComponentExtractionResult;
   pricing: PricingBreakdown;
   audit: AuditResult;
-  savedId: number;
+  savedId: string;
 };
 
 // ─── Request types ────────────────────────────────────────────────────────────
