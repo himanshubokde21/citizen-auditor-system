@@ -1,35 +1,59 @@
+import { randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
+import { promisify } from "node:util";
 import { eq } from "drizzle-orm";
 import { db } from "../db/database";
 import { users, type User } from "@shared/models/auth";
 import { defaultDevUsers } from "./dev-users";
-import type { UserRoleType } from "@constants/user";
+import type { UserRole } from "./dev-users";
+
+const scrypt = promisify(scryptCallback);
+const passwordKeyLength = 64;
+const passwordHashPrefix = "scrypt";
 
 export type AuthCredentials = {
   email: string;
   password: string;
-  role: UserRoleType;
+  role: UserRole;
 };
 
-export async function hashPassword(_password: string): Promise<string> {
-  throw new Error("Password hashing business logic is not implemented yet.");
+export async function hashPassword(password: string): Promise<string> {
+  const salt = randomBytes(16).toString("hex");
+  const derivedKey = (await scrypt(password, salt, passwordKeyLength)) as Buffer;
+  return `${passwordHashPrefix}:${salt}:${derivedKey.toString("hex")}`;
 }
 
-export async function verifyPassword(_password: string, _passwordHash: string): Promise<boolean> {
-  throw new Error("Password verification business logic is not implemented yet.");
+export async function verifyPassword(password: string, passwordHash: string | null): Promise<boolean> {
+  if (!passwordHash) return false;
+
+  const [scheme, salt, storedKey] = passwordHash.split(":");
+  if (scheme !== passwordHashPrefix || !salt || !storedKey) return false;
+
+  const storedKeyBuffer = Buffer.from(storedKey, "hex");
+  const derivedKey = (await scrypt(password, salt, storedKeyBuffer.length)) as Buffer;
+
+  return storedKeyBuffer.length === derivedKey.length && timingSafeEqual(storedKeyBuffer, derivedKey);
 }
 
-export async function generateAuthToken(_user: User): Promise<string> {
-  throw new Error("JWT/session generation business logic is not implemented yet.");
+export async function generateAuthToken(user: User): Promise<string> {
+  return user.id;
 }
 
 export async function loginWithEmailPassword({ email, password, role }: AuthCredentials): Promise<User | null> {
-  const devUser = defaultDevUsers.find((user) => user.email === email && user.password === password && user.role === role);
+  const [user] = await db.select().from(users).where(eq(users.email, email));
+  if (user && user.role === role && (await verifyPassword(password, user.password))) {
+    return user;
+  }
+
+  const devUser = defaultDevUsers.find(
+    (candidate) => candidate.email === email && candidate.password === password && candidate.role === role,
+  );
   if (!devUser) return null;
-  return ensureDevelopmentUser(devUser.email, devUser.role, devUser.id);
+
+  return ensureUser(devUser.email, devUser.password, devUser.role, devUser.id);
 }
 
-export async function signUpWithEmailPassword({ email, role }: AuthCredentials): Promise<User> {
-  return ensureDevelopmentUser(email, role);
+export async function signUpWithEmailPassword({ email, password, role }: AuthCredentials): Promise<User> {
+  return ensureUser(email, password, role);
 }
 
 export async function getAuthUser(userId: string): Promise<User | undefined> {
@@ -37,16 +61,22 @@ export async function getAuthUser(userId: string): Promise<User | undefined> {
   return user;
 }
 
-async function ensureDevelopmentUser(email: string, role: UserRoleType, preferredId?: string): Promise<User> {
+async function ensureUser(email: string, password: string, role: UserRole, preferredId?: string): Promise<User> {
   const [existingUser] = await db.select().from(users).where(eq(users.email, email));
-  const user = existingUser ?? (await db.insert(users).values({ id: preferredId, email, password: "" }).returning())[0];
+  const passwordHash = await hashPassword(password);
 
-  const [existingUser] = await db.select().from(userProfiles).where(eq(userProfiles.userId, user.id));
-  if (existingProfile) {
-    await db.update(userProfiles).set({ role }).where(eq(userProfiles.userId, user.id));
-  } else {
-    await db.insert(userProfiles).values({ userId: user.id, role });
+  if (existingUser) {
+    const [updatedUser] = await db
+      .update(users)
+      .set({ password: passwordHash, role })
+      .where(eq(users.id, existingUser.id))
+      .returning();
+    return updatedUser;
   }
 
-  return user;
+  const values = preferredId
+    ? { id: preferredId, email, password: passwordHash, role }
+    : { email, password: passwordHash, role };
+  const [createdUser] = await db.insert(users).values(values).returning();
+  return createdUser;
 }
