@@ -1,13 +1,13 @@
 import { eq } from "drizzle-orm";
 import { db } from "../db/database";
 import { users, type User } from "@shared/models/auth";
-import { userProfiles, type UserRole } from "@shared/models/user-profiles";
 import { defaultDevUsers } from "./dev-users";
+import type { UserRoleType } from "@constants/user";
 
 export type AuthCredentials = {
   email: string;
   password: string;
-  role: UserRole;
+  role: UserRoleType;
 };
 
 export async function hashPassword(_password: string): Promise<string> {
@@ -37,11 +37,11 @@ export async function getAuthUser(userId: string): Promise<User | undefined> {
   return user;
 }
 
-async function ensureDevelopmentUser(email: string, role: UserRole, preferredId?: string): Promise<User> {
+async function ensureDevelopmentUser(email: string, role: UserRoleType, preferredId?: string): Promise<User> {
   const [existingUser] = await db.select().from(users).where(eq(users.email, email));
   const user = existingUser ?? (await db.insert(users).values({ id: preferredId, email, password: "" }).returning())[0];
 
-  const [existingProfile] = await db.select().from(userProfiles).where(eq(userProfiles.userId, user.id));
+  const [existingUser] = await db.select().from(userProfiles).where(eq(userProfiles.userId, user.id));
   if (existingProfile) {
     await db.update(userProfiles).set({ role }).where(eq(userProfiles.userId, user.id));
   } else {

@@ -1,20 +1,18 @@
-import type { UserProfile } from "@shared/models/user-profiles";
 import type { Report, InsertReport, AssignContractorRequest, SubmitFeedbackRequest } from "@shared/models/reports";
 import type { Bid, BidWithContractor } from "@shared/models/bids";
 import type { InsertTransparencyProject, TransparencyProjectRow, ContractorStats, AdminStats } from "@shared/models/transparency-projects";
 import type { ReportFlag } from "@shared/models/report-flags";
 import type { AllocateBudgetData, SubmitBidData, UpdateTranslationData, CorruptionStats } from "../../types/storage.types";
 
-import * as userProfilesStorage from "./user-profiles.storage";
 import * as reportsStorage from "./reports.storage";
 import * as bidsStorage from "./bids.storage";
 import * as transparencyStorage from "./transparency.storage";
 import * as flagsStorage from "./flags.storage";
 
 export interface IStorage {
-  getUserProfile(userId: string): Promise<UserProfile | undefined>;
-  setUserProfileRole(userId: string, role: string): Promise<UserProfile>;
-  clearUserProfileRole(userId: string): Promise<void>;
+  // getUserProfile(userId: string): Promise<UserProfile | undefined>;
+  // setUserProfileRole(userId: string, role: string): Promise<UserProfile>;
+  // clearUserProfileRole(userId: string): Promise<void>;
 
   getAllReports(): Promise<Report[]>;
   getReportsByUser(userId: string): Promise<Report[]>;

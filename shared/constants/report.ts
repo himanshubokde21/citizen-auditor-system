@@ -1,6 +1,6 @@
 import { pgEnum } from "drizzle-orm/pg-core"
 
-export const complaintType = pgEnum("complaint_type", [
+export const ComplaintTypeEnum = pgEnum("complaint_type", [
     "Broken Road",
     "Water Leakage",
     "Sewage",
@@ -15,7 +15,7 @@ export const complaintType = pgEnum("complaint_type", [
 ])
 
 
-export const reportStatus = pgEnum("report_status", [
+export const ReportStatusEnum = pgEnum("report_status", [
     "report Send",
     "report Received",
     "report varified",
@@ -28,7 +28,7 @@ export const reportStatus = pgEnum("report_status", [
 ])
 
 
-export const FlagCategories = pgEnum("flag_categories", [
+export const FlagCategoriesEnum = pgEnum("flag_categories", [
     "budget_inflation",
     "contractor_collusion",
     "bribe_suspected",
@@ -37,7 +37,7 @@ export const FlagCategories = pgEnum("flag_categories", [
     "other",
 ])
 
-export const FlagStatus = pgEnum("flag_status", [
+export const FlagStatusEnum = pgEnum("flag_status", [
     "pending", 
     "approved", 
     "dismissed"

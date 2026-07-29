@@ -5,5 +5,4 @@ export * from "./cost-estimation.schema";
 export * from "./flag.schema";
 export * from "./report.schema";
 export * from "./replit.schema";
-export * from "./user.schema";
 export * from "./validate.middleware";

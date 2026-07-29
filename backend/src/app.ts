@@ -16,7 +16,6 @@ import adminRouter from "./routes/admin.router";
 import transparencyRouter from "./routes/transparency.router";
 import flagRouter from "./routes/flag.router";
 import blockchainRouter from "./routes/blockchain.router";
-import costEstimationRouter from "./routes/cost-estimation.router";
 
 declare module "http" {
   interface IncomingMessage {
@@ -31,16 +30,15 @@ export async function createApp() {
   applySecurityMiddleware(app);
 
   app.use(express.json({
-    limit: "10mb", // allow image uploads via base64
-    verify: (req, _res, buf) => { req.rawBody = buf; },
+    limit: "10mb",
   }));
+
   app.use(express.urlencoded({ extended: false }));
   app.use(requestLogger);
 
   app.use("/api", apiLimiter);
   app.use("/api/auth/login", authLimiter);
   app.use("/api/auth/signup", authLimiter);
-  app.use("/api/cost-estimation", aiLimiter);
   app.use("/api/reports/generate", aiLimiter);
   app.use("/api/reports/translate", aiLimiter);
 
@@ -56,11 +54,9 @@ export async function createApp() {
   app.use("/api/transparency", cacheHeaders(30), transparencyRouter);
   app.use("/api/blockchain",   cacheHeaders(60), blockchainRouter);
 
-  app.use("/api/cost-estimation", costEstimationRouter);
   registerChatRoutes(app);
 
-
-  app.use("/graphql", yoga);
+  // app.use(yoga);
 
   app.use(errorHandler);
 

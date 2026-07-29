@@ -72,7 +72,7 @@ export function useBlockchainVerification() {
 }
 
 // Bids for a specific report (admin)
-export function useReportBids(reportId: number | null) {
+export function useReportBids(reportId: string | null) {
   return useQuery({
     queryKey: [api.bids.listForReport.path, reportId],
     queryFn: async () => {

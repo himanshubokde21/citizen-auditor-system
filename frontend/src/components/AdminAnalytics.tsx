@@ -149,7 +149,6 @@ export function AdminAnalytics({ reports }: { reports: Report[] }) {
 
   return (
     <div className="space-y-8 animate-in fade-in duration-700">
-      {/* ── KPI Row ─────────────────────────────────────────────── */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           title={t("totalReports")}
@@ -181,7 +180,6 @@ export function AdminAnalytics({ reports }: { reports: Report[] }) {
         />
       </div>
 
-      {/* ── Second KPI Row ───────────────────────────────────────── */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="border-t-4 border-t-pink-400 hover:shadow-md transition-shadow">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">

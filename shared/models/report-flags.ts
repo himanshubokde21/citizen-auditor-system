@@ -1,21 +1,21 @@
-import { pgTable, serial, integer, text, timestamp, doublePrecision } from "drizzle-orm/pg-core";
+import { pgTable, uuid, text, timestamp, decimal } from "drizzle-orm/pg-core";
 import { users } from "./auth";
 import { reports } from "./reports";
-import { FlagCategories, FlagStatus } from "@constants/routes";
+import { FlagCategoriesEnum, FlagStatusEnum, ReportStatusEnum } from "@shared/constants/routes";
 import { createInsertSchema } from "drizzle-zod";
-import { flagReport } from "backend/src/services/storage/flags.storage";
-
+import z from "zod";
 
 export const reportFlags = pgTable("report_flags", {
-  id: serial("id").primaryKey(),
-  reportId: integer("report_id").notNull().references(() => reports.id, { onDelete: "cascade" }),
-  userId: text("user_id").notNull().references(() => users.id),
-  category: FlagCategories("category").notNull(),
+  id: uuid("id").primaryKey().defaultRandom(),
+  reportId: uuid("report_id").notNull().references(() => reports.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  category: FlagCategoriesEnum("flag_category").notNull(),
   reason: text("reason").notNull(),
-  status: FlagStatus("status").notNull().default("pending"),
-  inflationPct: doublePrecision("inflation_pct"),
-  preFlagStatus: text("pre_flag_status"),
+  status: FlagStatusEnum("flag_status").notNull(),
+  inflationPct: decimal("inflation_pct"),
+  preFlagStatus: ReportStatusEnum("pre_flag_status").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("created_at").defaultNow().$onUpdateFn(() => new Date()).notNull(),
 });
 
 export type ReportFlag = typeof reportFlags.$inferSelect;
@@ -24,7 +24,9 @@ export type FlagWithReport = ReportFlag & {
   report: Report;
 };
 
-const insertReportFlag = createInsertSchema(reportFlags).omit({
+const insertReportFlagSchema = createInsertSchema(reportFlags).omit({
   id: true,
   createdAt: true,
 })
+
+export type InsertReportFlag = z.infer<typeof insertReportFlagSchema>

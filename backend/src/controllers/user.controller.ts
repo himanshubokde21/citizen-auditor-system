@@ -3,6 +3,7 @@ import { storage } from "../services/storage.service";
 import { getAuthUser } from "../auth/auth.service";
 import { AsyncHandler } from "../utils/Asynchandler.util";
 import { ApiResponse } from "../utils/ApiResponse.util";
+import { userProfiles } from "@shared/schema";
 
 export const getMe = AsyncHandler(async (req: Request, res: Response) => {
     const userId = req.users?.id as string;
@@ -15,19 +16,7 @@ export const getMe = AsyncHandler(async (req: Request, res: Response) => {
     );
 })
 
-export const updateRole = AsyncHandler(async (req: Request, res: Response) => {
-  const input = req.body;
-  const userId = req.users?.id as string;
-  await storage.setUserProfileRole(userId, input.role);
-  res
-  .status(200)
-  .json(
-    new ApiResponse(200, { success: true }, "Successfully updated the role")
-  );
-})
-
-export const resetRole = AsyncHandler(async (req: Request, res: Response) => {
-  const userId = req.users?.id as string;
-  await storage.clearUserProfileRole(userId);
-  res.status(200).json({ success: true });
-})
+export const loginUser = AsyncHandler(async (req: Request, res: Response) => {
+  const { email, password, selectedRole } = req.body
+  const user = storage.getUserProfile(email, user.email)
+}) 

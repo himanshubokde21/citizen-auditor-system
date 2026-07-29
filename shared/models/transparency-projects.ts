@@ -1,16 +1,17 @@
-import { pgTable, serial, text, integer, date, uuid } from "drizzle-orm/pg-core";
+import { pgTable, text, decimal, date, uuid } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
-import { users } from "./auth";
+import { admins, contractors, users } from "./auth";
+import { DepartmentEnum } from "@shared/constants/routes";
 
 export const transparencyProjects = pgTable("transparency_projects", {
   id: uuid("id").primaryKey(),
   projectName: text("project_name").notNull(),
-  department: text("department").notNull(),
-  contractorId: text("contractor_id").references(() => users.id),
-  adminId: text("admin_id").references(() => users.id),
-  estimatedBudget: integer("estimated_budget").notNull(),
-  finalCost: integer("final_cost"),
+  department: DepartmentEnum("department").notNull(),
+  contractorId: uuid("contractor_id").references(() => contractors.id),
+  adminId: uuid("admin_id").references(() => admins.id),
+  estimatedBudget: decimal("estimated_budget").notNull(),
+  finalCost: decimal("final_cost"),
   startDate: date("start_date").notNull(),
   expectedCompletionDate: date("expected_completion_date").notNull(),
   actualCompletionDate: date("actual_completion_date"),

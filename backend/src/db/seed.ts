@@ -1,5 +1,5 @@
 import { db } from "./database";
-import { userProfiles, reports, transparencyProjects } from "@shared/schema";
+import { reports, TransparencyProject, transparencyProjects } from "@shared/schema";
 import { users } from "@shared/models/auth";
 import { eq } from "drizzle-orm";
 import { sha256 } from "../utils/hash.util";
@@ -24,18 +24,16 @@ export async function seedDatabase() {
 
     if (!existingUser) {
       console.log(`Creating user ${u.email}...`);
-      const [newUserId] = await db.insert(users).values({
-        email: u.email, password: u.password, firstName: u.firstName, lastName: u.lastName,
-      }).returning({ id: users.id });
-      [existingUser] = await db.select().from(users).where(eq(users.id, newUserId.id));
-    }
+      const [newUser] = await db.insert(users).values({
+        email: u.email, password: u.password, firstName: u.firstName, lastName: u.lastName, role: u.role
+      }).returning();
 
-    let [existingProfile] = await db.select().from(userProfiles).where(eq(userProfiles.userId, existingUser.id!));
-    if (!existingProfile) {
-      console.log(`Creating profile for ${u.email} as ${u.role}...`);
-      await db.insert(userProfiles).values({ userId: existingUser.id!, role: u.role });
-    }
+      if (!newUser) {
+        throw new Error(`Failed to seed ${u.role}`)
+      }
 
+      existingUser = newUser
+    }
     createdUsers.push(existingUser);
   }
 
@@ -53,14 +51,14 @@ export async function seedDatabase() {
   const contractor = createdUsers[1];
 
   const demoReports = [
-    { userId: citizen.id!, area: "Ward 12 – Shastri Nagar", complaintType: "Broken Road / Potholes", description: "Severe potholes near Shastri Nagar Bus Stop.", estimatedImpact: "High – Risk of road accidents", fundMisuseEstimate: "Approx. ₹8,00,000", severityScore: 9,  status: "Report Sent",         latitude: 28.6692, longitude: 77.4538 },
-    { userId: citizen.id!, area: "Mumbai Ward 7",           complaintType: "broken road",            description: "Large pothole near Goregaon.",             estimatedImpact: "High",                          severityScore: 4,  status: "Report Sent",         latitude: 19.0760, longitude: 72.8777 },
-    { userId: citizen.id!, area: "Delhi North",             complaintType: "water leakage",          description: "Pipeline burst near Rohini Sector 15.",    estimatedImpact: "High",                          severityScore: 50, status: "Admin Verified",      latitude: 28.7041, longitude: 77.1025 },
-    { userId: citizen.id!, area: "Bangalore East",          complaintType: "garbage",                description: "Unauthorized dumping in Bellandur.",       estimatedImpact: "High",                          severityScore: 60, status: "Budget Allocated",    latitude: 12.9716, longitude: 77.5946, budget: 250000, duration: "4 weeks",  requiredSkills: "Waste Management" },
-    { userId: citizen.id!, area: "Hyderabad Central",       complaintType: "street light",           description: "Non-functional lights in Banjara Hills.",  estimatedImpact: "Medium",                        severityScore: 35, status: "Contractor Selected", latitude: 17.3850, longitude: 78.4867, budget: 45000,  duration: "1 week",   requiredSkills: "Electrical Maintenance", contractorId: contractor.id! },
-    { userId: citizen.id!, area: "Chennai South",           complaintType: "sewage overflow",        description: "Drainage blockage in Adyar.",              estimatedImpact: "High",                          severityScore: 70, status: "Work Started",        latitude: 13.0827, longitude: 80.2707, budget: 120000, duration: "2 weeks",  requiredSkills: "Sanitation",             contractorId: contractor.id! },
-    { userId: citizen.id!, area: "Kolkata West",            complaintType: "broken bench",           description: "Damaged seating in Victoria Memorial.",    estimatedImpact: "Low",                           severityScore: 15, status: "Work Completed",      latitude: 22.5726, longitude: 88.3639, budget: 15000,  duration: "3 days",   requiredSkills: "Carpentry",              contractorId: contractor.id! },
-    { userId: citizen.id!, area: "Pune Metro",              complaintType: "graffiti",               description: "Graffiti on Shaniwar Wada walls.",          estimatedImpact: "Medium",                        severityScore: 25, status: "Feedback Submitted",  latitude: 18.5204, longitude: 73.8567, budget: 8000,   duration: "2 days",   requiredSkills: "Restoration",            contractorId: contractor.id! },
+    { userId: citizen.id!, area: "Ward 12 – Shastri Nagar", complaintType: "Broken Road / Potholes", description: "Severe potholes near Shastri Nagar Bus Stop.", estimatedImpact: "High – Risk of road accidents", severityScore: 9,  status: "Report Sent",         latitude: 28.6692, longitude: 77.4538 },
+    { userId: citizen.id!, area: "Mumbai Ward 7",           complaintType: "broken road",            description: "Large pothole near Goregaon.",                 estimatedImpact: "High",                          severityScore: 4,  status: "Report Sent",         latitude: 19.0760, longitude: 72.8777 },
+    { userId: citizen.id!, area: "Delhi North",             complaintType: "water leakage",          description: "Pipeline burst near Rohini Sector 15.",        estimatedImpact: "High",                          severityScore: 50, status: "Admin Verified",      latitude: 28.7041, longitude: 77.1025 },
+    { userId: citizen.id!, area: "Bangalore East",          complaintType: "garbage",                description: "Unauthorized dumping in Bellandur.",           estimatedImpact: "High",                          severityScore: 60, status: "Budget Allocated",    latitude: 12.9716, longitude: 77.5946, budget: 250000, duration: "4 weeks",  requiredSkills: "Waste Management" },
+    { userId: citizen.id!, area: "Hyderabad Central",       complaintType: "street light",           description: "Non-functional lights in Banjara Hills.",      estimatedImpact: "Medium",                        severityScore: 35, status: "Contractor Selected", latitude: 17.3850, longitude: 78.4867, budget: 45000,  duration: "1 week",   requiredSkills: "Electrical Maintenance", contractorId: contractor.id! },
+    { userId: citizen.id!, area: "Chennai South",           complaintType: "sewage overflow",        description: "Drainage blockage in Adyar.",                  estimatedImpact: "High",                          severityScore: 70, status: "Work Started",        latitude: 13.0827, longitude: 80.2707, budget: 120000, duration: "2 weeks",  requiredSkills: "Sanitation",             contractorId: contractor.id! },
+    { userId: citizen.id!, area: "Kolkata West",            complaintType: "broken bench",           description: "Damaged seating in Victoria Memorial.",        estimatedImpact: "Low",                           severityScore: 15, status: "Work Completed",      latitude: 22.5726, longitude: 88.3639, budget: 15000,  duration: "3 days",   requiredSkills: "Carpentry",              contractorId: contractor.id! },
+    { userId: citizen.id!, area: "Pune Metro",              complaintType: "graffiti",               description: "Graffiti on Shaniwar Wada walls.",             estimatedImpact: "Medium",                        severityScore: 25, status: "Feedback Submitted",  latitude: 18.5204, longitude: 73.8567, budget: 8000,   duration: "2 days",   requiredSkills: "Restoration",            contractorId: contractor.id! },
   ];
 
   let lastHash = "0";
@@ -97,7 +95,7 @@ export async function seedDatabase() {
       { projectName: "Mumbai Coastal Road Lighting",      department: "Electrical",            contractorId: contractor.id!, adminId: admin.id!, estimatedBudget: 2500000, finalCost: null,    startDate: "2024-10-01", expectedCompletionDate: "2025-06-01", actualCompletionDate: null },
     ];
 
-    for (const p of demoProjects) await db.insert(transparencyProjects).values(p as any);
+    for (const p of demoProjects) await db.insert(transparencyProjects).values(p as TransparencyProject);
   }
 
   console.log("Database seeding completed.");

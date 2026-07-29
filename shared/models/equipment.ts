@@ -6,7 +6,7 @@ import z from "zod";
 
 export const equipments = pgTable("equipments", {
     id: uuid("id").primaryKey().defaultRandom(),
-    name: text("equipment_name ").notNull(),
+    name: text("equipment_name").notNull(),
     hourlyRate: decimal("hourly_rate").notNull(),
     createdAt: timestamp("created_at").defaultNow(),
     updatedAt: timestamp("updated_at").defaultNow().$onUpdateFn(() => new Date()),

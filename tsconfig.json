@@ -1,5 +1,5 @@
 {
-  "include": ["frontend/src/**/*", "backend/shared/**/*", "backend/src/**/*"],
+  "include": ["frontend/src/**/*", "shared/**/*", "backend/src/**/*", "shared/constants/*", "backend/inflation.ts"],
   "exclude": ["node_modules", "build", "dist", "**/*.test.ts"],
   "compilerOptions": {
     "incremental": true,
@@ -17,7 +17,7 @@
     "types": ["node", "vite/client"],
     "paths": {
       "@/*": ["./frontend/src/*"],
-      "@shared/*": ["./backend/shared/*"]
+      "@shared/*": ["shared/*", "shared/constants/*"],
     }
   }
 }

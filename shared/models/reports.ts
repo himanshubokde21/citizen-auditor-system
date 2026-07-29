@@ -2,9 +2,7 @@ import { pgTable, uuid, decimal, text, integer, timestamp, boolean, pgEnum } fro
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { citizens, contractors, admins } from "./auth";
-import { complaintType, reportStatus } from "@constants/routes";
-import { inflations } from "./inflation";
-import { estimatedCost } from "./estimated-cost";
+import { ComplaintTypeEnum, ReportStatusEnum } from "@shared/constants/routes";
 
 export const reports = pgTable("reports", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -12,13 +10,13 @@ export const reports = pgTable("reports", {
   adminId: uuid("admin_id").references(() => admins.id).notNull(),
 
   area: text("area").notNull(),
-  complaintType: complaintType("complaint_type"),
+  complaintType: ComplaintTypeEnum("complaint_type"),
   description: text("description").notNull(),
   estimatedImpact: text("estimated_impact").notNull(),
   isVerifiedByAdmin: boolean("is_verified_by_admmin").notNull().default(false),
 
   severityScore: integer("severity_score").notNull().default(0),
-  status: reportStatus("report_status"),
+  status: ReportStatusEnum("report_status"),
 
   contractorId: uuid("contractor_id").references(() => contractors.id),
   budget: integer("budget"),
