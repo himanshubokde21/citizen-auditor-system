@@ -1,20 +1,13 @@
-export {
-  reports,
-  insertReportSchema,
-  reportFlags,
-  FLAG_CATEGORIES,
-  FLAG_CATEGORY_LABELS,
-  FLAG_STATUSES,
-} from "@shared/schema";
+export { reports, insertReportSchema } from "@shared/models/reports";
+export { reportFlags } from "@shared/models/report-flags";
+export { ComplaintTypeEnum, FlagCategoriesEnum, FlagStatusEnum, ReportStatusEnum } from "@shared/constants/routes";
 
 export type {
   Report,
   InsertReport,
-  ReportFlag,
-  FlagCategory,
-  FlagStatus,
-  FlagWithReport,
   UpdateReportStatusRequest,
   AssignContractorRequest,
   SubmitFeedbackRequest,
-} from "@shared/schema";
+} from "@shared/models/reports";
+
+export type { ReportFlag, FlagWithReport, InsertReportFlag } from "@shared/models/report-flags";

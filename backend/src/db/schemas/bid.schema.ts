@@ -1,3 +1,3 @@
-export { bids, insertBidSchema } from "@shared/schema";
+export { bids, insertBidSchema } from "@shared/models/bids";
 
-export type { Bid, InsertBid, BidWithContractor } from "@shared/schema";
+export type { Bid, InsertBid, BidWithContractor, BidWithReport } from "@shared/models/bids";

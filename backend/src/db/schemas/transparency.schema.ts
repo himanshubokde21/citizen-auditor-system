@@ -1,8 +1,4 @@
-// Re-export transparency-related schema from the shared module
-export {
-  transparencyProjects,
-  insertTransparencyProjectSchema,
-} from "@shared/schema";
+export { transparencyProjects, insertTransparencyProjectSchema } from "@shared/models/transparency-projects";
 
 export type {
   TransparencyProject,
@@ -10,4 +6,4 @@ export type {
   TransparencyProjectRow,
   ContractorStats,
   AdminStats,
-} from "@shared/schema";
+} from "@shared/models/transparency-projects";

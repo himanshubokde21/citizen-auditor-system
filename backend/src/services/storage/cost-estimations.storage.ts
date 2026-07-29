@@ -1,17 +1,17 @@
 import { db } from "../../db/database";
-import { costEstimations } from "@shared/models/cost-estimations";
+import { estimatedCost } from "@shared/models/estimated-cost";
 import { eq, desc } from "drizzle-orm";
-import type { CostEstimation } from "@shared/models/cost-estimations";
+import type { EstimatedCost } from "@shared/models/estimated-cost";
 
-export async function getLatestCostEstimation(reportId: number): Promise<CostEstimation | undefined> {
-  const [estimation] = await db.select().from(costEstimations)
-    .where(eq(costEstimations.reportId, reportId))
-    .orderBy(desc(costEstimations.createdAt))
+export async function getLatestCostEstimation(reportId: string | number): Promise<EstimatedCost | undefined> {
+  const [estimation] = await db.select().from(estimatedCost)
+    .where(eq(estimatedCost.reportId, String(reportId)))
+    .orderBy(desc(estimatedCost.createdAt))
     .limit(1);
   return estimation;
 }
 
-export async function saveCostEstimation(data: Omit<typeof costEstimations.$inferInsert, "id" | "createdAt">): Promise<CostEstimation> {
-  const [saved] = await db.insert(costEstimations).values(data).returning();
+export async function saveCostEstimation(data: Omit<typeof estimatedCost.$inferInsert, "id" | "createdAt" | "updatedAt">): Promise<EstimatedCost> {
+  const [saved] = await db.insert(estimatedCost).values(data).returning();
   return saved;
 }
