@@ -7,7 +7,6 @@ import { apiLimiter, aiLimiter, authLimiter } from "./middlewares/rate-limit.mid
 import { cacheHeaders } from "./middlewares/cache-headers.middleware";
 import { yoga } from "./graphql";
 import { registerAuthRoutes } from "./auth/routes";
-import { registerChatRoutes } from "./replit_integrations/chat";
 import { seedDatabase } from "./db/seed";
 import userRouter from "./routes/user.router";
 import reportRouter from "./routes/report.router";
@@ -52,9 +51,7 @@ export async function createApp() {
   app.use("/api/flags", flagRouter);
 
   app.use("/api/transparency", cacheHeaders(30), transparencyRouter);
-  app.use("/api/blockchain",   cacheHeaders(60), blockchainRouter);
-
-  registerChatRoutes(app);
+  app.use("/api/blockchain",   cacheHeaders(60), blockchainRouter); 
 
   // app.use(yoga);
 
