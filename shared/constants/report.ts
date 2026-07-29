@@ -43,3 +43,14 @@ export const FlagStatusEnum = pgEnum("flag_status", [
     "dismissed"
 ]);
 
+
+export const FLAG_CATEGORIES = FlagCategoriesEnum.enumValues;
+export type FlagCategory = (typeof FLAG_CATEGORIES)[number];
+export const FLAG_CATEGORY_LABELS: Record<FlagCategory, string> = {
+  budget_inflation: "Budget Inflation",
+  contractor_collusion: "Contractor Collusion",
+  bribe_suspected: "Bribe Suspected",
+  work_not_done: "Work Not Done",
+  poor_quality: "Poor Quality",
+  other: "Other",
+};

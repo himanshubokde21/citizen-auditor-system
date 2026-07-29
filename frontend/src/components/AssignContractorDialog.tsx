@@ -66,12 +66,17 @@ export function AssignContractorDialog({
   const { mutate: allocate, isPending } = useMutation({
     mutationFn: async (data: { finalBudget: number; duration: string; requiredSkills: string }) => {
       return apiRequest("POST", `/api/admin/allocate-budget/${report!.id}`, {
+        budget: data.finalBudget,
         finalBudget: data.finalBudget,
         estimatedCost: pipelineResult!.total,
         materialCost: pipelineResult!.material_cost,
+        labourCost: pipelineResult!.labor_cost,
         laborCost: pipelineResult!.labor_cost,
+        equipmentCost: pipelineResult!.equipment_cost,
+        transportCost: pipelineResult!.transport_cost,
+        miscellaneousCost: pipelineResult!.miscellaneous_cost,
         duration: data.duration,
-        requiredSkills: data.requiredSkills,
+        requiredSkills: [],
       });
     },
     onSuccess: (res: any) => {

@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { User } from "@shared/models/auth";
-import type { UserRole } from "@shared/models/user-profiles";
+
 
 type AuthPayload = {
   email: string;
   password: string;
-  role: UserRole;
+  role: User["role"];
 };
 
 async function fetchUser(): Promise<User | null> {
