@@ -1,3 +1,6 @@
+import { db } from "../db/database";
+import { materials } from "@shared/models/materials";
+import { eq } from "drizzle-orm";
 import type { VisionAnalysisResult, ComponentExtractionResult, RepairComponent } from "../types/cost-estimation.types";
 import { log } from "../utils/logger.util";
 
@@ -37,24 +40,50 @@ function guessSeverity(impact: string): string {
   return "low";
 }
 
+function categoryForComplaint(canonical: string): string {
+  if (["pothole", "broken_road", "crack"].includes(canonical)) return "road_material";
+  if (canonical === "water_leakage") return "water_supply";
+  if (canonical === "sewage" || canonical === "garbage") return "sanitation";
+  if (canonical === "street_light") return "electrical";
+  if (canonical === "bridge_damage") return "road_material";
+  return "road_material";
+}
+
+function severityMultiplier(severity: string): number {
+  if (severity === "critical") return 4;
+  if (severity === "high") return 3;
+  if (severity === "medium") return 2;
+  return 1;
+}
+
 export async function getMaterialsFromDB(
   complaintType: string,
   severity: string,
 ): Promise<ComponentExtractionResult> {
   const canonical = normalizeType(complaintType);
-  log(`[materials] Schema no longer includes a complaint-type material catalogue; using reusable default component set for ${canonical}/${severity}`);
+  const multiplier = severityMultiplier(severity);
+  const materialCategory = categoryForComplaint(canonical);
+  log(`[materials] DB lookup: category=${materialCategory} type=${canonical} severity=${severity}`);
+
+  const rows = await db.select().from(materials).where(eq(materials.category, materialCategory)).limit(4);
+  const materialComponents: RepairComponent[] = rows.map(row => ({
+    name: row.name,
+    quantity: multiplier,
+    unit: row.unit,
+    category: "material",
+  }));
 
   const components: RepairComponent[] = [
-    { name: `${canonical.replace(/_/g, " ")} materials`, quantity: severity === "critical" ? 4 : severity === "high" ? 3 : 2, unit: "units", category: "material" },
-    { name: "Skilled labour", quantity: severity === "critical" ? 12 : severity === "high" ? 8 : 4, unit: "hours", category: "labor" },
-    { name: "Equipment usage", quantity: severity === "critical" ? 6 : severity === "high" ? 4 : 2, unit: "hours", category: "equipment" },
+    ...materialComponents,
+    { name: "Skilled labour", quantity: multiplier * 4, unit: "hours", category: "labor" },
+    { name: "Equipment usage", quantity: multiplier * 2, unit: "hours", category: "equipment" },
     { name: "Transport", quantity: 1, unit: "trips", category: "transport" },
   ];
 
   return {
     components,
-    confidence: 0.55,
-    issue_summary: `${canonical.replace(/_/g, " ")} repair (${severity} severity) — default components; material catalogue is not represented in the current schema`,
+    confidence: rows.length > 0 ? 0.75 : 0.55,
+    issue_summary: `${canonical.replace(/_/g, " ")} repair (${severity} severity) — ${rows.length} schema-backed material entries`,
   };
 }
 
