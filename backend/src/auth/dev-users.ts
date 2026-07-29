@@ -1,4 +1,6 @@
-export const userRoles = ["citizen", "admin", "contractor"] as const;
+import { UserRoleEnum } from "@shared/schema";
+
+export const userRoles = UserRoleEnum.enumValues;
 
 export type UserRole = (typeof userRoles)[number];
 
