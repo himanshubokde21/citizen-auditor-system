@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@shared/routes";
+import { unwrapApiResponse } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { z } from "zod";
 
@@ -14,7 +15,7 @@ export function useCurrentUser() {
       const res = await fetch(api.users.me.path, { credentials: "include" });
       if (res.status === 401) return null;
       if (!res.ok) throw new Error("Failed to fetch user");
-      return await res.json();
+      return unwrapApiResponse(await res.json(), ["User"]);
     },
   });
 }
@@ -25,14 +26,7 @@ export function useUpdateRole() {
 
   return useMutation({
     mutationFn: async (data: UpdateRoleInput) => {
-      const res = await fetch(api.users.updateRole.path, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-        credentials: "include",
-      });
-      if (!res.ok) throw new Error("Failed to update role");
-      return await res.json();
+      throw new Error("Role updates are not supported by the current backend API. Please sign in with the desired role.");
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [api.users.me.path] });

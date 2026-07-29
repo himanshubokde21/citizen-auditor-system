@@ -1,57 +1,66 @@
 import { QueryClient, QueryFunction } from "@tanstack/react-query";
 
-async function throwIfResNotOk(res: Response) {
-  if (!res.ok) {
-    const text = (await res.text()) || res.statusText;
-    throw new Error(`${res.status}: ${text}`);
+async function getErrorMessage(res: Response) {
+  const text = await res.text();
+  if (!text) return res.statusText;
+  try {
+    return JSON.parse(text).message ?? text;
+  } catch {
+    return text;
   }
 }
 
-export async function apiRequest(
-  method: string,
-  url: string,
-  data?: unknown | undefined,
-): Promise<Response> {
+async function throwIfResNotOk(res: Response) {
+  if (!res.ok) throw new Error(`${res.status}: ${await getErrorMessage(res)}`);
+}
+
+export type ApiEnvelope<T> = {
+  statusCode?: number;
+  data?: Record<string, unknown> | T;
+  message?: string;
+  success?: boolean;
+};
+
+export function unwrapApiResponse<T>(payload: unknown, preferredKeys: string[] = []): T {
+  if (!payload || typeof payload !== "object" || !("data" in payload)) return payload as T;
+  const data = (payload as ApiEnvelope<T>).data;
+  if (!data || typeof data !== "object" || Array.isArray(data)) return data as T;
+  const record = data as Record<string, unknown>;
+  for (const key of preferredKeys) if (key in record) return record[key] as T;
+  const values = Object.values(record);
+  return (values.length === 1 ? values[0] : data) as T;
+}
+
+export async function apiJson<T>(url: string, init?: RequestInit, preferredKeys: string[] = []): Promise<T> {
+  const res = await fetch(url, { credentials: "include", ...init, headers: { ...(init?.body ? { "Content-Type": "application/json" } : {}), ...init?.headers } });
+  await throwIfResNotOk(res);
+  if (res.status === 204) return undefined as T;
+  return unwrapApiResponse<T>(await res.json(), preferredKeys);
+}
+
+export async function apiRequest(method: string, url: string, data?: unknown): Promise<Response> {
   const res = await fetch(url, {
     method,
-    headers: data ? { "Content-Type": "application/json" } : {},
-    body: data ? JSON.stringify(data) : undefined,
+    headers: data !== undefined ? { "Content-Type": "application/json" } : {},
+    body: data !== undefined ? JSON.stringify(data) : undefined,
     credentials: "include",
   });
-
-  await throwIfResNotOk(res);
   return res;
 }
 
 type UnauthorizedBehavior = "returnNull" | "throw";
-export const getQueryFn: <T>(options: {
-  on401: UnauthorizedBehavior;
-}) => QueryFunction<T> =
+export const getQueryFn: <T>(options: { on401: UnauthorizedBehavior }) => QueryFunction<T> =
   ({ on401: unauthorizedBehavior }) =>
   async ({ queryKey }) => {
-    const res = await fetch(queryKey.join("/") as string, {
-      credentials: "include",
-    });
-
-    if (unauthorizedBehavior === "returnNull" && res.status === 401) {
-      return null;
-    }
-
+    const res = await fetch(queryKey.join("/") as string, { credentials: "include" });
+    if (unauthorizedBehavior === "returnNull" && res.status === 401) return null as T;
     await throwIfResNotOk(res);
-    return await res.json();
+    return unwrapApiResponse<T>(await res.json());
   };
 
 export const queryClient = new QueryClient({
   defaultOptions: {
-    queries: {
-      queryFn: getQueryFn({ on401: "throw" }),
-      refetchInterval: false,
-      refetchOnWindowFocus: false,
-      staleTime: Infinity,
-      retry: false,
-    },
-    mutations: {
-      retry: false,
-    },
+    queries: { queryFn: getQueryFn({ on401: "throw" }), refetchInterval: false, refetchOnWindowFocus: false, staleTime: Infinity, retry: false },
+    mutations: { retry: false },
   },
 });

@@ -9,7 +9,7 @@ import {
   GenerateReportRequest,
   Report
 } from "@shared/schema";
-import { apiRequest } from "@/lib/queryClient";
+import { apiJson, apiRequest, unwrapApiResponse } from "@/lib/queryClient";
 
 // ─── Queries ─────────────────────────────────────────────────────────────────
 
@@ -17,9 +17,7 @@ export function useReports() {
   return useQuery<Report[]>({
     queryKey: [api.reports.list.path],
     queryFn: async () => {
-      const res = await fetch(api.reports.list.path, { credentials: "include" });
-      if (!res.ok) throw new Error("Failed to fetch reports");
-      return res.json();
+      return apiJson<Report[]>(api.reports.list.path, undefined, ["AllReports"]);
     },
   });
 }
@@ -28,9 +26,7 @@ export function useMyReports() {
   return useQuery<Report[]>({
     queryKey: [api.reports.listMyReports.path],
     queryFn: async () => {
-      const res = await fetch(api.reports.listMyReports.path, { credentials: "include" });
-      if (!res.ok) throw new Error("Failed to fetch my reports");
-      return res.json();
+      return apiJson<Report[]>(api.reports.listMyReports.path, undefined, ["MyReports"]);
     },
   });
 }
@@ -39,14 +35,12 @@ export function useAvailableContracts() {
   return useQuery<Report[]>({
     queryKey: [api.reports.listAvailableContracts.path],
     queryFn: async () => {
-      const res = await fetch(api.reports.listAvailableContracts.path, { credentials: "include" });
-      if (!res.ok) throw new Error("Failed to fetch contracts");
-      return res.json();
+      return apiJson<Report[]>(api.reports.listAvailableContracts.path, undefined, ["Contracts"]);
     },
   });
 }
 
-export function useReport(id: number) {
+export function useReport(id: string | null | undefined) {
   return useQuery<Report | null>({
     queryKey: [api.reports.get.path, id],
     queryFn: async () => {
@@ -54,7 +48,7 @@ export function useReport(id: number) {
       const res = await fetch(url, { credentials: "include" });
       if (res.status === 404) return null;
       if (!res.ok) throw new Error("Failed to fetch report");
-      return res.json();
+      return unwrapApiResponse<Report>(await res.json(), ["Report"]);
     },
     enabled: !!id,
   });
@@ -66,7 +60,7 @@ export function useBlockchainVerification() {
     queryFn: async () => {
       const res = await fetch(api.reports.verifyBlockchain.path, { credentials: "include" });
       if (!res.ok) throw new Error("Failed to verify blockchain");
-      return res.json();
+      return unwrapApiResponse(await res.json());
     },
   });
 }
@@ -80,21 +74,21 @@ export function useReportBids(reportId: string | null) {
       const url = buildUrl(api.bids.listForReport.path, { id: reportId });
       const res = await fetch(url, { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch bids");
-      return res.json();
+      return unwrapApiResponse(await res.json(), ["Bids"]);
     },
     enabled: !!reportId,
   });
 }
 
 // Contractor's own bid on a specific contract
-export function useMyBidOnContract(reportId: number | null) {
+export function useMyBidOnContract(reportId: string | null) {
   return useQuery({
     queryKey: ["/api/reports/:id/bids/mine", reportId],
     queryFn: async () => {
       if (!reportId) return null;
       const res = await fetch(`/api/reports/${reportId}/bids/mine`, { credentials: "include" });
       if (!res.ok) return null;
-      return res.json();
+      return unwrapApiResponse(await res.json(), ["Bid"]);
     },
     enabled: !!reportId,
   });
@@ -107,7 +101,7 @@ export function useMyBids() {
     queryFn: async () => {
       const res = await fetch(api.bids.myBids.path, { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch bids");
-      return res.json();
+      return unwrapApiResponse(await res.json(), ["ContractorBids"]);
     },
   });
 }
@@ -127,7 +121,7 @@ export function useCreateReport() {
         credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to create report");
-      return res.json();
+      return unwrapApiResponse(await res.json(), ["Report"]);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [api.reports.list.path] });
@@ -151,7 +145,7 @@ export function useGenerateAiReport() {
         credentials: "include",
       });
       if (!res.ok) throw new Error("AI Generation failed");
-      return res.json();
+      return unwrapApiResponse(await res.json(), ["Report"]);
     },
     onError: (err) => {
       toast({ title: "AI Error", description: err.message, variant: "destructive" });
@@ -164,7 +158,7 @@ export function useUpdateReportStatus() {
   const { toast } = useToast();
 
   return useMutation({
-    mutationFn: async ({ id, status }: { id: number } & UpdateReportStatusRequest) => {
+    mutationFn: async ({ id, status }: { id: string } & UpdateReportStatusRequest) => {
       const url = buildUrl(api.reports.updateStatus.path, { id });
       const res = await fetch(url, {
         method: "PATCH",
@@ -173,7 +167,7 @@ export function useUpdateReportStatus() {
         credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to update status");
-      return res.json();
+      return unwrapApiResponse(await res.json(), ["Report"]);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [api.reports.list.path] });
@@ -189,7 +183,7 @@ export function useAssignContractor() {
   const { toast } = useToast();
 
   return useMutation({
-    mutationFn: async ({ id, ...data }: { id: number } & AssignContractorRequest) => {
+    mutationFn: async ({ id, ...data }: { id: string } & AssignContractorRequest) => {
       const url = buildUrl(api.reports.assignContractor.path, { id });
       const res = await fetch(url, {
         method: "POST",
@@ -198,7 +192,7 @@ export function useAssignContractor() {
         credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to assign contractor");
-      return res.json();
+      return unwrapApiResponse(await res.json(), ["Report"]);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [api.reports.list.path] });
@@ -214,16 +208,20 @@ export function useSubmitFeedback() {
   const { toast } = useToast();
 
   return useMutation({
-    mutationFn: async ({ id, ...data }: { id: number } & SubmitFeedbackRequest) => {
+    mutationFn: async ({ id, ...data }: { id: string } & SubmitFeedbackRequest) => {
       const url = buildUrl(api.reports.submitFeedback.path, { id });
       const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
+        body: JSON.stringify({
+          resolutionRating: data.resolutionRating ?? data.rating ?? 5,
+          content: data.content ?? data.feedback ?? "No written feedback",
+          adminRating: data.adminRating ?? data.rating ?? 5,
+        }),
         credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to submit feedback");
-      return res.json();
+      return unwrapApiResponse(await res.json(), ["Report"]);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [api.reports.listMyReports.path] });
@@ -238,12 +236,12 @@ export function useSubmitBid() {
 
   return useMutation({
     mutationFn: async ({ reportId, bidAmount, completionTime, notes }: {
-      reportId: number;
+      reportId: string;
       bidAmount: number;
       completionTime: string;
       notes?: string;
     }) => {
-      const res = await apiRequest("POST", `/api/reports/${reportId}/bids`, { bidAmount, completionTime, notes });
+      const res = await apiRequest("POST", `/api/reports/${reportId}/bids`, { bidAmount, completionTime, statement: notes || "No additional notes" });
       if (!res.ok) {
         const err = await res.json();
         throw new Error(err.message || "Failed to submit bid");
@@ -267,7 +265,7 @@ export function useAcceptBid() {
   const { toast } = useToast();
 
   return useMutation({
-    mutationFn: async ({ bidId }: { bidId: number }) => {
+    mutationFn: async ({ bidId }: { bidId: string }) => {
       const res = await apiRequest("POST", `/api/bids/${bidId}/accept`);
       if (!res.ok) {
         const err = await res.json();
@@ -289,7 +287,7 @@ export function useAcceptBid() {
 
 export type TextTranslationResult = {
   originalText: string;
-  language: string;
+  languageCode: string;
   languageName: string;
   translatedText: string;
   alreadyEnglish: boolean;
@@ -306,7 +304,7 @@ export function useTranslateText() {
         credentials: "include",
       });
       if (!res.ok) throw new Error("Translation failed");
-      return res.json();
+      return unwrapApiResponse(await res.json(), ["TranslatedData"]);
     },
   });
 }
@@ -319,7 +317,7 @@ export function useFlagCounts() {
     queryFn: async () => {
       const res = await fetch("/api/flags/counts", { credentials: "include" });
       if (!res.ok) return {};
-      return res.json();
+      return unwrapApiResponse(await res.json(), ["FlagCount"]);
     },
   });
 }
@@ -329,7 +327,7 @@ export function useFlagReport() {
   const { toast } = useToast();
 
   return useMutation({
-    mutationFn: async ({ reportId, category, reason }: { reportId: number; category: string; reason: string }) => {
+    mutationFn: async ({ reportId, category, reason }: { reportId: string; category: string; reason: string }) => {
       const res = await apiRequest("POST", `/api/reports/${reportId}/flag`, { category, reason });
       if (res.status === 409) throw new Error("already_flagged");
       if (res.status === 422) {
@@ -368,7 +366,7 @@ export function useAdminFlags() {
     queryFn: async () => {
       const res = await fetch("/api/admin/flags", { credentials: "include" });
       if (!res.ok) return [];
-      return res.json();
+      return unwrapApiResponse(await res.json(), ["FlagReports"]);
     },
     refetchInterval: 15_000,
   });
@@ -378,7 +376,7 @@ export function useApproveFlag() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   return useMutation({
-    mutationFn: async (flagId: number) => {
+    mutationFn: async (flagId: string) => {
       const res = await apiRequest("POST", `/api/admin/flags/${flagId}/approve`, {});
       if (!res.ok) throw new Error("Failed to approve");
     },
@@ -396,7 +394,7 @@ export function useDismissFlag() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   return useMutation({
-    mutationFn: async (flagId: number) => {
+    mutationFn: async (flagId: string) => {
       const res = await apiRequest("POST", `/api/admin/flags/${flagId}/dismiss`, {});
       if (!res.ok) throw new Error("Failed to dismiss");
     },
@@ -416,7 +414,7 @@ export function useCorruptionStats() {
     queryFn: async () => {
       const res = await fetch("/api/admin/corruption-stats", { credentials: "include" });
       if (!res.ok) return null;
-      return res.json();
+      return unwrapApiResponse(await res.json(), ["CorrptionStats"]);
     },
   });
 }
@@ -426,7 +424,7 @@ export function useUpdateProgress() {
   const { toast } = useToast();
 
   return useMutation({
-    mutationFn: async ({ reportId, progressNote }: { reportId: number; progressNote: string }) => {
+    mutationFn: async ({ reportId, progressNote }: { reportId: string; progressNote: string }) => {
       const res = await apiRequest("PATCH", `/api/reports/${reportId}/progress`, { progressNote });
       if (!res.ok) {
         const err = await res.json();

@@ -46,7 +46,16 @@ export const insertReportSchema = createInsertSchema(reports).omit({
   languageCode: true,
 });
 
-export type Report = typeof reports.$inferSelect;
+type ReportRow = typeof reports.$inferSelect;
+export type Report = Omit<ReportRow, "status" | "complaintType"> & {
+  status: NonNullable<ReportRow["status"]>;
+  complaintType: NonNullable<ReportRow["complaintType"]>;
+  timestamp?: Date | string | null;
+  descriptionOriginal?: string | null;
+  progressNote?: string | null;
+  aiSummary?: string | null;
+  citizenRating?: number | null;
+};
 export type InsertReport = z.infer<typeof insertReportSchema>;
 
 export type UpdateReportStatusRequest = { status: string };
@@ -54,9 +63,9 @@ export type AssignContractorRequest = {
   contractorId: string;
   budget: number;
   duration: string;
-  requiredSkills: string;
+  requiredSkills?: string | string[];
 };
-export type SubmitFeedbackRequest = { rating: number; feedback: string };
+export type SubmitFeedbackRequest = { resolutionRating?: number; content?: string; adminRating?: number; rating?: number; feedback?: string };
 export type GenerateReportRequest = { chatContext: string };
 export type GenerateReportResponse = {
   area: string;

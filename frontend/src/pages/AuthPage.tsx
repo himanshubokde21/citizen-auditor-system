@@ -4,7 +4,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/hooks/use-auth";
-import type { UserRole } from "@shared/models/user-profiles";
+import type { User } from "@shared/models/auth";
+type UserRole = User["role"];
 import { Briefcase, ShieldCheck, User } from "lucide-react";
 
 const roleCards = [
