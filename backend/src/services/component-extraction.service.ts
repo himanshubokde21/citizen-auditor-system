@@ -1,6 +1,3 @@
-import { db } from "../db/database";
-import { repairMaterials } from "@shared/schema";
-import { eq, and } from "drizzle-orm";
 import type { VisionAnalysisResult, ComponentExtractionResult, RepairComponent } from "../types/cost-estimation.types";
 import { log } from "../utils/logger.util";
 
@@ -45,35 +42,19 @@ export async function getMaterialsFromDB(
   severity: string,
 ): Promise<ComponentExtractionResult> {
   const canonical = normalizeType(complaintType);
-  log(`[materials] DB lookup: type=${canonical} severity=${severity}`);
+  log(`[materials] Schema no longer includes a complaint-type material catalogue; using reusable default component set for ${canonical}/${severity}`);
 
-  let rows = await db.select().from(repairMaterials).where(
-    and(eq(repairMaterials.complaintType, canonical), eq(repairMaterials.severity, severity), eq(repairMaterials.isActive, true))
-  );
-
-  if (rows.length === 0 && severity !== "medium") {
-    rows = await db.select().from(repairMaterials).where(
-      and(eq(repairMaterials.complaintType, canonical), eq(repairMaterials.severity, "medium"), eq(repairMaterials.isActive, true))
-    );
-  }
-
-  if (rows.length === 0) {
-    rows = await db.select().from(repairMaterials).where(
-      and(eq(repairMaterials.complaintType, "other"), eq(repairMaterials.severity, "medium"), eq(repairMaterials.isActive, true))
-    );
-  }
-
-  const components: RepairComponent[] = rows.map(r => ({
-    name:     r.name,
-    quantity: r.quantity,
-    unit:     r.unit,
-    category: r.category as RepairComponent["category"],
-  }));
+  const components: RepairComponent[] = [
+    { name: `${canonical.replace(/_/g, " ")} materials`, quantity: severity === "critical" ? 4 : severity === "high" ? 3 : 2, unit: "units", category: "material" },
+    { name: "Skilled labour", quantity: severity === "critical" ? 12 : severity === "high" ? 8 : 4, unit: "hours", category: "labor" },
+    { name: "Equipment usage", quantity: severity === "critical" ? 6 : severity === "high" ? 4 : 2, unit: "hours", category: "equipment" },
+    { name: "Transport", quantity: 1, unit: "trips", category: "transport" },
+  ];
 
   return {
     components,
-    confidence: 0.9,
-    issue_summary: `${canonical.replace(/_/g, " ")} repair (${severity} severity) — ${components.length} components from catalogue`,
+    confidence: 0.55,
+    issue_summary: `${canonical.replace(/_/g, " ")} repair (${severity} severity) — default components; material catalogue is not represented in the current schema`,
   };
 }
 
