@@ -4,12 +4,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/hooks/use-auth";
+import { Briefcase, ShieldCheck, User as UserIcon } from "lucide-react";
 import type { User } from "@shared/models/auth";
+
 type UserRole = User["role"];
-import { Briefcase, ShieldCheck, User } from "lucide-react";
 
 const roleCards = [
-  { role: "citizen" as const, title: "Citizen", icon: User, className: "bg-blue-100 text-blue-600", copy: "Report issues, track progress, and rate completed work. Be the eyes of your community.", defaults: { email: "citizen@gmail.com", password: "citizen123" } },
+  { role: "citizen" as const, title: "Citizen", icon: UserIcon, className: "bg-blue-100 text-blue-600", copy: "Report issues, track progress, and rate completed work. Be the eyes of your community.", defaults: { email: "citizen@gmail.com", password: "citizen123" } },
   { role: "contractor" as const, title: "Contractor", icon: Briefcase, className: "bg-orange-100 text-orange-600", copy: "Find government contracts, update work status, and build your reputation.", defaults: { email: "contractor@gmail.com", password: "auditor123" } },
   { role: "admin" as const, title: "Admin", icon: ShieldCheck, className: "bg-purple-100 text-purple-600", copy: "Verify reports, assign contracts, allocate budgets, and monitor analytics.", defaults: { email: "admin@gmail.com", password: "admin123" } },
 ];

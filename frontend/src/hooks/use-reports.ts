@@ -10,6 +10,7 @@ import {
   Report
 } from "@shared/schema";
 import { apiJson, apiRequest, unwrapApiResponse } from "@/lib/queryClient";
+import { string } from "zod";
 
 // ─── Queries ─────────────────────────────────────────────────────────────────
 
