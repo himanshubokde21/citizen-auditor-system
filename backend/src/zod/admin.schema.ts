@@ -1,10 +1,13 @@
 import { z } from "zod";
 
 export const allocateBudgetBodySchema = z.object({
-  finalBudget: z.coerce.number().positive("finalBudget is required and must be positive"),
+  budget: z.coerce.number().int().positive("budget is required and must be positive"),
   estimatedCost: z.coerce.number().positive("estimatedCost is required"),
   materialCost: z.coerce.number().optional(),
-  laborCost: z.coerce.number().optional(),
-  duration: z.string().min(1, "duration and requiredSkills are required"),
-  requiredSkills: z.string().min(1, "duration and requiredSkills are required"),
+  labourCost: z.coerce.number().optional(),
+  equipmentCost: z.coerce.number().optional(),
+  transportCost: z.coerce.number().optional(),
+  miscellaneousCost: z.coerce.number().optional(),
+  duration: z.string().trim().min(1, "duration is required"),
+  requiredSkills: z.array(z.string().uuid("Invalid skill UUID")).optional(),
 });

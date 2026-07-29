@@ -1,12 +1,12 @@
 import type { Express, Request, Response } from "express";
 import { getAuthUser, loginWithEmailPassword, signUpWithEmailPassword } from "./auth.service";
-import { zUserRole } from "@shared/models/user-profiles";
+import { userRoles } from "./dev-users";
 import { z } from "zod";
 
 const authBodySchema = z.object({
   email: z.string().email(),
   password: z.string().min(1),
-  role: zUserRole,
+  role: z.enum(userRoles),
 });
 
 const authCookie = "auth_user_id";

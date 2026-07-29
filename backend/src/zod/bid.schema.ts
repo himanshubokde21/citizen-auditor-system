@@ -1,7 +1,8 @@
 import { z } from "zod";
+import { insertBidSchema } from "@shared/schema";
 
-export const submitBidBodySchema = z.object({
-  bidAmount: z.coerce.number().positive(),
-  completionTime: z.string().min(1),
-  notes: z.string().optional(),
+export const submitBidBodySchema = insertBidSchema.pick({
+  bidAmount: true,
+  completionTime: true,
+  statement: true,
 });
