@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 import { storage } from "../services/storage.service";
 import { AsyncHandler } from "../utils/Asynchandler.util";
-import ApiError from "../utils/ApiError.util";
+import { ApiError } from "../utils/ApiError.util";
 import { ApiResponse } from "../utils/ApiResponse.util";
 
 export const flagReport = AsyncHandler(async (req: Request, res: Response) => {

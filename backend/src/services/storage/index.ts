@@ -1,6 +1,5 @@
 import { db } from "../../db/database";
-import { users } from "@shared/models/auth";
-import { eq, or } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { User } from "@shared/models/auth";
 import type { Report, InsertReport, AssignContractorRequest, SubmitFeedbackRequest } from "@shared/models/reports";
 import type { Bid, BidWithContractor } from "@shared/models/bids";
@@ -46,11 +45,8 @@ export interface IStorage {
 }
 
 class DatabaseStorage implements IStorage {
-  async getUserProfile(userIdOrEmail: string, fallbackEmail?: string): Promise<User | undefined> {
-    const predicates = fallbackEmail
-      ? or(eq(users.id, userIdOrEmail), eq(users.email, fallbackEmail), eq(users.email, userIdOrEmail))
-      : or(eq(users.id, userIdOrEmail), eq(users.email, userIdOrEmail));
-    const [user] = await db.select().from(users).where(predicates).limit(1);
+  async getUserProfile<TTable>(userId: string, table: TTable): Promise<User | undefined> {
+    const [user] = await db.select().from(table as any).where(eq(table.id, userId)).limit(1);
     return user;
   }
 

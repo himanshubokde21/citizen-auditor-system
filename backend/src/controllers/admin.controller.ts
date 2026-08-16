@@ -1,14 +1,15 @@
 import type { Request, Response } from "express";
 import { storage } from "../services/storage.service";
-import { INFLATION_THRESHOLD_PCT, INFLATION_STATUS_FLAGGED, INFLATION_STATUS_NORMAL } from "../../inflation";
+import { INFLATION_THRESHOLD_PCT, INFLATION_STATUS_FLAGGED, INFLATION_STATUS_NORMAL } from "../constants/inflation";
 import { ApiResponse } from "../utils/ApiResponse.util";
 import { ApiError } from "../utils/ApiError.util";
 import { AsyncHandler } from "../utils/Asynchandler.util";
+import { admins } from "@shared/schema";
 
 
 export const allocateBudget = AsyncHandler(async (req: Request, res: Response) => {
     const userId = req.users?.id as string;
-    const profile = await storage.getUserProfile(userId);
+    const profile = await storage.getUserProfile(userId, admins);
     const reportId = Number(req.params?.reportId);
 
     if (profile?.role !== "admin") throw new ApiError(403, "Admin Only");

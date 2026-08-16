@@ -8,7 +8,6 @@ import { cacheHeaders } from "./middlewares/cache-headers.middleware";
 import { yoga } from "./graphql";
 import { registerAuthRoutes } from "./auth/routes";
 import { seedDatabase } from "./db/seed";
-import userRouter from "./routes/user.router";
 import reportRouter from "./routes/report.router";
 import bidRouter from "./routes/bid.router";
 import adminRouter from "./routes/admin.router";
@@ -41,10 +40,9 @@ export async function createApp() {
   app.use("/api/reports/generate", aiLimiter);
   app.use("/api/reports/translate", aiLimiter);
 
-  await seedDatabase();
+  // await seedDatabase();
   registerAuthRoutes(app);
 
-  app.use("/api/users", userRouter);
   app.use("/api/reports", reportRouter);
   app.use("/api/bids", bidRouter);
   app.use("/api/admin", adminRouter);

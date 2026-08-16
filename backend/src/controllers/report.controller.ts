@@ -2,7 +2,7 @@ import type { Request, Response } from "express";
 import { storage } from "../services/storage.service";
 import { detectLanguage, translateText, getLanguageName, hasNonLatinCharacters } from "../services/translate.service";
 import { generateContent } from "../services/ai.service";
-import ApiError from "../utils/ApiError.util";
+import { ApiError } from "../utils/ApiError.util";
 import { ApiResponse } from "../utils/ApiResponse.util";
 import { AsyncHandler } from "../utils/Asynchandler.util";
 

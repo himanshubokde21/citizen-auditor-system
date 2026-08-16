@@ -3,12 +3,25 @@ import { promisify } from "node:util";
 import { eq } from "drizzle-orm";
 import { db } from "../db/database";
 import { users, type User } from "@shared/models/auth";
-import { defaultDevUsers } from "./dev-users";
 import type { UserRole } from "./dev-users";
+import { userRoles } from "./dev-users";
+import { z } from "zod";
+import { ApiError } from "../utils/ApiError.util";
+import { ApiResponse } from "../utils/ApiResponse.util";
+import { Request, Response } from "express";
+import { cache, TTL } from "../cache/redis";
+import { AsyncHandler } from "../utils/Asynchandler.util";
 
 const scrypt = promisify(scryptCallback);
 const passwordKeyLength = 64;
 const passwordHashPrefix = "scrypt";
+const authCookie = "auth_user";
+
+const authBodySchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(1),
+  role: z.enum(userRoles),
+});
 
 export type AuthCredentials = {
   email: string;
@@ -34,26 +47,11 @@ export async function verifyPassword(password: string, passwordHash: string | nu
   return storedKeyBuffer.length === derivedKey.length && timingSafeEqual(storedKeyBuffer, derivedKey);
 }
 
-export async function generateAuthToken(user: User): Promise<string> {
-  return user.id;
-}
-
-export async function loginWithEmailPassword({ email, password, role }: AuthCredentials): Promise<User | null> {
-  const [user] = await db.select().from(users).where(eq(users.email, email));
-  if (user && user.role === role && (await verifyPassword(password, user.password))) {
-    return user;
-  }
-
-  const devUser = defaultDevUsers.find(
-    (candidate) => candidate.email === email && candidate.password === password && candidate.role === role,
-  );
-  if (!devUser) return null;
-
-  return ensureUser(devUser.email, devUser.password, devUser.role, devUser.id);
-}
-
-export async function signUpWithEmailPassword({ email, password, role }: AuthCredentials): Promise<User> {
-  return ensureUser(email, password, role);
+export function generateAuthToken(): string {
+  const sessionName = "redis_session";
+  const sessionCode = randomBytes(8).toString("hex");
+  const sessionId = sessionName + ":" + sessionCode;
+  return sessionId;
 }
 
 export async function getAuthUser(userId: string): Promise<User | undefined> {
@@ -61,22 +59,95 @@ export async function getAuthUser(userId: string): Promise<User | undefined> {
   return user;
 }
 
-async function ensureUser(email: string, password: string, role: UserRole, preferredId?: string): Promise<User> {
-  const [existingUser] = await db.select().from(users).where(eq(users.email, email));
-  const passwordHash = await hashPassword(password);
+export async function createUserSession(userId: string): Promise<string | null> {
+  const sessionId = generateAuthToken();
+  await cache.set(sessionId, userId, TTL.THREE_DAYS)
+  return sessionId
+}
 
-  if (existingUser) {
-    const [updatedUser] = await db
-      .update(users)
-      .set({ password: passwordHash, role })
-      .where(eq(users.id, existingUser.id))
-      .returning();
-    return updatedUser;
+function getSessionToken(req: Request): string | undefined {
+  const cookieHeader = req.headers.cookie ?? "";
+  const cookies = Object.fromEntries(
+    cookieHeader.split(";").map((cookie) => {
+      const [key, ...value] = cookie.trim().split("=");
+      return [key, decodeURIComponent(value.join("="))];
+    }).filter(([key]) => key),
+  );
+
+  const token = cookies[authCookie] || req.header("Authorization")?.replace("Bearer ", "");
+  return token?.trim() || undefined;
+}
+
+export async function getAuthUserId(req: Request): Promise<string | undefined> {
+  const sessionId = getSessionToken(req);
+  if (!sessionId) return undefined;
+
+  const userId = await cache.get<string>(sessionId);
+  return userId ?? undefined;
+}
+
+export function setAuthCookie(res: Response, sessionId: string) {
+  res.cookie(authCookie, sessionId, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/" });
+}
+
+export function clearAuthCookie(res: Response) {
+  res.clearCookie(authCookie, { path: "/" });
+}
+
+export const  loginWithEmailPassword = AsyncHandler(async (req: Request, res: Response): Promise<Response> => {
+  const parsed = authBodySchema.safeParse(req.body);
+
+  if (!parsed.success) throw new ApiError(400, "Invalid fields");
+  const [user] = await db.select().from(users).where(eq(users.email, parsed.data.email));
+
+  if (!user || user.role !== parsed.data.role || !(await verifyPassword(parsed.data.password, user.password))) {
+    throw new ApiError(401, "Invalid credentials");
   }
 
-  const values = preferredId
-    ? { id: preferredId, email, password: passwordHash, role }
-    : { email, password: passwordHash, role };
-  const [createdUser] = await db.insert(users).values(values).returning();
-  return createdUser;
-}
+  const sessionId = await createUserSession(user.id) as string;
+  setAuthCookie(res, sessionId);
+
+  return res.status(200).json(user);
+})
+
+export const signUpWithEmailPassword = AsyncHandler(async (req: Request, res: Response): Promise<Response> => {
+  const parsed = authBodySchema.safeParse(req.body);
+  if (!parsed.success) throw new ApiError(400, "Invalid fields");
+
+  const [existingUser] = await db.select().from(users).where(eq(users.email, parsed.data.email));
+  if (existingUser) throw new ApiError(400, "User already exsist");
+
+  const hashedPassword = await hashPassword(parsed.data.password) as string;
+  
+  const [user] = await db.insert(users).values({
+    email: parsed.data.email,
+    password: hashedPassword,
+    role: parsed.data.role,
+  }).returning()
+  
+  if (!user) throw new ApiError(500, "failed to create user");
+
+  const sessionId = await createUserSession(user.id) as string;
+  setAuthCookie(res, sessionId);
+
+  return res.status(201).json(user);
+})
+
+export const getCurrentAuthUser = AsyncHandler(async (req: Request, res: Response): Promise<Response> => {
+  if (!req.users) throw new ApiError(401, "Unauthorized");
+  return res.status(200).json(req.users);
+});
+
+export const signOutUser = AsyncHandler(async (req: Request, res: Response): Promise<Response> => {
+  const sessionId = getSessionToken(req);
+  if (sessionId) await cache.del(sessionId);
+  clearAuthCookie(res);
+
+  return res
+  .status(200)
+  .json(
+    new ApiResponse(200, {}, "successfully logged out")
+  )
+})
+
+

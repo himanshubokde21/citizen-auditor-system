@@ -42,19 +42,38 @@ class MemoryCache implements ICache {
   }
 }
 
+function normalizeRedisUrl(raw: string): string | null {
+  const cleaned = raw.trim().replace(/^["']|["']$/g, "").replace(/%22/gi, "");
+  if (!cleaned) return null;
+
+  let url = cleaned;
+  if (!/^rediss?:\/\//i.test(url)) {
+    url = url.startsWith("//") ? `rediss:${url}` : `rediss://${url.replace(/^\/\//, "")}`;
+  }
+
+  try {
+    new URL(url);
+    return url;
+  } catch {
+    log("[cache] Invalid REDIS_URL — using in-memory LRU cache");
+    return null;
+  }
+}
+
 class RedisCache implements ICache {
   readonly isRedis = true;
   private client: Redis;
 
   constructor(url: string) {
     this.client = new Redis(url, {
-      maxRetriesPerRequest: 3,
+      maxRetriesPerRequest: 1,
       enableReadyCheck: true,
       lazyConnect: true,
       connectTimeout: 5000,
+      retryStrategy: () => null,
     });
     this.client.on("connect", () => log("[cache] Redis connected"));
-    this.client.on("error", (e) => log(`[cache] Redis error: ${e.message}`));
+    this.client.on("error", () => {});
   }
 
   async get<T>(key: string): Promise<T | null> {
@@ -80,7 +99,7 @@ class RedisCache implements ICache {
 
 
 function createCache(): ICache {
-  const redisUrl = ENV.REDIS_URL;
+  const redisUrl = normalizeRedisUrl(ENV.REDIS_URL);
   if (redisUrl) {
     log("[cache] Using Redis cache");
     return new RedisCache(redisUrl);
@@ -92,8 +111,9 @@ function createCache(): ICache {
 export const cache = createCache();
 
 export const TTL = {
-  SHORT:  60,          // 1 minute  — user-specific volatile data
-  MEDIUM: 5 * 60,      // 5 minutes — reports, bids
-  LONG:   30 * 60,     // 30 minutes — transparency / analytics
-  DAY:    24 * 60 * 60,// 24 hours  — repair materials (rarely changes)
+  SHORT:  60,                    // 1 minute  — user-specific volatile data
+  MEDIUM: 5 * 60,                // 5 minutes — reports, bids
+  LONG:   30 * 60,               // 30 minutes — transparency / analytics
+  DAY:    24 * 60 * 60,          // 24 hours  — repair materials (rarely changes)
+  THREE_DAYS: (24 * 60 * 60) * 3 // 72 hours — user session
 } as const;
