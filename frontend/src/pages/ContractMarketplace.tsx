@@ -1,5 +1,5 @@
 import { useAvailableContracts, useSubmitBid, useMyBids } from "@/hooks/use-reports";
-import { useAuth } from "@/hooks/use-auth";
+import { useCurrentUser } from "@/hooks/use-user-profile";
 import { Loader2, Briefcase, MapPin, IndianRupee, Clock, CheckCircle2, Hourglass, Gavel, AlertCircle } from "lucide-react";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -174,8 +174,10 @@ function BidDialog({
 
 export default function ContractMarketplace() {
   const { t } = useLanguage();
-  const { data: contracts, isLoading } = useAvailableContracts();
-  const { data: myBids } = useMyBids();
+  const { data: userData, isLoading: isUserLoading } = useCurrentUser();
+  const isContractor = userData?.profile?.role === "contractor";
+  const { data: contracts, isLoading } = useAvailableContracts({ enabled: isContractor });
+  const { data: myBids } = useMyBids({ enabled: isContractor });
   const [selectedContract, setSelectedContract] = useState<Report | null>(null);
 
   // Build a lookup of reportId → my bid
@@ -189,10 +191,18 @@ export default function ContractMarketplace() {
     return map;
   }, [myBids]);
 
-  if (isLoading) {
+  if (isUserLoading || isLoading) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
         <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (!isContractor) {
+    return (
+      <div className="rounded-xl border bg-card p-8 text-center text-muted-foreground">
+        Contract marketplace data is available after signing in as a contractor.
       </div>
     );
   }
