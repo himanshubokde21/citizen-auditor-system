@@ -1,6 +1,6 @@
 import { db } from "../../db/database";
 import { eq } from "drizzle-orm";
-import type { User } from "@shared/models/auth";
+import { users, type User } from "@shared/models/auth";
 import type { Report, InsertReport, AssignContractorRequest, SubmitFeedbackRequest } from "@shared/models/reports";
 import type { Bid, BidWithContractor } from "@shared/models/bids";
 import type { InsertTransparencyProject, TransparencyProjectRow, ContractorStats, AdminStats } from "@shared/models/transparency-projects";
@@ -45,7 +45,7 @@ export interface IStorage {
 }
 
 class DatabaseStorage implements IStorage {
-  async getUserProfile<TTable>(userId: string, table: TTable): Promise<User | undefined> {
+  async getUserProfile<TTable extends { id: unknown } = typeof users>(userId: string, table: TTable = users as TTable): Promise<User | undefined> {
     const [user] = await db.select().from(table as any).where(eq(table.id, userId)).limit(1);
     return user;
   }

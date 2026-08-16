@@ -57,7 +57,7 @@ export const approveFlag = AsyncHandler(async (req: Request, res: Response) => {
     const userId = req.users?.id as string;
     const profile = await storage.getUserProfile(userId);
 
-    if (profile?.role !== "admin") throw new ApiError(400, "Admin only");
+    if (profile?.role !== "admin") throw new ApiError(403, "Admin only");
 
     const approveFlag = await storage.approveFlag(Number(req.params.id));
     res
@@ -70,7 +70,7 @@ export const approveFlag = AsyncHandler(async (req: Request, res: Response) => {
 export const dismissFlag = AsyncHandler(async (req: Request, res: Response) => {
     const userId = req.users?.id as string;
     const profile = await storage.getUserProfile(userId);
-    if (profile?.role !== "admin") throw new ApiError(400, "Admin only");
+    if (profile?.role !== "admin") throw new ApiError(403, "Admin only");
     await storage.dismissFlag(Number(req.params.id));
     res
     .status(200)
@@ -82,7 +82,7 @@ export const dismissFlag = AsyncHandler(async (req: Request, res: Response) => {
 export const getCorruptionStats = AsyncHandler(async (req: Request, res: Response) => {
     const userId = req.users?.id as string;
     const profile = await storage.getUserProfile(userId);
-    if (profile?.role !== "admin") throw new ApiError(400, "Admin only");
+    if (profile?.role !== "admin") throw new ApiError(403, "Admin only");
     const corruptionStats = await storage.getCorruptionStats()
     res
     .status(200)

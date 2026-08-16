@@ -11,6 +11,7 @@ import { ApiResponse } from "../utils/ApiResponse.util";
 import { Request, Response } from "express";
 import { cache, TTL } from "../cache/redis";
 import { AsyncHandler } from "../utils/Asynchandler.util";
+import { log } from "../utils/logger.util";
 
 const scrypt = promisify(scryptCallback);
 const passwordKeyLength = 64;
@@ -64,6 +65,7 @@ export async function createUserSession(sessionId: string, userId: string): Prom
     await cache.set(sessionId, userId, TTL.THREE_DAYS)
     return true
   } catch (error) {
+    log(`[auth] Failed to create session: ${error instanceof Error ? error.message : String(error)}`);
     return false
   }
 }
@@ -162,5 +164,4 @@ export const signOutUser = AsyncHandler(async (req: Request, res: Response): Pro
     new ApiResponse(200, {}, "successfully logged out")
   )
 })
-
 
