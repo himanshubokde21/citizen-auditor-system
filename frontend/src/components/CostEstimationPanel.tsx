@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { apiRequest } from "@/lib/queryClient";
+import { apiJson } from "@/lib/queryClient";
 import { Report } from "@shared/schema";
 import {
   Loader2, ImagePlus, X, CheckCircle2, AlertTriangle,
@@ -181,7 +181,10 @@ export function CostEstimationPanel({
       const visionBody: any = { reportId: report.id };
       if (additionalImages.length > 0) visionBody.additionalImages = additionalImages;
 
-      const r = await apiRequest("POST", "/api/cost-estimation/step/vision", visionBody) as any;
+      const r = await apiJson<{ result?: VisionResult; imageCount?: number; warning?: string }>(
+        "/api/cost-estimation/step/vision",
+        { method: "POST", body: JSON.stringify(visionBody) },
+      );
       vision = r.result ?? null;
 
       if (vision) {
@@ -207,10 +210,10 @@ export function CostEstimationPanel({
       // ── Step 2: Material Catalogue (DB lookup — instant) ───────────────────
       currentStep = 1;
       setStep(1, "running");
-      const components = await apiRequest("POST", "/api/cost-estimation/step/components", {
-        reportId: report.id,
-        vision,
-      }) as ComponentResult;
+      const components = await apiJson<ComponentResult>(
+        "/api/cost-estimation/step/components",
+        { method: "POST", body: JSON.stringify({ reportId: report.id, vision }) },
+      );
       setComponentResult(components);
       const summary = components.issue_summary || `${report.complaintType} repair`;
       setStep(1, "done", `${components.components?.length ?? 0} items from catalogue · ${summary}`);
@@ -218,11 +221,10 @@ export function CostEstimationPanel({
       // ── Step 3: Pricing (cached 5 min) + Save ─────────────────────────────
       currentStep = 2;
       setStep(2, "running");
-      const { pricing, audit } = await apiRequest(
-        "POST",
+      const { pricing, audit } = await apiJson<{ pricing: PricingResult; audit: AuditResult; savedId: number }>(
         `/api/cost-estimation/step/pricing-and-save/${report.id}`,
-        { vision, components, claimedCost: claimedCost && claimedCost > 0 ? claimedCost : undefined }
-      ) as { pricing: PricingResult; audit: AuditResult; savedId: number };
+        { method: "POST", body: JSON.stringify({ vision, components, claimedCost: claimedCost && claimedCost > 0 ? claimedCost : undefined }) },
+      );
       setPricingResult(pricing);
       setAuditResult(audit);
       setStep(2, "done", `Total: ${fmt(pricing.total)} · Risk: ${audit.risk_level}`);

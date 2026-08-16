@@ -14,6 +14,8 @@ import adminRouter from "./routes/admin.router";
 import transparencyRouter from "./routes/transparency.router";
 import flagRouter from "./routes/flag.router";
 import blockchainRouter from "./routes/blockchain.router";
+import userRouter from "./routes/user.router";
+import costEstimationRouter from "./routes/cost-estimation.router";
 import cookieParser from "cookie-parser"
 
 declare module "http" {
@@ -47,9 +49,11 @@ export async function createApp() {
   registerAuthRoutes(app);
 
   app.use("/api/reports", reportRouter);
+  app.use("/api/users", userRouter);
   app.use("/api/bids", bidRouter);
   app.use("/api/admin", adminRouter);
   app.use("/api/flags", flagRouter);
+  app.use("/api/cost-estimation", aiLimiter, costEstimationRouter);
 
   app.use("/api/transparency", cacheHeaders(30), transparencyRouter);
   app.use("/api/blockchain",   cacheHeaders(60), blockchainRouter); 

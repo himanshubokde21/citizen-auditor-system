@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { User } from "@shared/models/auth";
 
 const AUTH_SESSION_RESTORE_KEY = "civic-audit:has-auth-session";
+export const AUTH_USER_QUERY_KEY = ["/api/auth/user"] as const;
 
 export function hasStoredAuthSession() {
   return typeof window !== "undefined" && window.localStorage.getItem(AUTH_SESSION_RESTORE_KEY) === "true";
@@ -21,7 +22,7 @@ type AuthPayload = {
   role: User["role"];
 };
 
-async function fetchUser(): Promise<User | null> {
+export async function fetchAuthUser(): Promise<User | null> {
   const response = await fetch("/api/auth/user", { credentials: "include" });
   if (response.status === 401) {
     forgetAuthSession();
@@ -49,18 +50,18 @@ async function logout(): Promise<void> {
 export function useAuth({ restoreSession = false }: { restoreSession?: boolean } = {}) {
   const queryClient = useQueryClient();
   const { data: user, isLoading } = useQuery<User | null>({
-    queryKey: ["/api/auth/user"],
-    queryFn: fetchUser,
+    queryKey: AUTH_USER_QUERY_KEY,
+    queryFn: fetchAuthUser,
     enabled: restoreSession,
     retry: false,
-    staleTime: 1000 * 60 * 5,
+    staleTime: Infinity,
   });
 
   const loginMutation = useMutation({
     mutationFn: (payload: AuthPayload) => submitAuth("/api/auth/login", payload),
     onSuccess: (user) => {
       rememberAuthSession();
-      queryClient.setQueryData(["/api/auth/user"], user);
+      queryClient.setQueryData(AUTH_USER_QUERY_KEY, user);
     },
   });
 
@@ -68,16 +69,16 @@ export function useAuth({ restoreSession = false }: { restoreSession?: boolean }
     mutationFn: (payload: AuthPayload) => submitAuth("/api/auth/signup", payload),
     onSuccess: (user) => {
       rememberAuthSession();
-      queryClient.setQueryData(["/api/auth/user"], user);
+      queryClient.setQueryData(AUTH_USER_QUERY_KEY, user);
     },
   });
 
   const logoutMutation = useMutation({
     mutationFn: logout,
-    onSuccess: () => {
+    onSettled: () => {
       forgetAuthSession();
       queryClient.clear();
-      queryClient.setQueryData(["/api/auth/user"], null);
+      queryClient.setQueryData(AUTH_USER_QUERY_KEY, null);
     },
   });
 
@@ -89,7 +90,7 @@ export function useAuth({ restoreSession = false }: { restoreSession?: boolean }
     signUp: signUpMutation.mutate,
     authError: loginMutation.error ?? signUpMutation.error,
     isSubmittingAuth: loginMutation.isPending || signUpMutation.isPending,
-    logout: logoutMutation.mutate,
+    logout: logoutMutation.mutateAsync,
     isLoggingOut: logoutMutation.isPending,
   };
 }

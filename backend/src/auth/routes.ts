@@ -21,7 +21,6 @@ export function registerAuthRoutes(app: Express) {
 
   app.post(
       "/api/logout",
-      isAuthenticated,
       signOutUser
   );
 

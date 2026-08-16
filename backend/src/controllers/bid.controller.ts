@@ -7,7 +7,10 @@ import { ApiResponse } from "../utils/ApiResponse.util";
 export const submitBid = AsyncHandler(async (req: Request, res: Response) => {
   const input = req.body;
   const contractorId = req.users?.id as string;
+  const profile = await storage.getUserProfile(contractorId);
   const reportId = Number(req.params.id);
+
+  if (profile?.role !== "contractor") throw new ApiError(403, "Contractor access required");
 
   const report = await storage.getReport(reportId);
   if (!report) throw new ApiError(400, "Report not found");
@@ -25,6 +28,8 @@ export const submitBid = AsyncHandler(async (req: Request, res: Response) => {
 })
 
 export const listBidsForReport = AsyncHandler(async (req: Request, res: Response) => {
+  if (req.users?.role !== "admin") throw new ApiError(403, "Admin access required");
+
   const reportID = Number(req.params.id)
   const bids = await storage.getBidsForReport(reportID);
   res
@@ -37,7 +42,7 @@ export const listBidsForReport = AsyncHandler(async (req: Request, res: Response
 export const acceptBid = AsyncHandler(async (req: Request, res: Response) => {
   const userId = req.users?.id as string;
   const profile = await storage.getUserProfile(userId);
-  if (!profile || profile.role !== "admin") throw new ApiError(400, "Admin access required");
+  if (!profile || profile.role !== "admin") throw new ApiError(403, "Admin access required");
 
   const report = await storage.acceptBid(Number(req.params.bidId));
   res
@@ -49,6 +54,9 @@ export const acceptBid = AsyncHandler(async (req: Request, res: Response) => {
 
 export const getMyBids = AsyncHandler(async (req: Request, res: Response) => {
   const contractorId = req.users?.id as string;
+  const profile = await storage.getUserProfile(contractorId);
+  if (profile?.role !== "contractor") throw new ApiError(403, "Contractor access required");
+
   const myBids = await storage.getMyBids(contractorId);
   res
   .status(200)
@@ -59,6 +67,9 @@ export const getMyBids = AsyncHandler(async (req: Request, res: Response) => {
 
 export const getMyBidForReport = AsyncHandler(async (req: Request, res: Response) => {
   const contractorId = req.users?.id as string;
+  const profile = await storage.getUserProfile(contractorId);
+  if (profile?.role !== "contractor") throw new ApiError(403, "Contractor access required");
+
   const bid = await storage.getExistingBid(Number(req.params.id), contractorId);
   res
   .status(200)

@@ -16,6 +16,8 @@ export const listReports = AsyncHandler(async (_req: Request, res: Response) => 
 })
 
 export const listMyReports = AsyncHandler(async (req: Request, res: Response) => {
+  if (req.users?.role !== "citizen") throw new ApiError(403, "Citizen access required");
+
   const reports = await storage.getReportsByUser(req.users?.id as string);
   res
   .status(200)
@@ -24,7 +26,9 @@ export const listMyReports = AsyncHandler(async (req: Request, res: Response) =>
   );
 })
 
-export const listAvailableContracts = AsyncHandler(async (_req: Request, res: Response) => {
+export const listAvailableContracts = AsyncHandler(async (req: Request, res: Response) => {
+  if (req.users?.role !== "contractor") throw new ApiError(403, "Contractor access required");
+
   const contracts = await storage.getAvailableContracts();
   res
   .status(200)
@@ -44,6 +48,8 @@ export const getReport = AsyncHandler(async (req: Request, res: Response) => {
 })
 
 export const createReport = AsyncHandler(async (req: Request, res: Response) => {
+  if (req.users?.role !== "citizen") throw new ApiError(403, "Citizen access required");
+
   const input = req.body;
   const userId = req.users?.id as string;
 
@@ -86,6 +92,8 @@ export const createReport = AsyncHandler(async (req: Request, res: Response) => 
 })
 
 export const updateStatus = AsyncHandler(async (req: Request, res: Response) => {
+    if (req.users?.role !== "admin") throw new ApiError(403, "Admin access required");
+
     const input = req.body;
     const report = await storage.updateReportStatus(Number(req.params.id), input.status);
     res
@@ -96,6 +104,8 @@ export const updateStatus = AsyncHandler(async (req: Request, res: Response) => 
 })
 
 export const assignContractor = AsyncHandler(async (req: Request, res: Response) => {
+  if (req.users?.role !== "admin") throw new ApiError(403, "Admin access required");
+
   const input = req.body;
   const report = await storage.assignContractor(Number(req.params.id), input as any);
   res
@@ -106,6 +116,8 @@ export const assignContractor = AsyncHandler(async (req: Request, res: Response)
 })
 
 export const submitFeedback = AsyncHandler(async (req: Request, res: Response) => {
+    if (req.users?.role !== "citizen") throw new ApiError(403, "Citizen access required");
+
     const input = req.body;
     const report = await storage.submitFeedback(Number(req.params.id), input);
     res
@@ -116,6 +128,8 @@ export const submitFeedback = AsyncHandler(async (req: Request, res: Response) =
 })
 
 export const updateProgress = AsyncHandler(async (req: Request, res: Response) => {
+  if (req.users?.role !== "contractor") throw new ApiError(403, "Contractor access required");
+
   const input = req.body;
   const contractorId = req.users?.id as string;
   const report = await storage.updateProgress(Number(req.params.id), contractorId, input.progressNote);
@@ -127,6 +141,8 @@ export const updateProgress = AsyncHandler(async (req: Request, res: Response) =
 })
 
 export const generateAi = AsyncHandler(async (req: Request, res: Response) => {
+    if (req.users?.role !== "citizen") throw new ApiError(403, "Citizen access required");
+
     const { prompt } = req.body;
     const aiPrompt = `You are a civic audit assistant.\n\nExtract details from the user's report into JSON format with these exact keys:\narea\ncomplaintType\ndescription\nestimatedImpact\nfundMisuseEstimate\n\nIf something is unclear, estimate reasonably.\n\nUser Report:\n${prompt}\n\nReturn ONLY valid JSON, no markdown.`;
     const response = await generateContent({ model: "gemini-2.5-flash", contents: aiPrompt });

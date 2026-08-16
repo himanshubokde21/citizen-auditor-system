@@ -10,7 +10,7 @@ export const flagReport = AsyncHandler(async (req: Request, res: Response) => {
   const { category, reason } = req.body;
 
   const profile = await storage.getUserProfile(userId);
-  if (profile?.role !== "citizen") throw new ApiError(400, "Only citizens can raise flags");
+  if (profile?.role !== "citizen") throw new ApiError(403, "Only citizens can raise flags");
 
 
   const alreadyFlagged = await storage.hasUserFlaggedReport(reportId, userId);

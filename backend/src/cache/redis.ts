@@ -120,7 +120,8 @@ export const cache = createCache();
 export const TTL = {
   SHORT:  60,                    // 1 minute  — user-specific volatile data
   MEDIUM: 5 * 60,                // 5 minutes — reports, bids
+  MATERIALS: 10 * 60,            // 10 minutes — material catalogue snapshots
   LONG:   30 * 60,               // 30 minutes — transparency / analytics
-  DAY:    24 * 60 * 60,          // 24 hours  — repair materials (rarely changes)
+  DAY:    24 * 60 * 60,          // 24 hours
   THREE_DAYS: (24 * 60 * 60) * 3 // 72 hours — user session
 } as const;

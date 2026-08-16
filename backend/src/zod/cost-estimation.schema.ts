@@ -11,10 +11,14 @@ export const runPipelineBodySchema = z.object({
 }).passthrough();
 
 export const stepVisionBodySchema = z.object({
+  reportId: z.string().uuid(),
   images: z.array(imageInputSchema).optional(),
+  additionalImages: z.array(imageInputSchema).optional(),
 }).passthrough();
 
-export const stepComponentsBodySchema = z.object({}).passthrough();
+export const stepComponentsBodySchema = z.object({
+  reportId: z.string().uuid(),
+}).passthrough();
 
 export const stepPricingAndSaveBodySchema = z.object({
   claimedCost: z.coerce.number().optional(),
