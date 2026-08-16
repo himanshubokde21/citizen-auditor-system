@@ -43,19 +43,13 @@ class MemoryCache implements ICache {
 }
 
 function normalizeRedisUrl(raw: string): string | null {
-  const cleaned = raw.trim().replace(/^["']|["']$/g, "").replace(/%22/gi, "");
-  if (!cleaned) return null;
-
-  let url = cleaned;
-  if (!/^rediss?:\/\//i.test(url)) {
-    url = url.startsWith("//") ? `rediss:${url}` : `rediss://${url.replace(/^\/\//, "")}`;
-  }
+  const url = raw.trim().replace(/^["']|["']$/g, "");
 
   try {
     new URL(url);
     return url;
   } catch {
-    log("[cache] Invalid REDIS_URL — using in-memory LRU cache");
+    log("[cache] Invalid REDIS_URL");
     return null;
   }
 }
@@ -66,14 +60,27 @@ class RedisCache implements ICache {
 
   constructor(url: string) {
     this.client = new Redis(url, {
-      maxRetriesPerRequest: 1,
+      maxRetriesPerRequest: 3,
       enableReadyCheck: true,
       lazyConnect: true,
       connectTimeout: 5000,
-      retryStrategy: () => null,
     });
-    this.client.on("connect", () => log("[cache] Redis connected"));
-    this.client.on("error", () => {});
+  
+    this.client.on("connect", () =>
+      log("[cache] Redis connected")
+    );
+  
+    this.client.on("ready", () =>
+      log("[cache] Redis ready")
+    );
+  
+    this.client.on("error", (err) =>
+      log(`[cache] Redis error: ${err.message}`)
+    );
+  
+    this.client.on("close", () =>
+      log("[cache] Redis connection closed")
+    );
   }
 
   async get<T>(key: string): Promise<T | null> {

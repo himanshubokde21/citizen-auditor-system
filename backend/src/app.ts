@@ -5,15 +5,16 @@ import { errorHandler } from "./middlewares/error.middleware";
 import { applySecurityMiddleware } from "./middlewares/security.middleware";
 import { apiLimiter, aiLimiter, authLimiter } from "./middlewares/rate-limit.middleware";
 import { cacheHeaders } from "./middlewares/cache-headers.middleware";
-import { yoga } from "./graphql";
+// import { yoga } from "./graphql";
 import { registerAuthRoutes } from "./auth/routes";
-import { seedDatabase } from "./db/seed";
+// import { seedDatabase } from "./db/seed";
 import reportRouter from "./routes/report.router";
 import bidRouter from "./routes/bid.router";
 import adminRouter from "./routes/admin.router";
 import transparencyRouter from "./routes/transparency.router";
 import flagRouter from "./routes/flag.router";
 import blockchainRouter from "./routes/blockchain.router";
+import cookieParser from "cookie-parser"
 
 declare module "http" {
   interface IncomingMessage {
@@ -30,6 +31,8 @@ export async function createApp() {
   app.use(express.json({
     limit: "10mb",
   }));
+
+  app.use(cookieParser())
 
   app.use(express.urlencoded({ extended: false }));
   app.use(requestLogger);

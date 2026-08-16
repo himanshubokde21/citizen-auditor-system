@@ -59,10 +59,13 @@ export async function getAuthUser(userId: string): Promise<User | undefined> {
   return user;
 }
 
-export async function createUserSession(userId: string): Promise<string | null> {
-  const sessionId = generateAuthToken();
-  await cache.set(sessionId, userId, TTL.THREE_DAYS)
-  return sessionId
+export async function createUserSession(sessionId: string, userId: string): Promise<boolean> {
+  try {
+    await cache.set(sessionId, userId, TTL.THREE_DAYS)
+    return true
+  } catch (error) {
+    return false
+  }
 }
 
 function getSessionToken(req: Request): string | undefined {
@@ -95,17 +98,27 @@ export function clearAuthCookie(res: Response) {
 }
 
 export const  loginWithEmailPassword = AsyncHandler(async (req: Request, res: Response): Promise<Response> => {
+  console.log("1: querying user");
+
   const parsed = authBodySchema.safeParse(req.body);
 
   if (!parsed.success) throw new ApiError(400, "Invalid fields");
   const [user] = await db.select().from(users).where(eq(users.email, parsed.data.email));
 
+  console.log("2: user query successful");
+
   if (!user || user.role !== parsed.data.role || !(await verifyPassword(parsed.data.password, user.password))) {
     throw new ApiError(401, "Invalid credentials");
   }
 
-  const sessionId = await createUserSession(user.id) as string;
+  console.log("3: credentials verified");
+
+  const sessionId = generateAuthToken();
+
+  if (!(await createUserSession(sessionId, user.id))) throw new ApiError(500, "Failed to create session");
+  console.log("4: session created");
   setAuthCookie(res, sessionId);
+  console.log("5: cookie set");
 
   return res.status(200).json(user);
 })
@@ -127,9 +140,9 @@ export const signUpWithEmailPassword = AsyncHandler(async (req: Request, res: Re
   
   if (!user) throw new ApiError(500, "failed to create user");
 
-  const sessionId = await createUserSession(user.id) as string;
+  const sessionId = generateAuthToken() as string;
+  if (!(await createUserSession(sessionId, user.id))) throw new ApiError(500, "Failed to create session")
   setAuthCookie(res, sessionId);
-
   return res.status(201).json(user);
 })
 
