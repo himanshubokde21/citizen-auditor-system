@@ -92,10 +92,14 @@ export default function Dashboard() {
   const role = userData?.profile?.role;
   const { t } = useLanguage();
 
-  const { data: allReports, isLoading: isAllLoading } = useReports();
-  const { data: myReports, isLoading: isMyLoading } = useMyReports();
-  const { data: flagCounts } = useFlagCounts();
-  const { data: adminFlags } = useAdminFlags();
+  const isAdmin = role === "admin";
+  const isContractor = role === "contractor";
+  const isCitizen = role === "citizen";
+
+  const { data: allReports, isLoading: isAllLoading } = useReports({ enabled: isAdmin || isContractor });
+  const { data: myReports, isLoading: isMyLoading } = useMyReports({ enabled: isCitizen });
+  const { data: flagCounts } = useFlagCounts({ enabled: isAdmin });
+  const { data: adminFlags } = useAdminFlags({ enabled: isAdmin });
   const pendingFlagCount = (adminFlags ?? []).filter((r: any) => r.flag.status === "pending").length;
 
   const [selectedReport, setSelectedReport] = useState<Report | null>(null);
@@ -105,15 +109,7 @@ export default function Dashboard() {
     budgetMin: 0, budgetMax: 1000000
   });
 
-  if (isUserLoading) {
-    return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
-      </div>
-    );
-  }
-
-  const isLoading = role === "admin" ? isAllLoading : isMyLoading;
+  const isLoading = isAdmin || isContractor ? isAllLoading : isMyLoading;
 
   // Contractor: show only their active/assigned work in the main report grid
   const baseReports = useMemo(() => {
@@ -149,6 +145,14 @@ export default function Dashboard() {
   }, [baseReports, filters]);
 
   const reports = filteredReports;
+
+  if (isUserLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-[60vh]">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   if (isLoading) {
     return (

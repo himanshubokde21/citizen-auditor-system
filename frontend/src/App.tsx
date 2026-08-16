@@ -3,7 +3,7 @@ import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { useAuth } from "@/hooks/use-auth";
+import { hasStoredAuthSession, useAuth } from "@/hooks/use-auth";
 import { useCurrentUser } from "@/hooks/use-user-profile";
 import { Layout } from "@/components/Layout";
 import { Loader2 } from "lucide-react";
@@ -57,7 +57,7 @@ function AuthenticatedApp() {
 }
 
 function Router() {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading } = useAuth({ restoreSession: hasStoredAuthSession() });
 
   if (isLoading) {
     return (

@@ -14,30 +14,33 @@ import { string } from "zod";
 
 // ─── Queries ─────────────────────────────────────────────────────────────────
 
-export function useReports() {
+export function useReports({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery<Report[]>({
     queryKey: [api.reports.list.path],
     queryFn: async () => {
       return apiJson<Report[]>(api.reports.list.path, undefined, ["AllReports"]);
     },
+    enabled,
   });
 }
 
-export function useMyReports() {
+export function useMyReports({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery<Report[]>({
     queryKey: [api.reports.listMyReports.path],
     queryFn: async () => {
       return apiJson<Report[]>(api.reports.listMyReports.path, undefined, ["MyReports"]);
     },
+    enabled,
   });
 }
 
-export function useAvailableContracts() {
+export function useAvailableContracts({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery<Report[]>({
     queryKey: [api.reports.listAvailableContracts.path],
     queryFn: async () => {
       return apiJson<Report[]>(api.reports.listAvailableContracts.path, undefined, ["Contracts"]);
     },
+    enabled,
   });
 }
 
@@ -96,7 +99,7 @@ export function useMyBidOnContract(reportId: string | null) {
 }
 
 // Contractor's all bids across all contracts
-export function useMyBids() {
+export function useMyBids({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: [api.bids.myBids.path],
     queryFn: async () => {
@@ -104,6 +107,7 @@ export function useMyBids() {
       if (!res.ok) throw new Error("Failed to fetch bids");
       return unwrapApiResponse(await res.json(), ["ContractorBids"]);
     },
+    enabled,
   });
 }
 
@@ -312,7 +316,7 @@ export function useTranslateText() {
 
 // ─── Corruption / Flags ──────────────────────────────────────────────────────
 
-export function useFlagCounts() {
+export function useFlagCounts({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery<Record<string, number>>({
     queryKey: ["/api/flags/counts"],
     queryFn: async () => {
@@ -320,6 +324,7 @@ export function useFlagCounts() {
       if (!res.ok) return {};
       return unwrapApiResponse(await res.json(), ["FlagCount"]);
     },
+    enabled,
   });
 }
 
@@ -361,7 +366,7 @@ export function useFlagReport() {
   });
 }
 
-export function useAdminFlags() {
+export function useAdminFlags({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery<{ flag: any; report: any }[]>({
     queryKey: ["/api/admin/flags"],
     queryFn: async () => {
@@ -369,7 +374,8 @@ export function useAdminFlags() {
       if (!res.ok) return [];
       return unwrapApiResponse(await res.json(), ["FlagReports"]);
     },
-    refetchInterval: 15_000,
+    enabled,
+    refetchInterval: enabled ? 15_000 : false,
   });
 }
 
@@ -409,7 +415,7 @@ export function useDismissFlag() {
   });
 }
 
-export function useCorruptionStats() {
+export function useCorruptionStats({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: ["/api/admin/corruption-stats"],
     queryFn: async () => {
@@ -417,6 +423,7 @@ export function useCorruptionStats() {
       if (!res.ok) return null;
       return unwrapApiResponse(await res.json(), ["CorrptionStats"]);
     },
+    enabled,
   });
 }
 
