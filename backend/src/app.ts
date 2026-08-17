@@ -7,7 +7,7 @@ import { apiLimiter, aiLimiter, authLimiter } from "./middlewares/rate-limit.mid
 import { cacheHeaders } from "./middlewares/cache-headers.middleware";
 // import { yoga } from "./graphql";
 import { registerAuthRoutes } from "./auth/routes";
-// import { seedDatabase } from "./db/seed";
+import { seedDatabase } from "./db/seed";
 import reportRouter from "./routes/report.router";
 import bidRouter from "./routes/bid.router";
 import adminRouter from "./routes/admin.router";
@@ -45,7 +45,6 @@ export async function createApp() {
   app.use("/api/reports/generate", aiLimiter);
   app.use("/api/reports/translate", aiLimiter);
 
-  // await seedDatabase();
   registerAuthRoutes(app);
 
   app.use("/api/reports", reportRouter);
