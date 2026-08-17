@@ -1,10 +1,6 @@
-import { users } from "../db/schemas/user.schema"
+import type { User } from "@shared/models/auth";
 
-
-export type AuthenticatedUser = Pick<
-    typeof users.$inferSelect,
-    "id" | "email" | "password" | "profileImageUrl" | "createdAt" | "updatedAt"
->
+export type AuthenticatedUser = User
 
 declare global{
     namespace Express{

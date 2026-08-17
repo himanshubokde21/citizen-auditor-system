@@ -164,7 +164,7 @@ export const yoga = createYoga<context>({
     let isAdmin = false;
     if (userId) {
       try {
-        const profile = await storage.getUserProfile(userId);
+        const profile = await storage.getUserById(userId);
         isAdmin = profile?.role === "admin";
       } catch {
       }

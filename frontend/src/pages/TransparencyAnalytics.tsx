@@ -1,5 +1,7 @@
 import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useCurrentUser } from "@/hooks/use-user-profile";
+import { shouldContinuePolling } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -122,22 +124,29 @@ function inflationBarColor(pct: number) {
 const ALL = "all";
 
 export default function TransparencyAnalytics() {
+  const { data: userData } = useCurrentUser();
+  const isAdmin = userData?.profile?.role === "admin";
+
   const { data: projects, isLoading: loadingProjects, isFetching: fetchingProjects, dataUpdatedAt } =
     useQuery<TransparencyProjectRow[]>({
       queryKey: ["/api/transparency/projects"],
-      refetchInterval: POLL_MS,
-      refetchOnWindowFocus: true,
+      enabled: isAdmin,
+      refetchInterval: (query) => shouldContinuePolling(query.state.error) ? POLL_MS : false,
+      refetchOnWindowFocus: isAdmin,
     });
   const { data: contractorStats, isLoading: loadingContractors } = useQuery<ContractorStats[]>({
     queryKey: ["/api/transparency/contractors"],
-    refetchInterval: POLL_MS,
-    refetchOnWindowFocus: true,
+    enabled: isAdmin,
+    refetchInterval: (query) => shouldContinuePolling(query.state.error) ? POLL_MS : false,
+    refetchOnWindowFocus: isAdmin,
   });
   const { data: adminStats, isLoading: loadingAdmins } = useQuery<AdminStats[]>({
     queryKey: ["/api/transparency/admins"],
-    refetchInterval: POLL_MS,
-    refetchOnWindowFocus: true,
+    enabled: isAdmin,
+    refetchInterval: (query) => shouldContinuePolling(query.state.error) ? POLL_MS : false,
+    refetchOnWindowFocus: isAdmin,
   });
+
 
   const [filterContractor, setFilterContractor] = useState(ALL);
   const [filterAdmin, setFilterAdmin] = useState(ALL);
@@ -231,6 +240,14 @@ export default function TransparencyAnalytics() {
   const updatedAt = dataUpdatedAt
     ? new Date(dataUpdatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })
     : null;
+
+  if (!isAdmin) {
+    return (
+      <div className="rounded-xl border bg-card p-8 text-center text-muted-foreground">
+        Transparency analytics are available after signing in as an administrator.
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8">

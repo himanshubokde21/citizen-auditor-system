@@ -4,15 +4,9 @@ import { INFLATION_THRESHOLD_PCT, INFLATION_STATUS_FLAGGED, INFLATION_STATUS_NOR
 import { ApiResponse } from "../utils/ApiResponse.util";
 import { ApiError } from "../utils/ApiError.util";
 import { AsyncHandler } from "../utils/Asynchandler.util";
-import { admins } from "@shared/schema";
-
-
 export const allocateBudget = AsyncHandler(async (req: Request, res: Response) => {
-    const userId = req.users?.id as string;
-    const profile = await storage.getUserProfile(userId, admins);
-    const reportId = Number(req.params?.reportId);
-
-    if (profile?.role !== "admin") throw new ApiError(403, "Admin Only");
+    if (req.users?.role !== "admin") throw new ApiError(403, "Admin Only");
+    const reportId = req.params.reportId;
 
     const { finalBudget, estimatedCost, materialCost, laborCost, duration, requiredSkills } = req.body;
 
@@ -20,7 +14,7 @@ export const allocateBudget = AsyncHandler(async (req: Request, res: Response) =
     const inflationPercentage = ((finalBudget - estimatedCost) / estimatedCost) * 100;
     const inflationStatus = inflationPercentage > INFLATION_THRESHOLD_PCT ? INFLATION_STATUS_FLAGGED : INFLATION_STATUS_NORMAL;
 
-    const report = await storage.allocateBudget(Number(reportId), {
+    const report = await storage.allocateBudget(reportId, {
       finalBudget: Number(finalBudget),
       estimatedCost: Number(estimatedCost),
       materialCost: Number(materialCost) || 0,
@@ -34,15 +28,13 @@ export const allocateBudget = AsyncHandler(async (req: Request, res: Response) =
     res
     .status(200)
     .json(
-      new ApiResponse(200, {Reports: report, InflationPercentage: inflationPercentage, InflationStatus: inflationStatus }, `Successfully allocated budge for report ${reportId}`)
+      new ApiResponse(200, {Reports: report, InflationPercentage: inflationPercentage, InflationStatus: inflationStatus }, `Successfully allocated budget for report ${reportId}`)
     )
 
 })
 
 export const getFlags = AsyncHandler(async (req: Request, res: Response) => {
-    const userId = req.users?.id as string;
-    const profile = await storage.getUserProfile(userId);
-    if (profile?.role !== "admin") throw new ApiError(403, "Admin Only");
+    if (req.users?.role !== "admin") throw new ApiError(403, "Admin only");
 
     const flagReports = await storage.getAllFlagsWithReports()
 
@@ -54,12 +46,9 @@ export const getFlags = AsyncHandler(async (req: Request, res: Response) => {
 })
 
 export const approveFlag = AsyncHandler(async (req: Request, res: Response) => {
-    const userId = req.users?.id as string;
-    const profile = await storage.getUserProfile(userId);
+    if (req.users?.role !== "admin") throw new ApiError(403, "Admin only");
 
-    if (profile?.role !== "admin") throw new ApiError(403, "Admin only");
-
-    const approveFlag = await storage.approveFlag(Number(req.params.id));
+    const approveFlag = await storage.approveFlag(req.params.id);
     res
     .status(200)
     .json(
@@ -68,10 +57,8 @@ export const approveFlag = AsyncHandler(async (req: Request, res: Response) => {
 })
 
 export const dismissFlag = AsyncHandler(async (req: Request, res: Response) => {
-    const userId = req.users?.id as string;
-    const profile = await storage.getUserProfile(userId);
-    if (profile?.role !== "admin") throw new ApiError(403, "Admin only");
-    await storage.dismissFlag(Number(req.params.id));
+    if (req.users?.role !== "admin") throw new ApiError(403, "Admin only");
+    await storage.dismissFlag(req.params.id);
     res
     .status(200)
     .json(
@@ -80,9 +67,7 @@ export const dismissFlag = AsyncHandler(async (req: Request, res: Response) => {
 })
 
 export const getCorruptionStats = AsyncHandler(async (req: Request, res: Response) => {
-    const userId = req.users?.id as string;
-    const profile = await storage.getUserProfile(userId);
-    if (profile?.role !== "admin") throw new ApiError(403, "Admin only");
+    if (req.users?.role !== "admin") throw new ApiError(403, "Admin only");
     const corruptionStats = await storage.getCorruptionStats()
     res
     .status(200)

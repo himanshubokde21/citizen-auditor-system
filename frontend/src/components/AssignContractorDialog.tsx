@@ -6,7 +6,7 @@ import { Report } from "@shared/schema";
 import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { apiRequest } from "@/lib/queryClient";
+import { apiJson } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, AlertTriangle, CheckCircle2 } from "lucide-react";
 import { CostEstimationPanel } from "./CostEstimationPanel";
@@ -65,7 +65,7 @@ export function AssignContractorDialog({
 
   const { mutate: allocate, isPending } = useMutation({
     mutationFn: async (data: { finalBudget: number; duration: string; requiredSkills: string }) => {
-      return apiRequest("POST", `/api/admin/allocate-budget/${report!.id}`, {
+      return apiJson(`/api/admin/allocate-budget/${report!.id}`, { method: "POST", body: JSON.stringify({
         budget: data.finalBudget,
         finalBudget: data.finalBudget,
         estimatedCost: pipelineResult!.total,
@@ -77,9 +77,9 @@ export function AssignContractorDialog({
         miscellaneousCost: pipelineResult!.miscellaneous_cost,
         duration: data.duration,
         requiredSkills: [],
-      });
+      }) }, ["Reports"]);
     },
-    onSuccess: (res: any) => {
+    onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: ["/api/reports"] });
       queryClient.invalidateQueries({ queryKey: ["/api/reports/all"] });
       const status = res?.inflationStatus;
@@ -101,7 +101,7 @@ export function AssignContractorDialog({
     if (!open) { reset(); setPipelineResult(null); }
   }, [open, reset]);
 
-  const onSubmit = (data: any) => {
+  const onSubmit = (data: { finalBudget: string; duration: string; requiredSkills: string }) => {
     if (!pipelineResult) return;
     allocate({ finalBudget: Number(data.finalBudget), duration: data.duration, requiredSkills: data.requiredSkills });
   };

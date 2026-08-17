@@ -1,25 +1,19 @@
-import { useUpdateRole } from "@/hooks/use-user-profile";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { User, Briefcase, ShieldCheck } from "lucide-react";
 
 export function RoleSelection() {
-  const { mutate, isPending } = useUpdateRole();
-
-  const handleSelect = (role: 'citizen' | 'contractor' | 'admin') => {
-    mutate({ role });
-  };
 
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <div className="max-w-4xl w-full">
         <div className="text-center mb-10">
           <h1 className="text-3xl font-serif font-bold text-foreground mb-2">Welcome to CivicAudit</h1>
-          <p className="text-muted-foreground">Select your role to continue to the platform.</p>
+          <p className="text-muted-foreground">Your account role is set during login or signup. Please log out and sign in with the desired role if needed.</p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <Card className="hover:border-primary cursor-pointer transition-all hover:shadow-lg" onClick={() => handleSelect('citizen')}>
+          <Card className="hover:border-primary cursor-pointer transition-all hover:shadow-lg">
             <CardHeader className="text-center pb-2">
               <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4 text-blue-600">
                 <User className="w-8 h-8" />
@@ -31,7 +25,7 @@ export function RoleSelection() {
             </CardContent>
           </Card>
 
-          <Card className="hover:border-primary cursor-pointer transition-all hover:shadow-lg" onClick={() => handleSelect('contractor')}>
+          <Card className="hover:border-primary cursor-pointer transition-all hover:shadow-lg">
             <CardHeader className="text-center pb-2">
               <div className="w-16 h-16 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-4 text-orange-600">
                 <Briefcase className="w-8 h-8" />
@@ -43,7 +37,7 @@ export function RoleSelection() {
             </CardContent>
           </Card>
 
-          <Card className="hover:border-primary cursor-pointer transition-all hover:shadow-lg" onClick={() => handleSelect('admin')}>
+          <Card className="hover:border-primary cursor-pointer transition-all hover:shadow-lg">
             <CardHeader className="text-center pb-2">
               <div className="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4 text-purple-600">
                 <ShieldCheck className="w-8 h-8" />

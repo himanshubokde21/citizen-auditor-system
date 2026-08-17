@@ -23,7 +23,7 @@ import AntiCorruption from "@/pages/AntiCorruption";
 import AdminUserGuide from "@/pages/AdminUserGuide";
 
 function AuthenticatedApp() {
-  const { data: userProfile, isLoading } = useCurrentUser();
+  const { data: currentUserData, isLoading } = useCurrentUser();
 
   if (isLoading) {
     return (
@@ -33,11 +33,11 @@ function AuthenticatedApp() {
     );
   }
 
-  if (!userProfile?.profile?.role) {
+  if (!currentUserData?.profile?.role) {
     return <RoleSelection />;
   }
 
-  const isAdmin = userProfile?.profile?.role === "admin";
+  const isAdmin = currentUserData?.profile?.role === "admin";
 
   return (
     <Layout>
@@ -49,7 +49,7 @@ function AuthenticatedApp() {
         {isAdmin && <Route path="/admin/map" component={AdminMap} />}
         {isAdmin && <Route path="/admin/anti-corruption" component={AntiCorruption} />}
         {isAdmin && <Route path="/admin/user-guide" component={AdminUserGuide} />}
-        <Route path="/transparency" component={TransparencyAnalytics} />
+        {isAdmin && <Route path="/transparency" component={TransparencyAnalytics} />}
         <Route component={NotFound} />
       </Switch>
     </Layout>

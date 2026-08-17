@@ -10,8 +10,23 @@ async function getErrorMessage(res: Response) {
   }
 }
 
+export class ApiStatusError extends Error {
+  constructor(public status: number, message: string) {
+    super(`${status}: ${message}`);
+    this.name = "ApiStatusError";
+  }
+}
+
+export function isTerminalAuthStatus(status: number) {
+  return status === 401 || status === 403 || status === 429;
+}
+
+export function shouldContinuePolling(error: unknown) {
+  return !(error instanceof ApiStatusError && isTerminalAuthStatus(error.status));
+}
+
 async function throwIfResNotOk(res: Response) {
-  if (!res.ok) throw new Error(`${res.status}: ${await getErrorMessage(res)}`);
+  if (!res.ok) throw new ApiStatusError(res.status, await getErrorMessage(res));
 }
 
 export type ApiEnvelope<T> = {

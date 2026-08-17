@@ -78,7 +78,9 @@ export function Layout({ children }: { children: ReactNode }) {
           <NavLink href="/contracts" icon={Briefcase}>{t("findContracts")}</NavLink>
         )}
         
-        <NavLink href="/transparency" icon={BarChart2}>Transparency Analytics</NavLink>
+        {role === "admin" && (
+          <NavLink href="/transparency" icon={BarChart2}>Transparency Analytics</NavLink>
+        )}
         <NavLink href="/public-ledger" icon={ShieldCheck}>{t("publicLedger")}</NavLink>
       </nav>
 
