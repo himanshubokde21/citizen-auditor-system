@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loader2, Filter, Map as MapIcon, Layers, RefreshCw } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useCurrentUser } from '@/hooks/use-user-profile';
+import { shouldContinuePolling } from '@/lib/queryClient';
 
 interface Complaint {
   id: number;
@@ -22,6 +24,8 @@ interface Complaint {
 
 export default function AdminMap() {
   const { t } = useLanguage();
+  const { data: userData } = useCurrentUser();
+  const isAdmin = userData?.profile?.role === "admin";
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const markers = useRef<maplibregl.Marker[]>([]);
@@ -34,9 +38,11 @@ export default function AdminMap() {
 
   const { data: complaints, isLoading, refetch, isFetching } = useQuery<Complaint[]>({
     queryKey: ['/api/reports'],
+    enabled: isAdmin,
     refetchOnWindowFocus: false,
-    refetchInterval: 30000,
+    refetchInterval: (query) => shouldContinuePolling(query.state.error) ? 30000 : false,
   });
+
 
   const categories = React.useMemo(() => {
     if (!complaints) return [];
@@ -168,7 +174,7 @@ export default function AdminMap() {
         markers.current.push(marker);
       });
     } else {
-      const geojson: any = {
+      const geojson: GeoJSON.FeatureCollection<GeoJSON.Point, Complaint> = {
         type: 'FeatureCollection',
         features: data
           .filter(c => c.latitude !== null && c.longitude !== null)
@@ -211,6 +217,14 @@ export default function AdminMap() {
       });
     }
   };
+
+  if (!isAdmin) {
+    return (
+      <div className="rounded-xl border bg-card p-8 text-center text-muted-foreground">
+        Admin map data is available after signing in as an administrator.
+      </div>
+    );
+  }
 
   if (isLoading) {
     return (

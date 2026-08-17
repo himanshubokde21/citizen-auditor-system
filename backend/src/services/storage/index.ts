@@ -13,13 +13,13 @@ import * as transparencyStorage from "./transparency.storage";
 import * as flagsStorage from "./flags.storage";
 
 export interface IStorage {
-  getUserProfile(userIdOrEmail: string, fallbackEmail?: string): Promise<User | undefined>;
+  getUserById(userId: string): Promise<User | undefined>;
   getAllReports(): Promise<Report[]>;
   getReportsByUser(userId: string): Promise<Report[]>;
   getAvailableContracts(): Promise<Report[]>;
   getReport(id: string | number): Promise<Report | undefined>;
   getLatestReport(): Promise<Report | undefined>;
-  createReport(report: InsertReport): Promise<Report>;
+  createReport(report: Pick<InsertReport, "area" | "complaintType" | "description" | "estimatedImpact"> & { userId: string; descriptionOriginal?: string; descriptionTranslated?: string | null; languageCode?: string | null }): Promise<Report>;
   updateReportStatus(id: string | number, status: string): Promise<Report>;
   assignContractor(id: string | number, data: AssignContractorRequest): Promise<Report>;
   allocateBudget(reportId: string | number, data: AllocateBudgetData): Promise<Report>;
@@ -45,8 +45,8 @@ export interface IStorage {
 }
 
 class DatabaseStorage implements IStorage {
-  async getUserProfile<TTable extends { id: unknown } = typeof users>(userId: string, table: TTable = users as TTable): Promise<User | undefined> {
-    const [user] = await db.select().from(table as any).where(eq(table.id, userId)).limit(1);
+  async getUserById(userId: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
     return user;
   }
 

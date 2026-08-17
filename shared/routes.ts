@@ -1,8 +1,4 @@
 export const api = {
-  users: {
-    me: { method: 'GET' as const, path: '/api/users/me' as const },
-    updateRole: { method: 'POST' as const, path: '/api/users/role' as const },
-  },
   reports: {
     list: { method: 'GET' as const, path: '/api/reports' as const },
     listMyReports: { method: 'GET' as const, path: '/api/reports/me' as const },

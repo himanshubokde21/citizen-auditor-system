@@ -1,0 +1,37 @@
+import type { Report } from "@shared/models/reports";
+
+const dbToDisplayStatus = new Map<string, string>([
+  ["report Send", "Report Sent"],
+  ["report Received", "Received"],
+  ["report varified", "Admin Verified"],
+  ["work started", "Work Started"],
+  ["work done", "Work Completed"],
+  ["feedback", "Feedback Submitted"],
+  ["done", "Work Completed"],
+]);
+
+const displayToDbStatus = new Map<string, string>([
+  ["Report Sent", "report Send"],
+  ["Received", "report Received"],
+  ["Admin Verified", "report varified"],
+  ["Work Started", "work started"],
+  ["Work Completed", "work done"],
+  ["Feedback Submitted", "feedback"],
+]);
+
+export function toDbReportStatus(status: string): Report["status"] {
+  return (displayToDbStatus.get(status) ?? status) as Report["status"];
+}
+
+export function toDisplayReport(report: Report): Report {
+  const displayStatus = report.status ? dbToDisplayStatus.get(report.status) ?? report.status : "Report Sent";
+  return {
+    ...report,
+    status: displayStatus as Report["status"],
+    timestamp: report.createdAt ?? null,
+  };
+}
+
+export function toDisplayReports(reports: Report[]): Report[] {
+  return reports.map(toDisplayReport);
+}
