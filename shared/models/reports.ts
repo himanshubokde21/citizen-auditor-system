@@ -55,6 +55,7 @@ export type Report = Omit<ReportRow, "status" | "complaintType"> & {
   progressNote?: string | null;
   aiSummary?: string | null;
   citizenRating?: number | null;
+  images?: string | null;
 };
 export type InsertReport = z.infer<typeof insertReportSchema>;
 

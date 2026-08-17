@@ -44,6 +44,9 @@ export const FlagStatusEnum = pgEnum("flag_status", [
 ]);
 
 
+export const COMPLAINT_TYPES = ComplaintTypeEnum.enumValues;
+export type ComplaintType = (typeof COMPLAINT_TYPES)[number];
+
 export const FLAG_CATEGORIES = FlagCategoriesEnum.enumValues;
 export type FlagCategory = (typeof FLAG_CATEGORIES)[number];
 export const FLAG_CATEGORY_LABELS: Record<FlagCategory, string> = {
