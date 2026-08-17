@@ -96,8 +96,8 @@ export default function Dashboard() {
   const isContractor = role === "contractor";
   const isCitizen = role === "citizen";
 
-  const { data: allReports, isLoading: isAllLoading } = useReports({ enabled: isAdmin || isContractor });
-  const { data: myReports, isLoading: isMyLoading } = useMyReports({ enabled: isCitizen });
+  const { data: allReports, isLoading: isAllLoading } = useReports({ enabled: isAdmin });
+  const { data: myReports, isLoading: isMyLoading } = useMyReports({ enabled: isCitizen || isContractor });
   const { data: flagCounts } = useFlagCounts({ enabled: isAdmin });
   const { data: adminFlags } = useAdminFlags({ enabled: isAdmin });
   const pendingFlagCount = (adminFlags ?? []).filter((r: any) => r.flag.status === "pending").length;
@@ -109,17 +109,14 @@ export default function Dashboard() {
     budgetMin: 0, budgetMax: 1000000
   });
 
-  const isLoading = isAdmin || isContractor ? isAllLoading : isMyLoading;
+  const isLoading = isAdmin ? isAllLoading : isMyLoading;
 
   // Contractor: show only their active/assigned work in the main report grid
   const baseReports = useMemo(() => {
     if (role === "admin") return allReports;
-    if (role === "contractor") {
-      const userId = userData?.user?.id;
-      return allReports?.filter(r => r.contractorId === userId);
-    }
+    if (role === "contractor") return myReports;
     return myReports;
-  }, [role, allReports, myReports, userData]);
+  }, [role, allReports, myReports]);
 
   const categories = useMemo(() => Array.from(new Set((baseReports || []).map(r => r.complaintType))).sort(), [baseReports]);
   const statuses = useMemo(() => Array.from(new Set((baseReports || []).map(r => r.status))).sort(), [baseReports]);

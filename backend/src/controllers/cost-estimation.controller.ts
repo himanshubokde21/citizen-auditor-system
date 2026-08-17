@@ -13,8 +13,25 @@ function requireAdmin(req: Request) {
   if (req.users?.role !== "admin") throw new ApiError(403, "Admin access required");
 }
 
-function getRequestImages(req: Request): ImageInput[] {
+function getStoredReportImages(report: { images?: string | null }): ImageInput[] {
+  if (!report.images) return [];
+  try {
+    const parsed = JSON.parse(report.images);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map((image) => ({ data: image?.data, mimeType: image?.mimeType }))
+      .filter((image): image is ImageInput =>
+        typeof image.data === "string" &&
+        ["image/jpeg", "image/png", "image/webp"].includes(image.mimeType)
+      );
+  } catch {
+    return [];
+  }
+}
+
+function getRequestImages(req: Request, report: { images?: string | null }): ImageInput[] {
   return [
+    ...getStoredReportImages(report),
     ...((req.body?.images ?? []) as ImageInput[]),
     ...((req.body?.additionalImages ?? []) as ImageInput[]),
   ];
@@ -26,7 +43,7 @@ export const runVisionStep = AsyncHandler(async (req: Request, res: Response) =>
   const report = await storage.getReport(req.body.reportId);
   if (!report) throw new ApiError(404, "Report not found");
 
-  const images = getRequestImages(req);
+  const images = getRequestImages(req, report);
   if (images.length === 0) {
     return res.status(200).json(new ApiResponse(200, { imageCount: 0, result: null }, "No images available for vision analysis"));
   }

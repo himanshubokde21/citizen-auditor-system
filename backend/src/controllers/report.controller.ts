@@ -8,7 +8,9 @@ import { ApiResponse } from "../utils/ApiResponse.util";
 import { AsyncHandler } from "../utils/Asynchandler.util";
 import { ensureReportCostEstimation } from "../services/cost-estimation-pipeline.service";
 
-export const listReports = AsyncHandler(async (_req: Request, res: Response) => {
+export const listReports = AsyncHandler(async (req: Request, res: Response) => {
+  if (req.users?.role !== "admin") throw new ApiError(403, "Admin access required");
+
   const reports = await storage.getAllReports();
   res
   .status(200)
@@ -18,8 +20,6 @@ export const listReports = AsyncHandler(async (_req: Request, res: Response) => 
 })
 
 export const listMyReports = AsyncHandler(async (req: Request, res: Response) => {
-  if (req.users?.role !== "citizen") throw new ApiError(403, "Citizen access required");
-
   const reports = await storage.getReportsByUser(req.users?.id as string);
   res
   .status(200)
@@ -42,6 +42,12 @@ export const listAvailableContracts = AsyncHandler(async (req: Request, res: Res
 export const getReport = AsyncHandler(async (req: Request, res: Response) => {
   const report = await storage.getReport(req.params.id);
   if (!report) return res.status(404).json({ message: "Report not found" });
+  if (req.users?.role !== "admin") {
+    const allowedReports = await storage.getReportsByUser(req.users?.id as string);
+    if (!allowedReports.some((allowedReport) => String(allowedReport.id) === String(req.params.id))) {
+      throw new ApiError(403, "Report access forbidden");
+    }
+  }
   res
   .status(200)
   .json(
@@ -74,7 +80,9 @@ export const createReport = AsyncHandler(async (req: Request, res: Response) => 
       displayArea = displayArea ?? input.area;
       displayComplaintType = displayComplaintType ?? input.complaintType;
     }
-  } catch {}
+  } catch (error) {
+    console.warn("[reports] Translation skipped:", error instanceof Error ? error.message : error);
+  }
 
   const report = await storage.createReport({
     ...input,
@@ -85,6 +93,7 @@ export const createReport = AsyncHandler(async (req: Request, res: Response) => 
     descriptionOriginal: originalDescription,
     descriptionTranslated: detectedLang !== "en" ? translatedDescription : null,
     languageCode: detectedLang,
+    images: input.images,
   });
   res
   .status(201)
