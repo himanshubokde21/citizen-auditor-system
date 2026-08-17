@@ -7,7 +7,6 @@ export const reportAssets = pgTable("report_assets", {
     reportImageUrl: text("report_image_url").notNull(),
     reportImageId: text("report_image_id").notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
-    updatedAt: timestamp("updated_at").defaultNow().$onUpdateFn(() => new Date()).notNull(),
 });
 
 export type ReportAssets = typeof reportAssets.$inferSelect;

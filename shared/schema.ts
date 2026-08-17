@@ -11,6 +11,7 @@ export * from "./models/estimated-cost.ts"
 export * from "./models/feedback.ts"
 export * from "./models/inflation.ts"
 export * from "./models/skills.ts"
+export * from "./models/report-assets.ts"
 
 export * from "./constants/department.ts"
 export * from "./constants/report.ts"
