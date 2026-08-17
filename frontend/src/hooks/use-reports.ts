@@ -10,7 +10,22 @@ import {
   Report
 } from "@shared/schema";
 import { apiJson, apiRequest, shouldContinuePolling, unwrapApiResponse } from "@/lib/queryClient";
-import { string } from "zod";
+
+
+export type PublicLedgerData = {
+  reports: Report[];
+  flagCounts: Record<string, number>;
+};
+
+export function usePublicLedger({ enabled = true }: { enabled?: boolean } = {}) {
+  return useQuery<PublicLedgerData>({
+    queryKey: [api.publicLedger.path],
+    queryFn: async () => {
+      return apiJson<PublicLedgerData>(api.publicLedger.path, undefined, ["PublicLedger"]);
+    },
+    enabled,
+  });
+}
 
 // ─── Queries ─────────────────────────────────────────────────────────────────
 
@@ -58,13 +73,18 @@ export function useReport(id: string | null | undefined) {
   });
 }
 
+export type BlockchainVerification = {
+  isValid: boolean;
+  invalidBlocks: string[];
+};
+
 export function useBlockchainVerification() {
-  return useQuery({
+  return useQuery<BlockchainVerification>({
     queryKey: [api.reports.verifyBlockchain.path],
     queryFn: async () => {
       const res = await fetch(api.reports.verifyBlockchain.path, { credentials: "include" });
       if (!res.ok) throw new Error("Failed to verify blockchain");
-      return unwrapApiResponse(await res.json());
+      return unwrapApiResponse<BlockchainVerification>(await res.json());
     },
   });
 }

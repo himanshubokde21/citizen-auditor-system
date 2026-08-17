@@ -1,4 +1,5 @@
 export const api = {
+  publicLedger: { method: 'GET' as const, path: '/api/public-ledger' as const },
   reports: {
     list: { method: 'GET' as const, path: '/api/reports' as const },
     listMyReports: { method: 'GET' as const, path: '/api/reports/me' as const },

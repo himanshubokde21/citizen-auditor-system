@@ -270,17 +270,42 @@ export const translateReport = AsyncHandler(async (req: Request, res: Response) 
     );
 })
 
+
+export const getPublicLedger = AsyncHandler(async (_req: Request, res: Response) => {
+  const [reports, flagCounts] = await Promise.all([
+    storage.getAllReports(),
+    storage.getFlagCountsAll(),
+  ]);
+
+  res
+  .status(200)
+  .json(
+    new ApiResponse(200, { PublicLedger: { reports, flagCounts } }, "Successfully fetched public ledger")
+  );
+})
+
 export const verifyBlockchain = AsyncHandler(async (_req: Request, res: Response) => {
   const reports = await storage.getAllReports();
-  reports.sort((a, b) => a.id - b.id);
+  reports.sort((a, b) => {
+    const aTime = new Date(a.timestamp ?? a.createdAt ?? 0).getTime();
+    const bTime = new Date(b.timestamp ?? b.createdAt ?? 0).getTime();
+    if (aTime !== bTime) return aTime - bTime;
+    return String(a.id).localeCompare(String(b.id));
+  });
 
   let isValid = true;
-  const invalidBlocks: number[] = [];
+  const invalidBlocks: string[] = [];
 
-  for (let i = 1; i < reports.length; i++) {
-    if (reports[i].previousHash !== reports[i - 1].currentHash) {
+  for (let i = 0; i < reports.length; i++) {
+    const report = reports[i];
+    const hasCurrentHash = typeof report.currentHash === "string" && /^[a-f0-9]{64}$/i.test(report.currentHash);
+    const hasValidPreviousHash = i === 0
+      ? report.previousHash === "0" || report.previousHash === null
+      : report.previousHash === reports[i - 1].currentHash;
+
+    if (!hasCurrentHash || !hasValidPreviousHash) {
       isValid = false;
-      invalidBlocks.push(reports[i].id);
+      invalidBlocks.push(String(report.id));
     }
   }
 
