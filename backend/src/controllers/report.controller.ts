@@ -1,10 +1,12 @@
 import type { Request, Response } from "express";
+import type { AssignContractorRequest } from "@shared/models/reports";
 import { storage } from "../services/storage.service";
 import { detectLanguage, translateText, getLanguageName, hasNonLatinCharacters } from "../services/translate.service";
 import { generateContent } from "../services/ai.service";
 import { ApiError } from "../utils/ApiError.util";
 import { ApiResponse } from "../utils/ApiResponse.util";
 import { AsyncHandler } from "../utils/Asynchandler.util";
+import { ensureReportCostEstimation } from "../services/cost-estimation-pipeline.service";
 
 export const listReports = AsyncHandler(async (_req: Request, res: Response) => {
   const reports = await storage.getAllReports();
@@ -38,7 +40,7 @@ export const listAvailableContracts = AsyncHandler(async (req: Request, res: Res
 })
 
 export const getReport = AsyncHandler(async (req: Request, res: Response) => {
-  const report = await storage.getReport(Number(req.params.id));
+  const report = await storage.getReport(req.params.id);
   if (!report) return res.status(404).json({ message: "Report not found" });
   res
   .status(200)
@@ -95,19 +97,22 @@ export const updateStatus = AsyncHandler(async (req: Request, res: Response) => 
     if (req.users?.role !== "admin") throw new ApiError(403, "Admin access required");
 
     const input = req.body;
-    const report = await storage.updateReportStatus(Number(req.params.id), input.status);
+    const report = await storage.updateReportStatus(req.params.id, input.status);
+    const costEstimate = input.status === "Admin Verified" || input.status === "report varified"
+      ? await ensureReportCostEstimation(req.params.id)
+      : null;
     res
     .status(200)
     .json(
-      new ApiResponse(200, {Report: report}, "Successfully updated the status of report")
+      new ApiResponse(200, {Report: report, CostEstimate: costEstimate}, "Successfully updated the status of report")
     );
 })
 
 export const assignContractor = AsyncHandler(async (req: Request, res: Response) => {
   if (req.users?.role !== "admin") throw new ApiError(403, "Admin access required");
 
-  const input = req.body;
-  const report = await storage.assignContractor(Number(req.params.id), input as any);
+  const input: AssignContractorRequest = req.body;
+  const report = await storage.assignContractor(req.params.id, input);
   res
   .status(200)
   .json(
@@ -119,7 +124,7 @@ export const submitFeedback = AsyncHandler(async (req: Request, res: Response) =
     if (req.users?.role !== "citizen") throw new ApiError(403, "Citizen access required");
 
     const input = req.body;
-    const report = await storage.submitFeedback(Number(req.params.id), input);
+    const report = await storage.submitFeedback(req.params.id, input);
     res
     .status(200)
     .json(
@@ -132,7 +137,7 @@ export const updateProgress = AsyncHandler(async (req: Request, res: Response) =
 
   const input = req.body;
   const contractorId = req.users?.id as string;
-  const report = await storage.updateProgress(Number(req.params.id), contractorId, input.progressNote);
+  const report = await storage.updateProgress(req.params.id, contractorId, input.progressNote);
   res
   .status(200)
   .json(
@@ -207,7 +212,7 @@ export const translateFreeText = AsyncHandler(async (req: Request, res: Response
 })
 
 export const translateReport = AsyncHandler(async (req: Request, res: Response) => {
-    const report = await storage.getReport(Number(req.params.id));
+    const report = await storage.getReport(req.params.id);
     if (!report) return res.status(404).json({ message: "Report not found" });
 
     const originalText = report.descriptionOriginal || report.description;
@@ -238,7 +243,7 @@ export const translateReport = AsyncHandler(async (req: Request, res: Response) 
     }
 
     const translated = await translateText(originalText, "English");
-    await storage.updateReportTranslation(Number(req.params.id), {
+    await storage.updateReportTranslation(req.params.id, {
       descriptionOriginal: originalText,
       descriptionTranslated: translated,
       languageCode: detectedLang,

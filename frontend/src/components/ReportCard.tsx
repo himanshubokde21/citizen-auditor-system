@@ -14,7 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useSubmitFeedback, useUpdateReportStatus, useUpdateProgress, useReportBids, useFlagReport } from "@/hooks/use-reports";
 import { useMutation } from "@tanstack/react-query";
-import { apiRequest } from "@/lib/queryClient";
+import { apiJson, apiRequest } from "@/lib/queryClient";
 import { DialogTrigger } from "@radix-ui/react-dialog";
 import { BidsDialog } from "./BidsDialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -224,8 +224,7 @@ export function ReportCard({
 
   const { mutate: translateReport, isPending: isTranslating } = useMutation({
     mutationFn: async () => {
-      const res = await apiRequest("POST", `/api/reports/${report.id}/translate`);
-      return res.json() as Promise<TranslationResult>;
+      return apiJson<TranslationResult>(`/api/reports/${report.id}/translate`, { method: "POST" }, ["TranslatedReportData"]);
     },
     onSuccess: (data) => setTranslationResult(data),
   });

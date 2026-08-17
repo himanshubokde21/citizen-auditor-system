@@ -9,7 +9,7 @@ import {
   GenerateReportRequest,
   Report
 } from "@shared/schema";
-import { apiJson, apiRequest, unwrapApiResponse } from "@/lib/queryClient";
+import { apiJson, apiRequest, shouldContinuePolling, unwrapApiResponse } from "@/lib/queryClient";
 import { string } from "zod";
 
 // ─── Queries ─────────────────────────────────────────────────────────────────
@@ -366,16 +366,14 @@ export function useFlagReport() {
   });
 }
 
+type AdminFlagRow = { flag: { status: string }; report: Report };
+
 export function useAdminFlags({ enabled = true }: { enabled?: boolean } = {}) {
-  return useQuery<{ flag: any; report: any }[]>({
+  return useQuery<AdminFlagRow[]>({
     queryKey: ["/api/admin/flags"],
-    queryFn: async () => {
-      const res = await fetch("/api/admin/flags", { credentials: "include" });
-      if (!res.ok) return [];
-      return unwrapApiResponse(await res.json(), ["FlagReports"]);
-    },
+    queryFn: async () => apiJson<AdminFlagRow[]>("/api/admin/flags", undefined, ["FlagReports"]),
     enabled,
-    refetchInterval: enabled ? 15_000 : false,
+    refetchInterval: (query) => enabled && shouldContinuePolling(query.state.error) ? 15_000 : false,
   });
 }
 

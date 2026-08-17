@@ -2,7 +2,6 @@ import type { Report, Bid, BidWithContractor, InsertReport, AssignContractorRequ
 
 export type { Report, Bid, BidWithContractor, InsertReport, AssignContractorRequest, SubmitFeedbackRequest, TransparencyProjectRow, ContractorStats, AdminStats, InsertTransparencyProject, ReportFlag };
 
-export type UserProfile = User;
 
 export type CorruptionStats = {
   flaggedReports: { report: Report; flagCount: number; topCategory: string }[];

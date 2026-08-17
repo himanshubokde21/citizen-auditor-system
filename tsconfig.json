@@ -1,13 +1,28 @@
 {
-  "include": ["frontend/src/**/*", "shared/**/*", "backend/src/**/*", "shared/constants/*", "backend/src/constants/inflation.ts"],
-  "exclude": ["node_modules", "build", "dist", "**/*.test.ts"],
+  "include": [
+    "frontend/src/**/*",
+    "shared/**/*",
+    "backend/src/**/*",
+    "shared/constants/*",
+    "backend/src/constants/inflation.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "build",
+    "dist",
+    "**/*.test.ts"
+  ],
   "compilerOptions": {
     "incremental": true,
     "tsBuildInfoFile": "./node_modules/typescript/tsbuildinfo",
     "noEmit": true,
     "module": "ESNext",
     "strict": true,
-    "lib": ["esnext", "dom", "dom.iterable"],
+    "lib": [
+      "esnext",
+      "dom",
+      "dom.iterable"
+    ],
     "jsx": "preserve",
     "esModuleInterop": true,
     "skipLibCheck": true,
@@ -15,8 +30,14 @@
     "moduleResolution": "bundler",
     "baseUrl": ".",
     "paths": {
-      "@/*": ["./frontend/src/*"],
-      "@shared/*": ["shared/*", "shared/constants/*"]
-    }
+      "@/*": [
+        "./frontend/src/*"
+      ],
+      "@shared/*": [
+        "shared/*",
+        "shared/constants/*"
+      ]
+    },
+    "ignoreDeprecations": "6.0"
   }
 }
