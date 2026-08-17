@@ -14,6 +14,7 @@ import adminRouter from "./routes/admin.router";
 import transparencyRouter from "./routes/transparency.router";
 import flagRouter from "./routes/flag.router";
 import blockchainRouter from "./routes/blockchain.router";
+import publicLedgerRouter from "./routes/public-ledger.router";
 import costEstimationRouter from "./routes/cost-estimation.router";
 import cookieParser from "cookie-parser"
 
@@ -53,6 +54,7 @@ export async function createApp() {
   app.use("/api/cost-estimation", aiLimiter, costEstimationRouter);
 
   app.use("/api/transparency", cacheHeaders(30), transparencyRouter);
+  app.use("/api/public-ledger", cacheHeaders(30), publicLedgerRouter);
   app.use("/api/blockchain",   cacheHeaders(60), blockchainRouter); 
 
   // app.use(yoga);
