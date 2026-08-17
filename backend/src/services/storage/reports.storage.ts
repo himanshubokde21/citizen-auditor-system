@@ -1,12 +1,11 @@
 import { db } from "../../db/database";
-import { reports } from "@shared/models/reports";
-import { reportAssets } from "@shared/models/report-assets";
+import { reports, reportAssets } from "../../db/schemas/report.schema";
 import { admins, citizens, contractors } from "@shared/models/auth";
 import { feedbacks } from "@shared/models/feedback";
 import { eq, desc, isNotNull, isNull, or, and, inArray } from "drizzle-orm";
 import crypto from "crypto";
 import { cache, TTL } from "../../cache/redis";
-import type { Report, InsertReport, AssignContractorRequest, SubmitFeedbackRequest } from "@shared/models/reports";
+import type { Report, InsertReport, AssignContractorRequest, SubmitFeedbackRequest, ReportAssets, InsertReportAssets } from "../../db/schemas/report.schema";
 import type { AllocateBudgetData, UpdateTranslationData } from "../../types/storage.types";
 import { toDbReportStatus, toDisplayReport, toDisplayReports } from "../report-status.service";
 
@@ -37,7 +36,7 @@ async function attachImages<T extends Report>(rows: T[]): Promise<T[]> {
   const ids = rows.map((report) => String(report.id));
   const assets = await db.select().from(reportAssets).where(inArray(reportAssets.reportId, ids));
   const byReport = new Map<string, { data: string; mimeType: string; url: string; id: string }[]>();
-  for (const asset of assets) {
+  for (const asset of assets as ReportAssets[]) {
     const url = asset.reportImageUrl;
     const mimeType = url.match(/^data:([^;]+);base64,/)?.[1] ?? "image/jpeg";
     const data = url.includes(",") ? url.split(",", 2)[1] : url;
@@ -171,11 +170,12 @@ export async function createReport(insertReport: CreateReportInput): Promise<Rep
     }).returning();
 
     if (insertReport.images?.length) {
-      await tx.insert(reportAssets).values(insertReport.images.map((image, index) => ({
+      const assetsToInsert: InsertReportAssets[] = insertReport.images.map((image, index) => ({
         reportId: created.id,
         reportImageUrl: imageToDataUrl(image),
         reportImageId: crypto.createHash("sha256").update(`${created.id}:${index}:${image.data}`).digest("hex"),
-      })));
+      }));
+      await tx.insert(reportAssets).values(assetsToInsert);
     }
 
     return created;
