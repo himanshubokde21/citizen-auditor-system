@@ -139,14 +139,10 @@ export function useCreateReport() {
 
   return useMutation({
     mutationFn: async (data: InsertReport) => {
-      const res = await fetch(api.reports.create.path, {
+      return apiJson<Report>(api.reports.create.path, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
-        credentials: "include",
-      });
-      if (!res.ok) throw new Error("Failed to create report");
-      return unwrapApiResponse(await res.json(), ["Report"]);
+      }, ["Report"]);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [api.reports.list.path] });
@@ -191,7 +187,7 @@ export function useUpdateReportStatus() {
         body: JSON.stringify({ status }),
         credentials: "include",
       });
-      if (!res.ok) throw new Error("Failed to update status");
+      if (!res.ok) throw new Error(await res.text());
       return unwrapApiResponse(await res.json(), ["Report"]);
     },
     onSuccess: () => {

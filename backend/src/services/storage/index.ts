@@ -19,7 +19,7 @@ export interface IStorage {
   getAvailableContracts(): Promise<Report[]>;
   getReport(id: string | number): Promise<Report | undefined>;
   getLatestReport(): Promise<Report | undefined>;
-  createReport(report: Pick<InsertReport, "area" | "complaintType" | "description" | "estimatedImpact"> & { userId: string; descriptionOriginal?: string; descriptionTranslated?: string | null; languageCode?: string | null }): Promise<Report>;
+  createReport(report: Pick<InsertReport, "area" | "complaintType" | "description" | "estimatedImpact"> & { userId: string; descriptionOriginal?: string; descriptionTranslated?: string | null; languageCode?: string | null; images?: { data: string; mimeType: "image/jpeg" | "image/png" | "image/webp" }[] }): Promise<Report>;
   updateReportStatus(id: string | number, status: string): Promise<Report>;
   assignContractor(id: string | number, data: AssignContractorRequest): Promise<Report>;
   allocateBudget(reportId: string | number, data: AllocateBudgetData): Promise<Report>;

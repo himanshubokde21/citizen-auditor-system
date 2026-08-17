@@ -214,6 +214,15 @@ export function ReportCard({
 
   const activeTranslation = translationResult ?? initialTranslation;
 
+  const reportImages = (() => {
+    try {
+      const parsed = report.images ? JSON.parse(report.images) : [];
+      return Array.isArray(parsed) ? parsed.filter((image) => typeof image?.url === "string") as { url: string }[] : [];
+    } catch {
+      return [];
+    }
+  })();
+
   const displayText = showOriginal
     ? (activeTranslation?.originalDescription ?? report.descriptionOriginal ?? report.description)
     : (activeTranslation?.translatedDescription ?? report.descriptionTranslated ?? report.description);
@@ -411,6 +420,22 @@ export function ReportCard({
                 <p className="text-[11px] font-bold uppercase tracking-wider text-primary">Full Description (English)</p>
                 <div className="bg-primary/5 border border-primary/15 rounded-lg p-3 text-sm text-foreground leading-relaxed">
                   {report.description}
+                </div>
+              </div>
+            )}
+            {(userRole === "admin" || userRole === "contractor") && reportImages.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-primary">Site Photos</p>
+                <div className="grid grid-cols-2 gap-2">
+                  {reportImages.map((image, index) => (
+                    <img
+                      key={`${report.id}-image-${index}`}
+                      src={image.url}
+                      alt={`Report site photo ${index + 1}`}
+                      className="h-28 w-full rounded-lg border object-cover bg-muted"
+                      data-testid={`report-image-${report.id}-${index}`}
+                    />
+                  ))}
                 </div>
               </div>
             )}

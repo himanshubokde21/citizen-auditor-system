@@ -9,6 +9,8 @@ import { useState, useRef } from "react";
 import { Sparkles, Loader2, ArrowLeft, Languages, ImagePlus, X, Camera } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { COMPLAINT_TYPES } from "@shared/constants/report";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 // Compress an image file to max 900px wide/tall and 75% JPEG quality
@@ -38,6 +40,8 @@ async function compressImage(file: File): Promise<{ data: string; mimeType: "ima
 }
 
 const MAX_IMAGES = 5;
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 export default function CreateReport() {
   const [, setLocation] = useLocation();
@@ -45,10 +49,10 @@ export default function CreateReport() {
   const { mutate: createReport, isPending: isCreating } = useCreateReport();
   const { mutate: generateAi, isPending: isGenerating } = useGenerateAiReport();
 
-  const { register, handleSubmit, setValue } = useForm({
+  const { register, handleSubmit, setValue, watch } = useForm({
     defaultValues: {
       area: "",
-      complaintType: "",
+      complaintType: COMPLAINT_TYPES[0],
       description: "",
       estimatedImpact: "",
       fundMisuseEstimate: ""
@@ -58,6 +62,7 @@ export default function CreateReport() {
   const [aiPrompt, setAiPrompt] = useState("");
   const [images, setImages] = useState<{ data: string; mimeType: "image/jpeg"; preview: string }[]>([]);
   const [isCompressing, setIsCompressing] = useState(false);
+  const [imageError, setImageError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const onAiAssist = () => {
@@ -77,8 +82,22 @@ export default function CreateReport() {
     const files = Array.from(e.target.files || []);
     if (!files.length) return;
 
+    setImageError(null);
+    const invalid = files.find(file => !ACCEPTED_IMAGE_TYPES.includes(file.type));
+    if (invalid) {
+      setImageError("Please upload JPEG, PNG, or WebP images only.");
+      e.target.value = "";
+      return;
+    }
+    const oversized = files.find(file => file.size > MAX_IMAGE_BYTES);
+    if (oversized) {
+      setImageError("Each image must be 5 MB or smaller.");
+      e.target.value = "";
+      return;
+    }
     const remaining = MAX_IMAGES - images.length;
     const toProcess = files.slice(0, remaining);
+    if (files.length > remaining) setImageError(`Only ${MAX_IMAGES} images can be attached to one report.`);
 
     setIsCompressing(true);
     try {
@@ -113,7 +132,7 @@ export default function CreateReport() {
     }
 
     if (images.length > 0) {
-      reportData.images = JSON.stringify(images.map(img => ({ data: img.data, mimeType: img.mimeType })));
+      reportData.images = images.map(img => ({ data: img.data, mimeType: img.mimeType }));
     }
 
     createReport(reportData, {
@@ -197,11 +216,20 @@ export default function CreateReport() {
           </div>
           <div className="space-y-2">
             <Label>{t("complaintTypeLabel")}</Label>
-            <Input
-              {...register("complaintType", { required: true })}
-              placeholder="e.g. Broken Road"
-              data-testid="input-complaint-type"
-            />
+            <input type="hidden" {...register("complaintType", { required: true })} />
+            <Select
+              value={watch("complaintType")}
+              onValueChange={(value) => setValue("complaintType", value, { shouldValidate: true })}
+            >
+              <SelectTrigger data-testid="input-complaint-type">
+                <SelectValue placeholder="Select report type" />
+              </SelectTrigger>
+              <SelectContent>
+                {COMPLAINT_TYPES.map((type) => (
+                  <SelectItem key={type} value={type}>{type}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </div>
 
@@ -260,6 +288,10 @@ export default function CreateReport() {
                 </button>
               )}
             </div>
+          )}
+
+          {imageError && (
+            <p className="text-xs font-medium text-destructive" data-testid="text-image-error">{imageError}</p>
           )}
 
           {/* Empty state upload area */}

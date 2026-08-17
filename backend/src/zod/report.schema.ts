@@ -2,13 +2,30 @@ import { z } from "zod";
 import { ComplaintTypeEnum, ReportStatusEnum } from "@shared/schema";
 import { uuidSchema } from "./common.schema";
 
+const MAX_IMAGE_BASE64_CHARS = Math.ceil((5 * 1024 * 1024 * 4) / 3);
+
+const reportImageSchema = z.object({
+  data: z.string().trim().min(1, "image data is required").max(MAX_IMAGE_BASE64_CHARS, "Each image must be 5 MB or smaller"),
+  mimeType: z.enum(["image/jpeg", "image/png", "image/webp"]),
+});
+
+const reportImagesSchema = z.preprocess((value) => {
+  if (typeof value !== "string") return value;
+  if (!value.trim()) return undefined;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return value;
+  }
+}, z.array(reportImageSchema).max(5, "A report can include at most 5 images").optional());
+
 export const createReportBodySchema = z.object({
   area: z.string().trim().min(1, "area is required"),
   complaintType: z.enum(ComplaintTypeEnum.enumValues),
   description: z.string().trim().min(1, "description is required"),
   estimatedImpact: z.string().trim().min(1, "estimatedImpact is required"),
   fundMisuseEstimate: z.string().nullable().optional(),
-  images: z.string().optional(),
+  images: reportImagesSchema,
 }).passthrough();
 export const generateAiBodySchema = z.object({ prompt: z.string().trim().min(1, "prompt is required") });
 const displayReportStatusSchema = z.enum([
