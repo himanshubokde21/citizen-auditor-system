@@ -11,7 +11,7 @@ import { toDbReportStatus, toDisplayReport, toDisplayReports } from "../report-s
 import { ApiError } from "../../utils/ApiError.util";
 
 const REPORT_SENT_STATUS = "report Send";
-const BUDGET_ALLOCATED_STATUS = "Budget Allocated";
+export const BUDGET_ALLOCATED_STATUS = "Budget Allocated";
 const CONTRACTOR_SELECTED_STATUS = "Contractor Selected";
 const FEEDBACK_STATUS = "feedback";
 
@@ -207,14 +207,17 @@ export async function assignContractor(id: string | number, data: AssignContract
 }
 
 export async function allocateBudget(reportId: string | number, data: AllocateBudgetData): Promise<Report> {
+  if (!Number.isFinite(data.finalBudget) || !Number.isInteger(data.finalBudget) || data.finalBudget <= 0) {
+    throw new ApiError(400, "budget must be a positive whole number");
+  }
+  const skills = Array.isArray(data.requiredSkills) ? data.requiredSkills.join(",") : data.requiredSkills;
   const [updated] = await db.update(reports).set({
     budget: data.finalBudget,
     duration: data.duration,
-    requiredSkills: Array.isArray(data.requiredSkills) 
-      ? data.requiredSkills.join(",") 
-      : data.requiredSkills,
+    ...(skills ? { requiredSkills: skills } : {}),
     status: BUDGET_ALLOCATED_STATUS,
   }).where(eq(reports.id, String(reportId))).returning();
+  if (!updated) throw new ApiError(404, "Report not found");
   await invalidateAll();
   return toDisplayReport(updated);
 }

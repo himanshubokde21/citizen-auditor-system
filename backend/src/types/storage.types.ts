@@ -15,11 +15,11 @@ export type AllocateBudgetData = {
   finalBudget: number;
   estimatedCost?: number;
   materialCost?: number;
-  laborCost?: number;
+  labourCost?: number;
   inflationPercentage?: number;
   inflationStatus?: string;
   duration: string;
-  requiredSkills?: string;
+  requiredSkills?: string | string[];
 };
 
 export type SubmitBidData = {

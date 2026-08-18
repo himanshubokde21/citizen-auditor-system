@@ -16,7 +16,7 @@ export const AsyncHandler = (reqHandler: Function) => {
         } catch (err) {
             // Handle ApiError objects by converting them to proper HTTP responses
             if (err instanceof ApiError) {
-                return rep.status(err.statusCode).json({ message: err.message });
+                return rep.status(err.status).json({ message: err.message });
             }
             next(err)
         }
