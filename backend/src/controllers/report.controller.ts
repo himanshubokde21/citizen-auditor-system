@@ -145,8 +145,17 @@ export const updateProgress = AsyncHandler(async (req: Request, res: Response) =
   if (req.users?.role !== "contractor") throw new ApiError(403, "Contractor access required");
 
   const input = req.body;
-  const contractorId = req.users?.id as string;
-  const report = await storage.updateProgress(req.params.id, contractorId, input.progressNote);
+  const userId = req.users?.id as string;
+  
+  // Get the contractor ID from the user ID (users.id -> contractors.userId -> contractors.id)
+  const profile = await storage.getUserById(userId);
+  if (!profile || profile.role !== "contractor") throw new ApiError(403, "Contractor profile not found");
+  
+  // Find the contractor record for this user
+  const contractorId = await storage.getContractorIdByUserId(userId);
+  if (!contractorId) throw new ApiError(403, "Contractor record not found");
+  
+  const report = await storage.updateProgress(req.params.id, contractorId, input.progressNote, input.status);
   res
   .status(200)
   .json(

@@ -68,7 +68,7 @@ export default function CreateReport() {
   const onAiAssist = () => {
     if (!aiPrompt.trim()) return;
     generateAi({ chatContext: aiPrompt }, {
-      onSuccess: (data) => {
+      onSuccess: (data: any) => {
         setValue("area", data.area);
         setValue("complaintType", data.complaintType);
         setValue("description", data.description);

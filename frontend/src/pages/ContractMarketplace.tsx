@@ -90,7 +90,7 @@ function BidDialog({
                 <p className="text-xs text-foreground/70 mt-3 italic">"{existingBid.notes}"</p>
               )}
               <p className="text-[10px] text-muted-foreground/50 font-mono mt-3">
-                Submitted {format(new Date(existingBid.timestamp), "MMM d, HH:mm")}
+                Submitted {format(new Date(existingBid.submittedAt), "MMM d, HH:mm")}
               </p>
             </div>
           </div>
@@ -182,7 +182,7 @@ export default function ContractMarketplace() {
 
   // Build a lookup of reportId → my bid
   const myBidsByReportId = useMemo(() => {
-    const map: Record<number, any> = {};
+    const map: Record<string, any> = {};
     if (myBids) {
       for (const b of myBids as any[]) {
         map[b.reportId] = b;

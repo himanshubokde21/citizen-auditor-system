@@ -1,6 +1,6 @@
 import { db } from "../../db/database";
 import { eq } from "drizzle-orm";
-import { users, type User } from "@shared/models/auth";
+import { users, contractors, type User } from "@shared/models/auth";
 import type { Report, InsertReport, AssignContractorRequest, SubmitFeedbackRequest } from "@shared/models/reports";
 import type { Bid, BidWithContractor } from "@shared/models/bids";
 import type { InsertTransparencyProject, TransparencyProjectRow, ContractorStats, AdminStats } from "@shared/models/transparency-projects";
@@ -14,6 +14,7 @@ import * as flagsStorage from "./flags.storage";
 
 export interface IStorage {
   getUserById(userId: string): Promise<User | undefined>;
+  getContractorIdByUserId(userId: string): Promise<string | undefined>;
   getAllReports(): Promise<Report[]>;
   getReportsByUser(userId: string): Promise<Report[]>;
   getAvailableContracts(): Promise<Report[]>;
@@ -25,7 +26,7 @@ export interface IStorage {
   allocateBudget(reportId: string | number, data: AllocateBudgetData): Promise<Report>;
   submitFeedback(id: string | number, data: SubmitFeedbackRequest): Promise<Report>;
   updateReportTranslation(id: string | number, data: UpdateTranslationData): Promise<Report>;
-  updateProgress(reportId: string | number, contractorId: string, progressNote: string): Promise<Report>;
+  updateProgress(reportId: string | number, contractorId: string, progressNote: string, status?: string): Promise<Report>;
   submitBid(data: SubmitBidData): Promise<Bid>;
   getBidsForReport(reportId: string | number): Promise<BidWithContractor[]>;
   getMyBids(contractorId: string): Promise<(Bid & { report: Report })[]>;
@@ -48,6 +49,11 @@ class DatabaseStorage implements IStorage {
   async getUserById(userId: string): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
     return user;
+  }
+
+  async getContractorIdByUserId(userId: string): Promise<string | undefined> {
+    const [contractor] = await db.select().from(contractors).where(eq(contractors.userId, userId)).limit(1);
+    return contractor?.id;
   }
 
   getAllReports = reportsStorage.getAllReports;

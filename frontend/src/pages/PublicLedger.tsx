@@ -13,9 +13,10 @@ const statusColors: Record<string, string> = {
   "Admin Verified": "bg-purple-100 text-purple-800 dark:bg-purple-500/15 dark:text-purple-300",
   "Budget Allocated": "bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300",
   "Contractor Selected": "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",
-  "Work Started": "bg-teal-100 text-teal-800 dark:bg-teal-500/15 dark:text-teal-300",
-  "Work Completed": "bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-500/15 dark:text-fuchsia-300",
-  "Feedback Submitted": "bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300",
+  "work started": "bg-teal-100 text-teal-800 dark:bg-teal-500/15 dark:text-teal-300",
+  "work done": "bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-500/15 dark:text-fuchsia-300",
+  "feedback": "bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300",
+  "done": "bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300",
   "Under Investigation": "bg-orange-100 text-orange-800 dark:bg-orange-500/15 dark:text-orange-300",
   "Cancelled": "bg-red-100 text-red-900 dark:bg-red-500/20 dark:text-red-300",
 };
@@ -35,7 +36,7 @@ type LedgerEvent = {
 
 function computePublicTrustScore(reports: Report[], flagCounts: Record<string, number>) {
   if (reports.length === 0) return 100;
-  const completed = reports.filter((r) => r.status === "Work Completed" || r.status === "Feedback Submitted").length;
+  const completed = reports.filter((r) => r.status === "work done" || r.status === "feedback" || r.status === "done").length;
   const resolutionRate = (completed / reports.length) * 40;
   const totalFlagged = Object.keys(flagCounts).length;
   const lowFlagRate = (1 - Math.min(totalFlagged / reports.length, 1)) * 30;
@@ -312,7 +313,7 @@ function buildLedgerEvents(reports: Report[]): LedgerEvent[] {
     });
 
     // Budget allocated
-    if (report.budget && (report.status === "Budget Allocated" || report.status === "Contractor Selected" || report.status === "Work Started" || report.status === "Work Completed" || report.status === "Feedback Submitted")) {
+    if (report.budget && (report.status === "Budget Allocated" || report.status === "Contractor Selected" || report.status === "work started" || report.status === "work done" || report.status === "feedback" || report.status === "done")) {
       events.push({
         id: `report-${report.id}-budget`,
         type: "budget_allocated",
@@ -326,7 +327,7 @@ function buildLedgerEvents(reports: Report[]): LedgerEvent[] {
     }
 
     // Contractor selected
-    if (report.contractorId && (report.status === "Contractor Selected" || report.status === "Work Started" || report.status === "Work Completed" || report.status === "Feedback Submitted")) {
+    if (report.contractorId && (report.status === "Contractor Selected" || report.status === "work started" || report.status === "work done" || report.status === "feedback" || report.status === "done")) {
       events.push({
         id: `report-${report.id}-assigned`,
         type: "contractor_assigned",

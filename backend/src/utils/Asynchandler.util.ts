@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
+import { ApiError } from "./ApiError.util";
 
 export const AsyncHandler = (reqHandler: Function) => {
 
@@ -13,7 +14,10 @@ export const AsyncHandler = (reqHandler: Function) => {
             await reqHandler(req, rep)
 
         } catch (err) {
-
+            // Handle ApiError objects by converting them to proper HTTP responses
+            if (err instanceof ApiError) {
+                return rep.status(err.statusCode).json({ message: err.message });
+            }
             next(err)
         }
     }

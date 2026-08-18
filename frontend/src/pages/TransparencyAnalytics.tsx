@@ -20,9 +20,10 @@ import type { TransparencyProjectRow, ContractorStats, AdminStats } from "@share
 
 const POLL_MS = 30_000;
 
-function formatCurrency(n: number | null | undefined) {
+function formatCurrency(n: number | string | null | undefined) {
   if (n == null) return "—";
-  return `₹${n.toLocaleString("en-IN")}`;
+  const numValue = typeof n === 'string' ? parseFloat(n) : n;
+  return `₹${numValue.toLocaleString("en-IN")}`;
 }
 function formatPct(n: number | null | undefined) {
   if (n == null) return "—";
@@ -582,7 +583,7 @@ export default function TransparencyAnalytics() {
                   </tr>
                 ) : (
                   filtered.map(p => {
-                    const isLive = p.id >= 10000;
+                    const isLive = Number(p.id) >= 10000;
                     const hasAiData = p.aiEstimatedCost != null;
 
                     // For inflation: prefer the stored value (computed from AI estimate),
@@ -674,7 +675,7 @@ export default function TransparencyAnalytics() {
 
                         {/* Contractor Bid / Final Cost */}
                         <td className="px-4 py-3 whitespace-nowrap" data-testid={`final-cost-${p.id}`}>
-                          {formatCurrency(p.finalCost)}
+                          {formatCurrency(Number(p.finalCost))}
                         </td>
 
                         {/* Inflation % */}

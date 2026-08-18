@@ -40,7 +40,7 @@ const STATUS_STEPS = [
 
 const ProgressTracker = ({ currentStatus }: { currentStatus: string }) => {
   const currentIndex = STATUS_STEPS.indexOf(currentStatus);
-  const effectiveIndex = currentIndex === -1 && currentStatus === "Feedback Submitted"
+  const effectiveIndex = currentIndex === -1 && (currentStatus === "Feedback Submitted" || currentStatus === "Work Completed")
     ? STATUS_STEPS.length - 1 : currentIndex;
 
   return (
@@ -261,7 +261,11 @@ export function ReportCard({
   };
 
   const handleStatusChange = (newStatus: string) => {
-    updateStatus({ id: report.id, status: newStatus });
+    if (userRole === "contractor") {
+      updateProgress({ reportId: report.id, status: newStatus });
+    } else {
+      updateStatus({ id: report.id, status: newStatus });
+    }
   };
 
   return (
@@ -625,12 +629,12 @@ export function ReportCard({
         {/* ─── Admin actions ───────────────────────────────────── */}
 
         {userRole === "admin" && report.status === "Report Sent" && (
-          <Button size="sm" className="w-full font-bold" onClick={() => handleStatusChange("Received")} disabled={isUpdating}>
+          <Button size="sm" className="w-full font-bold" onClick={() => handleStatusChange("report Received")} disabled={isUpdating}>
             Acknowledge Receipt
           </Button>
         )}
         {userRole === "admin" && report.status === "Received" && (
-          <Button size="sm" className="w-full font-bold" onClick={() => handleStatusChange("Admin Verified")} disabled={isUpdating}>
+          <Button size="sm" className="w-full font-bold" onClick={() => handleStatusChange("report varified")} disabled={isUpdating}>
             Verify Authenticity
           </Button>
         )}
@@ -669,7 +673,7 @@ export function ReportCard({
 
         {/* ─── Contractor actions ──────────────────────────────── */}
         {userRole === "contractor" && report.status === "Contractor Selected" && (
-          <Button size="sm" className="w-full font-bold" onClick={() => handleStatusChange("Work Started")} disabled={isUpdating}>
+          <Button size="sm" className="w-full font-bold" onClick={() => handleStatusChange("work started")} disabled={isUpdating || isUpdatingProgress}>
             Start Work
           </Button>
         )}
@@ -685,7 +689,7 @@ export function ReportCard({
               <ClipboardList className="w-3.5 h-3.5 mr-1.5" />
               {report.progressNote ? "Update Progress" : "Log Progress"}
             </Button>
-            <Button size="sm" className="w-full font-bold" onClick={() => handleStatusChange("Work Completed")} disabled={isUpdating}>
+            <Button size="sm" className="w-full font-bold" onClick={() => handleStatusChange("work done")} disabled={isUpdating || isUpdatingProgress}>
               <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />
               Mark as Complete
             </Button>
@@ -741,7 +745,7 @@ export function ReportCard({
           </div>
         )}
 
-        {userRole === "citizen" && report.status !== "Work Completed" && report.status !== "Feedback Submitted" && report.status !== "Cancelled" && report.status !== "Under Investigation" && (
+        {userRole === "citizen" && report.status !== "work done" && report.status !== "feedback" && report.status !== "done" && report.status !== "Cancelled" && report.status !== "Under Investigation" && (
           <div className="flex items-center justify-center gap-2 text-[10px] text-muted-foreground/60 font-mono w-full text-center mt-1">
             <ShieldCheck className="w-3 h-3" />
             IMMUTABLE_LEDGER_SYNC_ACTIVE
@@ -750,7 +754,7 @@ export function ReportCard({
 
         {/* Whistleblow button — citizens only, available once admin has acted, not on closed statuses */}
         {userRole === "citizen" &&
-          !["Report Sent", "Received", "Cancelled", "Under Investigation"].includes(report.status) && (
+          !["report Send", "report Received", "work done", "feedback", "done"].includes(report.status) && (
           hasFlagged ? (
             <div className="flex items-center justify-center gap-1.5 text-[11px] text-orange-600 font-semibold bg-orange-50 border border-orange-200 rounded-lg px-3 py-2 w-full">
               <Flag className="w-3.5 h-3.5" />

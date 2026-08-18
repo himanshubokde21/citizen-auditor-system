@@ -38,6 +38,6 @@
         "shared/constants/*"
       ]
     },
-    "ignoreDeprecations": "6.0"
+
   }
 }

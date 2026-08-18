@@ -56,6 +56,7 @@ export function useAvailableContracts({ enabled = true }: { enabled?: boolean } 
       return apiJson<Report[]>(api.reports.listAvailableContracts.path, undefined, ["Contracts"]);
     },
     enabled,
+    retry: false,
   });
 }
 
@@ -63,7 +64,7 @@ export function useReport(id: string | null | undefined) {
   return useQuery<Report | null>({
     queryKey: [api.reports.get.path, id],
     queryFn: async () => {
-      const url = buildUrl(api.reports.get.path, { id });
+      const url = buildUrl(api.reports.get.path, { id: id || "" });
       const res = await fetch(url, { credentials: "include" });
       if (res.status === 404) return null;
       if (!res.ok) throw new Error("Failed to fetch report");
@@ -128,6 +129,7 @@ export function useMyBids({ enabled = true }: { enabled?: boolean } = {}) {
       return unwrapApiResponse(await res.json(), ["ContractorBids"]);
     },
     enabled,
+    retry: false,
   });
 }
 
@@ -267,7 +269,7 @@ export function useSubmitBid() {
         const err = await res.json();
         throw new Error(err.message || "Failed to submit bid");
       }
-      return res.json();
+      return unwrapApiResponse(await res.json(), ["Bid"]);
     },
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: [api.reports.listAvailableContracts.path] });
@@ -292,7 +294,7 @@ export function useAcceptBid() {
         const err = await res.json();
         throw new Error(err.message || "Failed to accept bid");
       }
-      return res.json();
+      return unwrapApiResponse(await res.json(), ["Reports"]);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [api.reports.list.path] });
@@ -446,13 +448,17 @@ export function useUpdateProgress() {
   const { toast } = useToast();
 
   return useMutation({
-    mutationFn: async ({ reportId, progressNote }: { reportId: string; progressNote: string }) => {
-      const res = await apiRequest("PATCH", `/api/reports/${reportId}/progress`, { progressNote });
+    mutationFn: async ({ reportId, progressNote, status }: { reportId: string; progressNote?: string; status?: string }) => {
+      const body: any = {};
+      if (progressNote !== undefined) body.progressNote = progressNote;
+      if (status !== undefined) body.status = status;
+      
+      const res = await apiRequest("PATCH", `/api/reports/${reportId}/progress`, body);
       if (!res.ok) {
         const err = await res.json();
         throw new Error(err.message || "Failed to update progress");
       }
-      return res.json();
+      return unwrapApiResponse(await res.json(), ["Report"]);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [api.reports.list.path] });

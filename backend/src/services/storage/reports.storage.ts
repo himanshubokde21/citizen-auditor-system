@@ -8,6 +8,7 @@ import { cache, TTL } from "../../cache/redis";
 import type { Report, InsertReport, AssignContractorRequest, SubmitFeedbackRequest, ReportAssets, InsertReportAssets } from "../../db/schemas/report.schema";
 import type { AllocateBudgetData, UpdateTranslationData } from "../../types/storage.types";
 import { toDbReportStatus, toDisplayReport, toDisplayReports } from "../report-status.service";
+import { ApiError } from "../../utils/ApiError.util";
 
 const REPORT_SENT_STATUS = "report Send";
 const BUDGET_ALLOCATED_STATUS = "Budget Allocated";
@@ -240,10 +241,23 @@ export async function updateReportTranslation(id: string | number, data: UpdateT
   return toDisplayReport(updated);
 }
 
-export async function updateProgress(reportId: string | number, contractorId: string, progressNote: string): Promise<Report> {
+export async function updateProgress(reportId: string | number, contractorId: string, progressNote: string, status?: string): Promise<Report> {
   const [report] = await db.select().from(reports).where(eq(reports.id, String(reportId)));
-  if (!report || report.contractorId !== contractorId) throw new Error("Unauthorized or report not found");
-  const [updated] = await db.update(reports).set({ status: progressNote === "done" ? "work done" : "work started" }).where(eq(reports.id, String(reportId))).returning();
+  if (!report) throw new ApiError(404, "Report not found");
+  
+  // Only enforce contractor ownership if the report has a contractor assigned
+  if (report.contractorId && report.contractorId !== contractorId) {
+    throw new ApiError(403, "This contract is assigned to another contractor");
+  }
+  
+  const updateData: Partial<typeof reports.$inferInsert> = { progressNote };
+  if (status) {
+    updateData.status = status;
+  } else {
+    updateData.status = progressNote === "done" ? "work done" : "work started";
+  }
+  
+  const [updated] = await db.update(reports).set(updateData).where(eq(reports.id, String(reportId))).returning();
   await invalidateAll();
   return toDisplayReport(updated);
 }

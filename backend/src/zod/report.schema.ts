@@ -52,5 +52,8 @@ export const submitFeedbackBodySchema = z.object({
   content: z.string().trim().min(1, "content is required"),
   adminRating: z.coerce.number().int().min(1).max(5),
 });
-export const updateProgressBodySchema = z.object({ progressNote: z.string().trim().min(1) });
+export const updateProgressBodySchema = z.object({ 
+  progressNote: z.string().trim().min(1).optional(),
+  status: z.string().optional()
+});
 export const translateFreeTextBodySchema = z.object({ text: z.string().trim().min(1, "text is required") });

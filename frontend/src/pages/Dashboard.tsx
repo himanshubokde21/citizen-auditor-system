@@ -55,7 +55,7 @@ function ContractorBidsSection() {
                  bid.status === "accepted" ? "Bid Accepted!" : "Not Selected"}
               </Badge>
               <span className="text-[10px] font-mono text-muted-foreground">
-                {format(new Date(bid.timestamp), "MMM d, HH:mm")}
+                {format(new Date(bid.submittedAt), "MMM d, HH:mm")}
               </span>
             </div>
 
@@ -134,9 +134,9 @@ export default function Dashboard() {
       return matchCategory && matchSeverity && matchStatus && matchBudget;
     });
     if (filters.dateSort === 'recent') {
-      filtered.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+      filtered.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
     } else {
-      filtered.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+      filtered.sort((a, b) => new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime());
     }
     return filtered;
   }, [baseReports, filters]);

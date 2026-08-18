@@ -7,7 +7,7 @@ export function useCurrentUser() {
   return useQuery<User | null, Error, { user: User; profile: User } | null>({
     queryKey: AUTH_USER_QUERY_KEY,
     queryFn: fetchAuthUser,
-    enabled: false,
+    enabled: true,
     retry: false,
     staleTime: Infinity,
     select: (user) => user ? { user, profile: user } : null,
