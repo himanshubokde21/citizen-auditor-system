@@ -23,3 +23,7 @@ export const stepComponentsBodySchema = z.object({
 export const stepPricingAndSaveBodySchema = z.object({
   claimedCost: z.coerce.number().optional(),
 }).passthrough();
+
+export const getCostEstimationParamSchema = z.object({
+  reportId: z.string().uuid(),
+});

@@ -210,6 +210,9 @@ export async function allocateBudget(reportId: string | number, data: AllocateBu
   const [updated] = await db.update(reports).set({
     budget: data.finalBudget,
     duration: data.duration,
+    requiredSkills: Array.isArray(data.requiredSkills) 
+      ? data.requiredSkills.join(",") 
+      : data.requiredSkills,
     status: BUDGET_ALLOCATED_STATUS,
   }).where(eq(reports.id, String(reportId))).returning();
   await invalidateAll();

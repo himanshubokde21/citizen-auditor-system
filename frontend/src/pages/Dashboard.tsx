@@ -96,18 +96,19 @@ export default function Dashboard() {
   const isContractor = role === "contractor";
   const isCitizen = role === "citizen";
 
-  const { data: allReports, isLoading: isAllLoading } = useReports({ enabled: isAdmin });
-  const { data: myReports, isLoading: isMyLoading } = useMyReports({ enabled: isCitizen || isContractor });
-  const { data: flagCounts } = useFlagCounts({ enabled: isAdmin });
-  const { data: adminFlags } = useAdminFlags({ enabled: isAdmin });
-  const pendingFlagCount = (adminFlags ?? []).filter((r: any) => r.flag.status === "pending").length;
-
   const [selectedReport, setSelectedReport] = useState<Report | null>(null);
   const [showFilters, setShowFilters] = useState(false);
+  const [activeTab, setActiveTab] = useState("reports");
   const [filters, setFilters] = useState({
     category: 'all', severity: 'all', status: 'all', dateSort: 'recent',
     budgetMin: 0, budgetMax: 1000000
   });
+
+  const { data: allReports, isLoading: isAllLoading } = useReports({ enabled: isAdmin });
+  const { data: myReports, isLoading: isMyLoading } = useMyReports({ enabled: isCitizen || isContractor });
+  const { data: flagCounts } = useFlagCounts({ enabled: isAdmin && activeTab === "flags" });
+  const { data: adminFlags } = useAdminFlags({ enabled: isAdmin && activeTab === "flags" });
+  const pendingFlagCount = activeTab === "flags" && (adminFlags ?? []).filter((r: any) => r.flag.status === "pending").length;
 
   const isLoading = isAdmin ? isAllLoading : isMyLoading;
 
@@ -205,7 +206,7 @@ export default function Dashboard() {
       {role === "contractor" && <ContractorBidsSection />}
 
       {role === "admin" ? (
-        <Tabs defaultValue="reports">
+        <Tabs value={activeTab} onValueChange={setActiveTab} defaultValue="reports">
           <TabsList className="mb-4">
             <TabsTrigger value="reports" data-testid="tab-reports">
               {t("reports")}

@@ -5,15 +5,20 @@ import { Label } from "@/components/ui/label";
 import { Report } from "@shared/schema";
 import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiJson } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, AlertTriangle, CheckCircle2 } from "lucide-react";
-import { CostEstimationPanel } from "./CostEstimationPanel";
+import { Loader2, AlertTriangle, CheckCircle2, IndianRupee, Clock, BadgeCheck } from "lucide-react";
 
-type PricingResult = {
-  material_cost: number; labor_cost: number; equipment_cost: number;
-  transport_cost: number; overhead_cost: number; total: number;
+type CostEstimation = {
+  material_cost: number;
+  labour_cost: number;
+  equipment_cost: number;
+  transport_cost: number;
+  miscellaneous_cost: number;
+  estimated_cost: number;
+  confidence: number;
+  model_version: string;
 };
 
 function fmt(n: number) { return "₹" + n.toLocaleString("en-IN"); }
@@ -43,7 +48,21 @@ export function AssignContractorDialog({
 }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const [pipelineResult, setPipelineResult] = useState<PricingResult | null>(null);
+
+  // Fetch existing cost estimation
+  const { data: costEstimation, isLoading: isLoadingEstimation, error: estimationError } = useQuery<CostEstimation>({
+    queryKey: ["/api/cost-estimation", report?.id],
+    queryFn: async () => {
+      if (!report?.id) return null;
+      const res = await fetch(`/api/cost-estimation/${report.id}`);
+      if (!res.ok) {
+        if (res.status === 404) return null;
+        throw new Error("Failed to fetch cost estimation");
+      }
+      return res.json();
+    },
+    enabled: !!report?.id && open,
+  });
 
   const { register, handleSubmit, reset, watch, setValue } = useForm<{
     finalBudget: string;
@@ -53,30 +72,30 @@ export function AssignContractorDialog({
 
   const finalBudgetVal = Number(watch("finalBudget") || 0);
 
-  const inflationPct = pipelineResult && finalBudgetVal > 0
-    ? ((finalBudgetVal - pipelineResult.total) / pipelineResult.total) * 100
+  // Pre-fill budget when cost estimation loads
+  useEffect(() => {
+    if (costEstimation && costEstimation.estimated_cost) {
+      setValue("finalBudget", String(costEstimation.estimated_cost));
+    }
+  }, [costEstimation, setValue]);
+
+  const inflationPct = costEstimation && finalBudgetVal > 0
+    ? ((finalBudgetVal - costEstimation.estimated_cost) / costEstimation.estimated_cost) * 100
     : null;
 
-  // When pipeline completes, pre-fill the budget field
-  function handleEstimateReady(pricing: PricingResult) {
-    setPipelineResult(pricing);
-    setValue("finalBudget", String(pricing.total));
-  }
-
   const { mutate: allocate, isPending } = useMutation({
-    mutationFn: async (data: { finalBudget: number; duration: string; requiredSkills: string }) => {
+    mutationFn: async (data: { finalBudget: number; duration: string; requiredSkills: string[] }) => {
       return apiJson(`/api/admin/allocate-budget/${report!.id}`, { method: "POST", body: JSON.stringify({
         budget: data.finalBudget,
         finalBudget: data.finalBudget,
-        estimatedCost: pipelineResult!.total,
-        materialCost: pipelineResult!.material_cost,
-        labourCost: pipelineResult!.labor_cost,
-        laborCost: pipelineResult!.labor_cost,
-        equipmentCost: pipelineResult!.equipment_cost,
-        transportCost: pipelineResult!.transport_cost,
-        miscellaneousCost: pipelineResult!.miscellaneous_cost,
+        estimatedCost: costEstimation!.estimated_cost,
+        materialCost: costEstimation!.material_cost,
+        labourCost: costEstimation!.labour_cost,
+        equipmentCost: costEstimation!.equipment_cost,
+        transportCost: costEstimation!.transport_cost,
+        miscellaneousCost: costEstimation!.miscellaneous_cost,
         duration: data.duration,
-        requiredSkills: [],
+        requiredSkills: data.requiredSkills,
       }) }, ["Reports"]);
     },
     onSuccess: (res) => {
@@ -84,7 +103,7 @@ export function AssignContractorDialog({
       queryClient.invalidateQueries({ queryKey: ["/api/reports/all"] });
       const status = res?.inflationStatus;
       toast({
-        title: "Budget Allocated",
+        title: "Contract Published",
         description: status === "Under Investigation"
           ? `⚠️ Budget flagged: inflation ${res?.inflationPercentage?.toFixed(1)}% exceeds threshold`
           : "Contract published to marketplace successfully.",
@@ -92,21 +111,32 @@ export function AssignContractorDialog({
       reset();
       onOpenChange(false);
     },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to allocate budget.", variant: "destructive" });
+    onError: (err) => {
+      const errorMessage = err?.message || "Failed to publish contract.";
+      toast({ title: "Error", description: errorMessage, variant: "destructive" });
     },
   });
 
   useEffect(() => {
-    if (!open) { reset(); setPipelineResult(null); }
+    if (!open) { reset(); }
   }, [open, reset]);
 
   const onSubmit = (data: { finalBudget: string; duration: string; requiredSkills: string }) => {
-    if (!pipelineResult) return;
-    allocate({ finalBudget: Number(data.finalBudget), duration: data.duration, requiredSkills: data.requiredSkills });
+    if (!costEstimation) {
+      toast({ title: "Error", description: "Cost estimation is required to publish contract.", variant: "destructive" });
+      return;
+    }
+    if (!data.duration || data.duration.trim() === "") {
+      toast({ title: "Error", description: "Duration is required.", variant: "destructive" });
+      return;
+    }
+    const skillsArray = data.requiredSkills ? data.requiredSkills.split(",").map(s => s.trim()).filter(Boolean) : [];
+    allocate({ finalBudget: Number(data.finalBudget), duration: data.duration, requiredSkills: skillsArray });
   };
 
   if (!report) return null;
+
+  const isPublishDisabled = !costEstimation || isLoadingEstimation;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -114,74 +144,129 @@ export function AssignContractorDialog({
         <DialogHeader>
           <DialogTitle className="font-serif text-2xl">Publish Contract</DialogTitle>
           <p className="text-sm text-muted-foreground">
-            Run the AI pipeline to estimate repair costs, then set the final budget to publish.
+            Review the system-estimated cost and set the final budget to publish to the marketplace.
           </p>
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-5 py-2">
 
-          {/* ── AI Cost Pipeline (replaces old estimate panel) ── */}
-          <CostEstimationPanel
-            report={report}
-            claimedCost={finalBudgetVal > 0 ? finalBudgetVal : undefined}
-            onEstimateReady={handleEstimateReady}
-          />
-
-          {/* ── Budget Input (shown after pipeline runs) ── */}
-          {pipelineResult && (
-            <>
+          {/* ── System Estimated Cost ── */}
+          <div className="space-y-3">
+            <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+              <IndianRupee className="w-3.5 h-3.5" />
+              System Estimated Cost
+            </Label>
+            
+            {isLoadingEstimation ? (
+              <div className="flex items-center gap-2 px-4 py-3 rounded-lg bg-muted/30 border">
+                <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
+                <span className="text-sm text-muted-foreground">Loading cost estimation...</span>
+              </div>
+            ) : estimationError ? (
+              <div className="flex items-center gap-2 px-4 py-3 rounded-lg bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30">
+                <AlertTriangle className="w-4 h-4 text-red-600 dark:text-red-400" />
+                <span className="text-sm text-red-700 dark:text-red-400">Cost estimation unavailable</span>
+              </div>
+            ) : !costEstimation ? (
+              <div className="flex items-center gap-2 px-4 py-3 rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30">
+                <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                <span className="text-sm text-amber-700 dark:text-amber-400">Cost estimation not found. Please verify the report first.</span>
+              </div>
+            ) : (
               <div className="space-y-2">
-                <Label htmlFor="finalBudget" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                  Final Budget Allocation (₹)
-                </Label>
-                <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-mono">₹</span>
-                  <Input
-                    id="finalBudget"
-                    type="number"
-                    className="pl-7 font-mono"
-                    data-testid="input-final-budget"
-                    {...register("finalBudget", { required: true, min: 1 })}
-                    placeholder={String(pipelineResult.total)}
-                  />
+                <div className="flex items-center justify-between px-4 py-3 rounded-lg bg-violet-50 dark:bg-violet-500/10 border border-violet-200 dark:border-violet-500/30">
+                  <span className="text-sm font-bold text-violet-700 dark:text-violet-400">
+                    Total Estimate
+                  </span>
+                  <span className="font-mono font-bold text-lg text-violet-700 dark:text-violet-400">
+                    {fmt(costEstimation.estimated_cost)}
+                  </span>
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  AI estimate: <span className="font-mono font-semibold text-foreground">{fmt(pipelineResult.total)}</span>
-                  {" — "}adjust if needed before publishing.
+                <p className="text-xs text-muted-foreground px-1">
+                  Generated automatically after report verification using {costEstimation.model_version}
                 </p>
-
-                {inflationPct !== null && finalBudgetVal > 0 && (
-                  <div className="pt-1">
-                    <InflationBadge pct={inflationPct} />
-                  </div>
-                )}
+                
+                {/* Cost breakdown */}
+                <div className="grid grid-cols-2 gap-2 mt-2">
+                  {[
+                    { l: "Material",  v: costEstimation.material_cost },
+                    { l: "Labour",    v: costEstimation.labour_cost },
+                    { l: "Equipment", v: costEstimation.equipment_cost },
+                    { l: "Transport", v: costEstimation.transport_cost },
+                  ].map(({ l, v }) => (
+                    <div key={l} className="rounded-lg border bg-muted/30 p-2">
+                      <div className="text-xs text-muted-foreground">{l}</div>
+                      <div className="font-mono font-semibold text-sm">{fmt(v)}</div>
+                    </div>
+                  ))}
+                </div>
               </div>
+            )}
+          </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="duration" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                  Estimated Duration
-                </Label>
+          {/* ── Final Budget ── */}
+          {costEstimation && (
+            <div className="space-y-2">
+              <Label htmlFor="finalBudget" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                Final Budget (₹)
+              </Label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-mono">₹</span>
                 <Input
-                  id="duration"
-                  className="font-mono"
-                  data-testid="input-duration"
-                  {...register("duration", { required: true })}
-                  placeholder="e.g. 2 weeks"
+                  id="finalBudget"
+                  type="number"
+                  className="pl-7 font-mono"
+                  data-testid="input-final-budget"
+                  {...register("finalBudget", { required: true, min: 1 })}
+                  placeholder={String(costEstimation.estimated_cost)}
                 />
               </div>
+              <p className="text-xs text-muted-foreground">
+                Adjust the final budget if needed before publishing.
+              </p>
 
-              <div className="space-y-2">
-                <Label htmlFor="requiredSkills" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                  Required Skills (comma separated)
-                </Label>
-                <Input
-                  id="requiredSkills"
-                  data-testid="input-required-skills"
-                  {...register("requiredSkills", { required: true })}
-                  placeholder="Road repair, heavy machinery"
-                />
-              </div>
-            </>
+              {inflationPct !== null && finalBudgetVal > 0 && (
+                <div className="pt-1">
+                  <InflationBadge pct={inflationPct} />
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ── Duration ── */}
+          {costEstimation && (
+            <div className="space-y-2">
+              <Label htmlFor="duration" className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+                <Clock className="w-3.5 h-3.5" />
+                Estimated Duration
+              </Label>
+              <Input
+                id="duration"
+                className="font-mono"
+                data-testid="input-duration"
+                {...register("duration", { required: true })}
+                placeholder="e.g. 2 weeks"
+              />
+            </div>
+          )}
+
+          {/* ── Required Skills ── */}
+          {costEstimation && (
+            <div className="space-y-2">
+              <Label htmlFor="requiredSkills" className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+                <BadgeCheck className="w-3.5 h-3.5" />
+                Required Skills
+              </Label>
+              <Input
+                id="requiredSkills"
+                data-testid="input-required-skills"
+                {...register("requiredSkills", { required: true })}
+                placeholder="Road repair, heavy machinery (comma separated)"
+              />
+              <p className="text-xs text-muted-foreground">
+                Enter the skills required for this contract.
+              </p>
+            </div>
           )}
 
           <DialogFooter className="pt-4 border-t">
@@ -190,15 +275,13 @@ export function AssignContractorDialog({
             </Button>
             <Button
               type="submit"
-              disabled={isPending || !pipelineResult}
+              disabled={isPublishDisabled || isPending}
               className="px-8 font-bold"
               data-testid="button-publish"
-              title={!pipelineResult ? "Run the AI pipeline first" : undefined}
+              title={isPublishDisabled ? "Cost estimation is required" : undefined}
             >
               {isPending ? (
                 <><Loader2 className="w-4 h-4 animate-spin mr-2" />Publishing…</>
-              ) : !pipelineResult ? (
-                "Run Pipeline First"
               ) : (
                 "Publish to Marketplace"
               )}

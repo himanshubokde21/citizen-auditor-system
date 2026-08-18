@@ -3,7 +3,7 @@ import { storage } from "../services/storage.service";
 import { analyzeImages } from "../services/vision.service";
 import { extractComponents } from "../services/component-extraction.service";
 import { buildAuditInsight, calculatePricing } from "../services/pricing.service";
-import { saveCostEstimation } from "../services/storage/cost-estimations.storage";
+import { getLatestCostEstimation, saveCostEstimation } from "../services/storage/cost-estimations.storage";
 import { ApiError } from "../utils/ApiError.util";
 import { ApiResponse } from "../utils/ApiResponse.util";
 import { AsyncHandler } from "../utils/Asynchandler.util";
@@ -36,6 +36,26 @@ function getRequestImages(req: Request, report: { images?: string | null }): Ima
     ...((req.body?.additionalImages ?? []) as ImageInput[]),
   ];
 }
+
+export const getCostEstimation = AsyncHandler(async (req: Request, res: Response) => {
+  requireAdmin(req);
+
+  const estimation = await getLatestCostEstimation(req.params.reportId);
+  if (!estimation) {
+    return res.status(404).json({ message: "Cost estimation not found" });
+  }
+
+  return res.status(200).json({
+    material_cost: Number(estimation.materialCost),
+    labour_cost: Number(estimation.labourCost),
+    equipment_cost: Number(estimation.equipmentCost),
+    transport_cost: Number(estimation.transportCost),
+    miscellaneous_cost: Number(estimation.miscellaneousCost),
+    estimated_cost: Number(estimation.estimatedCost),
+    confidence: estimation.confidence,
+    model_version: estimation.modelVersion,
+  });
+});
 
 export const runVisionStep = AsyncHandler(async (req: Request, res: Response) => {
   requireAdmin(req);

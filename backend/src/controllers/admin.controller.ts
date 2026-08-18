@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { storage } from "../services/storage.service";
+import { getLatestCostEstimation } from "../services/storage/cost-estimations.storage";
 import { INFLATION_THRESHOLD_PCT, INFLATION_STATUS_FLAGGED, INFLATION_STATUS_NORMAL } from "../constants/inflation";
 import { ApiResponse } from "../utils/ApiResponse.util";
 import { ApiError } from "../utils/ApiError.util";
@@ -10,6 +11,11 @@ export const allocateBudget = AsyncHandler(async (req: Request, res: Response) =
 
     const { finalBudget, estimatedCost, materialCost, laborCost, duration, requiredSkills } = req.body;
 
+    // Validate that cost estimation exists
+    const costEstimation = await getLatestCostEstimation(reportId);
+    if (!costEstimation) {
+      throw new ApiError(400, "Cost estimation is required before publishing. Please verify the report first.");
+    }
 
     const inflationPercentage = ((finalBudget - estimatedCost) / estimatedCost) * 100;
     const inflationStatus = inflationPercentage > INFLATION_THRESHOLD_PCT ? INFLATION_STATUS_FLAGGED : INFLATION_STATUS_NORMAL;

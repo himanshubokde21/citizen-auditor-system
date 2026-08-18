@@ -9,5 +9,5 @@ export const allocateBudgetBodySchema = z.object({
   transportCost: z.coerce.number().optional(),
   miscellaneousCost: z.coerce.number().optional(),
   duration: z.string().trim().min(1, "duration is required"),
-  requiredSkills: z.array(z.string().uuid("Invalid skill UUID")).optional(),
+  requiredSkills: z.array(z.string().min(1, "skill name cannot be empty")).optional(),
 });
