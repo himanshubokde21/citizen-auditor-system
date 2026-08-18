@@ -56,8 +56,13 @@ export function generateAuthToken(): string {
 }
 
 export async function getAuthUser(userId: string): Promise<User | undefined> {
-  const [user] = await db.select().from(users).where(eq(users.id, userId));
-  return user;
+  try {
+    const [user] = await db.select().from(users).where(eq(users.id, userId));
+    return user;
+  } catch (err) {
+    log(`[auth] Failed to get auth user: ${err instanceof Error ? err.message : String(err)}`);
+    return undefined;
+  }
 }
 
 export async function createUserSession(sessionId: string, userId: string): Promise<boolean> {
@@ -105,7 +110,14 @@ export const  loginWithEmailPassword = AsyncHandler(async (req: Request, res: Re
   const parsed = authBodySchema.safeParse(req.body);
 
   if (!parsed.success) throw new ApiError(400, "Invalid fields");
-  const [user] = await db.select().from(users).where(eq(users.email, parsed.data.email));
+
+  let user;
+  try {
+    [user] = await db.select().from(users).where(eq(users.email, parsed.data.email));
+  } catch (err) {
+    log(`[auth] Database query failed: ${err instanceof Error ? err.message : String(err)}`);
+    throw new ApiError(503, "Database connection error. Please try again later.");
+  }
 
   console.log("2: user query successful");
 
@@ -155,7 +167,13 @@ export const getCurrentAuthUser = AsyncHandler(async (req: Request, res: Respons
 
 export const signOutUser = AsyncHandler(async (req: Request, res: Response): Promise<Response> => {
   const sessionId = getSessionToken(req);
-  if (sessionId) await cache.del(sessionId);
+  if (sessionId) {
+    try {
+      await cache.del(sessionId);
+    } catch (err) {
+      log(`[auth] Failed to delete session: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
   clearAuthCookie(res);
 
   return res
