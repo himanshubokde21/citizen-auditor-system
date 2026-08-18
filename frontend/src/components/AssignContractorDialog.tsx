@@ -87,7 +87,6 @@ export function AssignContractorDialog({
     mutationFn: async (data: { finalBudget: number; duration: string; requiredSkills: string[] }) => {
       return apiJson(`/api/admin/allocate-budget/${report!.id}`, { method: "POST", body: JSON.stringify({
         budget: data.finalBudget,
-        finalBudget: data.finalBudget,
         estimatedCost: costEstimation!.estimated_cost,
         materialCost: costEstimation!.material_cost,
         labourCost: costEstimation!.labour_cost,
@@ -112,7 +111,7 @@ export function AssignContractorDialog({
       onOpenChange(false);
     },
     onError: (err) => {
-      const errorMessage = err?.message || "Failed to publish contract.";
+      const errorMessage = err?.message?.replace(/^\d{3}:\s*/, "") || "Failed to publish contract.";
       toast({ title: "Error", description: errorMessage, variant: "destructive" });
     },
   });
@@ -130,13 +129,19 @@ export function AssignContractorDialog({
       toast({ title: "Error", description: "Duration is required.", variant: "destructive" });
       return;
     }
+    const finalBudget = Number(data.finalBudget);
+    if (!Number.isFinite(finalBudget) || finalBudget <= 0) {
+      toast({ title: "Error", description: "Final budget must be a positive number.", variant: "destructive" });
+      return;
+    }
     const skillsArray = data.requiredSkills ? data.requiredSkills.split(",").map(s => s.trim()).filter(Boolean) : [];
-    allocate({ finalBudget: Number(data.finalBudget), duration: data.duration, requiredSkills: skillsArray });
+    allocate({ finalBudget, duration: data.duration, requiredSkills: skillsArray });
   };
 
   if (!report) return null;
 
-  const isPublishDisabled = !costEstimation || isLoadingEstimation;
+  const isAlreadyPublished = report.status === "Budget Allocated" || !!report.contractorId;
+  const isPublishDisabled = !costEstimation || isLoadingEstimation || isAlreadyPublished;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -278,7 +283,7 @@ export function AssignContractorDialog({
               disabled={isPublishDisabled || isPending}
               className="px-8 font-bold"
               data-testid="button-publish"
-              title={isPublishDisabled ? "Cost estimation is required" : undefined}
+              title={isAlreadyPublished ? "This contract is already published" : isPublishDisabled ? "Cost estimation is required" : undefined}
             >
               {isPending ? (
                 <><Loader2 className="w-4 h-4 animate-spin mr-2" />Publishing…</>

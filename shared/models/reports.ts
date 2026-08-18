@@ -21,6 +21,7 @@ export const reports = pgTable("reports", {
   contractorId: uuid("contractor_id").references(() => contractors.id),
   budget: integer("budget"),
   duration: text("duration"),
+  requiredSkills: text("required_skills"),
 
   previousHash: text("previous_hash"),
   currentHash: text("current_hash"),
@@ -42,6 +43,7 @@ export const insertReportSchema = createInsertSchema(reports).omit({
   contractorId: true,
   budget: true,
   duration: true,
+  requiredSkills: true,
   descriptionTranslated: true,
   languageCode: true,
 });
@@ -56,7 +58,6 @@ export type Report = Omit<ReportRow, "status" | "complaintType"> & {
   aiSummary?: string | null;
   citizenRating?: number | null;
   images?: string | null;
-  requiredSkills?: string | null;
 };
 export type InsertReport = z.infer<typeof insertReportSchema>;
 

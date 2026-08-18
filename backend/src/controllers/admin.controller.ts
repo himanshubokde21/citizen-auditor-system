@@ -5,11 +5,20 @@ import { INFLATION_THRESHOLD_PCT, INFLATION_STATUS_FLAGGED, INFLATION_STATUS_NOR
 import { ApiResponse } from "../utils/ApiResponse.util";
 import { ApiError } from "../utils/ApiError.util";
 import { AsyncHandler } from "../utils/Asynchandler.util";
+import type { AllocateBudgetBody } from "../zod/admin.schema";
+import { BUDGET_ALLOCATED_STATUS } from "../services/storage/reports.storage";
+
 export const allocateBudget = AsyncHandler(async (req: Request, res: Response) => {
     if (req.users?.role !== "admin") throw new ApiError(403, "Admin Only");
-    const reportId = req.params.reportId;
+    const reportId = String(req.params.reportId);
 
-    const { finalBudget, estimatedCost, materialCost, laborCost, duration, requiredSkills } = req.body;
+    const { budget, estimatedCost, materialCost, labourCost, duration, requiredSkills } = req.body as AllocateBudgetBody;
+
+    const existingReport = await storage.getReport(reportId);
+    if (!existingReport) throw new ApiError(404, "Report not found");
+    if (existingReport.status === BUDGET_ALLOCATED_STATUS || existingReport.contractorId) {
+      throw new ApiError(409, "This report has already been published to the marketplace.");
+    }
 
     // Validate that cost estimation exists
     const costEstimation = await getLatestCostEstimation(reportId);
@@ -17,14 +26,14 @@ export const allocateBudget = AsyncHandler(async (req: Request, res: Response) =
       throw new ApiError(400, "Cost estimation is required before publishing. Please verify the report first.");
     }
 
-    const inflationPercentage = ((finalBudget - estimatedCost) / estimatedCost) * 100;
+    const inflationPercentage = ((budget - estimatedCost) / estimatedCost) * 100;
     const inflationStatus = inflationPercentage > INFLATION_THRESHOLD_PCT ? INFLATION_STATUS_FLAGGED : INFLATION_STATUS_NORMAL;
 
     const report = await storage.allocateBudget(reportId, {
-      finalBudget: Number(finalBudget),
-      estimatedCost: Number(estimatedCost),
-      materialCost: Number(materialCost) || 0,
-      laborCost: Number(laborCost) || 0,
+      finalBudget: budget,
+      estimatedCost,
+      materialCost: materialCost ?? 0,
+      labourCost: labourCost ?? 0,
       inflationPercentage,
       inflationStatus,
       duration,
