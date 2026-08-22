@@ -5,3 +5,5 @@ node_modules/
 .replit
 .env
 migrations/
+attached_assets
+skills-lock.json
