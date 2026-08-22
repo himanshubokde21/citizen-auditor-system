@@ -41,8 +41,8 @@ export default function AuthPage() {
   return (
     <div className="min-h-screen bg-background px-4 py-5 md:px-8 md:py-8">
       <div className="mx-auto grid min-h-[calc(100vh-4rem)] max-w-6xl overflow-hidden border border-border bg-card shadow-2xl shadow-primary/5 lg:grid-cols-[1.05fr_.95fr]">
-        <section className="relative hidden overflow-hidden bg-primary px-10 py-10 text-primary-foreground lg:flex lg:flex-col">
-          <div className="absolute inset-0 opacity-20" style={{ backgroundImage: "linear-gradient(rgba(255,255,255,.12) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.12) 1px, transparent 1px)", backgroundSize: "42px 42px" }} />
+        <section className="auth-visual relative hidden overflow-hidden px-10 py-10 text-primary-foreground lg:flex lg:flex-col">
+          <div className="auth-visual__noise absolute inset-0" />
           <div className="relative flex items-center gap-3">
             <div className="grid h-10 w-10 place-items-center border border-white/20 bg-white/10"><ShieldCheck className="h-5 w-5" /></div>
             <div>
@@ -51,9 +51,9 @@ export default function AuthPage() {
             </div>
           </div>
           <div className="auth-hero-copy relative mt-auto">
-            <p className="mb-4 font-mono text-[10px] uppercase tracking-[.25em] text-accent">A clearer city starts with evidence</p>
-            <h1 className="max-w-xl font-serif text-5xl font-semibold leading-[1.02] tracking-tight">Make every public project accountable.</h1>
-            <p className="mt-6 max-w-md text-sm leading-6 text-white/65">One trusted record for roads, water, waste, and the people who keep Nagpur moving.</p>
+            <p className="mb-3 font-mono text-[10px] uppercase tracking-[.25em] text-accent">Nagpur / civic intelligence platform</p>
+            <h1 className="max-w-xl font-serif text-5xl font-semibold leading-[1.02] tracking-tight">From <span className="text-accent">Nagpur.</span><br />For <span className="text-accent">Nagpur.</span></h1>
+            <p className="mt-5 max-w-md text-sm leading-6 text-white/65">Every complaint. Every project. Every citizen. One accountable city.</p>
             <div className="mt-10 flex items-center gap-5 border-t border-white/15 pt-5 text-xs text-white/65">
               <span><strong className="block font-mono text-lg text-white">24</strong> wards connected</span>
               <span><strong className="block font-mono text-lg text-white">SHA-256</strong> audit trail</span>
