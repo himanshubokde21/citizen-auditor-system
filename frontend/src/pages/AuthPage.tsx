@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/hooks/use-auth";
 import { ArrowRight, Briefcase, CheckCircle2, ShieldCheck, User as UserIcon } from "lucide-react";
-import { NagpurConstellation } from "@/components/NagpurConstellation";
+import { CivicSignal } from "@/components/CivicSignal";
 import type { User } from "@shared/models/auth";
 
 type UserRole = User["role"];
@@ -50,16 +50,16 @@ export default function AuthPage() {
               <p className="font-mono text-[9px] uppercase tracking-[.2em] text-white/60">Nagpur civic intelligence</p>
             </div>
           </div>
-          <div className="auth-hero-copy absolute left-10 right-10 top-24 bottom-8">
-            <p className="mb-4 font-mono text-[10px] uppercase tracking-[.25em] text-accent">Nagpur civic intelligence platform</p>
-            <h1 className="max-w-xl font-serif text-5xl font-semibold leading-[1.02] tracking-tight">From <span className="text-accent">Nagpur.</span><br />For <span className="text-accent">Nagpur.</span></h1>
-            <p className="mt-6 max-w-md text-sm leading-6 text-white/65">Every complaint. Every project. Every citizen. One accountable city.</p>
-            <div className="auth-hero-stats mt-10 flex items-center gap-5 border-t border-white/15 pt-5 text-xs text-white/65">
+          <div className="auth-hero-copy relative mt-auto">
+            <p className="mb-4 font-mono text-[10px] uppercase tracking-[.25em] text-accent">A clearer city starts with evidence</p>
+            <h1 className="max-w-xl font-serif text-5xl font-semibold leading-[1.02] tracking-tight">Make every public project accountable.</h1>
+            <p className="mt-6 max-w-md text-sm leading-6 text-white/65">One trusted record for roads, water, waste, and the people who keep Nagpur moving.</p>
+            <div className="mt-10 flex items-center gap-5 border-t border-white/15 pt-5 text-xs text-white/65">
               <span><strong className="block font-mono text-lg text-white">24</strong> wards connected</span>
               <span><strong className="block font-mono text-lg text-white">SHA-256</strong> audit trail</span>
             </div>
           </div>
-          <div className="auth-hero-signal absolute inset-0 z-[1]"><NagpurConstellation /></div>
+          <div className="auth-hero-signal absolute right-0 top-14 z-[1]"><CivicSignal /></div>
         </section>
 
         <section className="flex items-center justify-center px-5 py-10 sm:px-10">
