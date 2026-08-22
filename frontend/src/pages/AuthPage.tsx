@@ -4,7 +4,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/hooks/use-auth";
-import { Briefcase, ShieldCheck, User as UserIcon } from "lucide-react";
+import { ArrowRight, Briefcase, CheckCircle2, ShieldCheck, User as UserIcon } from "lucide-react";
+import { CivicSignal } from "@/components/CivicSignal";
 import type { User } from "@shared/models/auth";
 
 type UserRole = User["role"];
@@ -38,54 +39,81 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4">
-      <div className="max-w-4xl w-full">
-        <div className="text-center mb-10">
-          <h1 className="text-3xl font-serif font-bold text-foreground mb-2">Welcome to CivicAudit</h1>
-          <p className="text-muted-foreground">Select your role to continue to the platform.</p>
-        </div>
+    <div className="min-h-screen bg-background px-4 py-5 md:px-8 md:py-8">
+      <div className="mx-auto grid min-h-[calc(100vh-4rem)] max-w-6xl overflow-hidden border border-border bg-card shadow-2xl shadow-primary/5 lg:grid-cols-[1.05fr_.95fr]">
+        <section className="relative hidden overflow-hidden bg-primary px-10 py-10 text-primary-foreground lg:flex lg:flex-col">
+          <div className="absolute inset-0 opacity-20" style={{ backgroundImage: "linear-gradient(rgba(255,255,255,.12) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.12) 1px, transparent 1px)", backgroundSize: "42px 42px" }} />
+          <div className="relative flex items-center gap-3">
+            <div className="grid h-10 w-10 place-items-center border border-white/20 bg-white/10"><ShieldCheck className="h-5 w-5" /></div>
+            <div>
+              <p className="font-serif text-xl font-bold">CivicAudit</p>
+              <p className="font-mono text-[9px] uppercase tracking-[.2em] text-white/60">Nagpur civic intelligence</p>
+            </div>
+          </div>
+          <div className="auth-hero-copy relative mt-auto">
+            <p className="mb-4 font-mono text-[10px] uppercase tracking-[.25em] text-accent">A clearer city starts with evidence</p>
+            <h1 className="max-w-xl font-serif text-5xl font-semibold leading-[1.02] tracking-tight">Make every public project accountable.</h1>
+            <p className="mt-6 max-w-md text-sm leading-6 text-white/65">One trusted record for roads, water, waste, and the people who keep Nagpur moving.</p>
+            <div className="mt-10 flex items-center gap-5 border-t border-white/15 pt-5 text-xs text-white/65">
+              <span><strong className="block font-mono text-lg text-white">24</strong> wards connected</span>
+              <span><strong className="block font-mono text-lg text-white">SHA-256</strong> audit trail</span>
+            </div>
+          </div>
+          <div className="auth-hero-signal absolute right-0 top-14 z-[1]"><CivicSignal /></div>
+        </section>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {roleCards.map(({ role, title, icon: Icon, className, copy }) => (
-            <Card key={role} className={`hover:border-primary cursor-pointer transition-all hover:shadow-lg ${selectedRole === role ? "border-primary shadow-lg" : ""}`} onClick={() => selectRole(role)}>
-              <CardHeader className="text-center pb-2">
-                <div className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 ${className}`}>
-                  <Icon className="w-8 h-8" />
-                </div>
-                <CardTitle>{title}</CardTitle>
-              </CardHeader>
-              <CardContent className="text-center text-sm text-muted-foreground">{copy}</CardContent>
-            </Card>
-          ))}
-        </div>
+        <section className="flex items-center justify-center px-5 py-10 sm:px-10">
+          <div className="w-full max-w-md">
+            <div className="mb-8 lg:hidden">
+              <div className="mb-6 flex items-center gap-3">
+                <div className="grid h-10 w-10 place-items-center bg-primary text-primary-foreground"><ShieldCheck className="h-5 w-5" /></div>
+                <div><p className="font-serif text-xl font-bold">CivicAudit</p><p className="font-mono text-[9px] uppercase tracking-[.2em] text-muted-foreground">Nagpur civic intelligence</p></div>
+              </div>
+            </div>
+            <div className="mb-8">
+              <p className="mb-2 font-mono text-[10px] uppercase tracking-[.22em] text-accent">Secure access / 01</p>
+              <h2 className="font-serif text-3xl font-semibold tracking-tight">Choose how you contribute.</h2>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">Your role shapes the tools and civic records you can access.</p>
+            </div>
 
-        {selectedRoleCard && (
-          <Card className="mt-6 transition-all shadow-lg">
-            <CardHeader className="text-center pb-2">
-              <CardTitle>{selectedRoleCard.title} Access</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <Tabs defaultValue="login" className="w-full">
-                <TabsList className="grid w-full grid-cols-2">
-                  <TabsTrigger value="login">Login</TabsTrigger>
-                  <TabsTrigger value="signup">Sign Up</TabsTrigger>
-                </TabsList>
-                {(["login", "signup"] as const).map((mode) => (
-                  <TabsContent key={mode} value={mode}>
-                    <form className="space-y-4 pt-4" onSubmit={submit(mode)}>
-                      <Input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Email" required />
-                      <Input type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Password" required />
-                      {authError && <p className="text-sm text-destructive">{authError.message}</p>}
-                      <Button size="lg" className="w-full text-base h-12 shadow-md hover:shadow-lg transition-all" disabled={isSubmittingAuth}>
-                        {mode === "login" ? "Login" : "Sign Up"}
-                      </Button>
-                    </form>
-                  </TabsContent>
-                ))}
-              </Tabs>
-            </CardContent>
-          </Card>
-        )}
+            <div className="grid gap-3">
+              {roleCards.map(({ role, title, icon: Icon, className, copy }) => (
+                <button
+                  type="button"
+                  key={role}
+                  aria-pressed={selectedRole === role}
+                  className={`group flex w-full items-center gap-4 border p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-lg focus-visible:outline-none ${selectedRole === role ? "border-primary bg-primary/[.04] shadow-md" : "border-border bg-background/60"}`}
+                  onClick={() => selectRole(role)}
+                >
+                  <span className={`grid h-11 w-11 shrink-0 place-items-center ${className}`}><Icon className="h-5 w-5" /></span>
+                  <span className="min-w-0 flex-1"><span className="block font-serif font-semibold">{title}</span><span className="mt-1 block text-xs leading-5 text-muted-foreground">{copy}</span></span>
+                  {selectedRole === role ? <CheckCircle2 className="h-5 w-5 shrink-0 text-accent" /> : <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-1" />}
+                </button>
+              ))}
+            </div>
+
+            {selectedRoleCard && (
+              <Card className="mt-6 border-primary/20 shadow-xl shadow-primary/5">
+                <CardHeader className="pb-3"><CardTitle className="font-serif text-xl">{selectedRoleCard.title} access</CardTitle></CardHeader>
+                <CardContent>
+                  <Tabs defaultValue="login" className="w-full">
+                    <TabsList className="grid w-full grid-cols-2 bg-muted"><TabsTrigger value="login">Log in</TabsTrigger><TabsTrigger value="signup">Create account</TabsTrigger></TabsList>
+                    {(["login", "signup"] as const).map((mode) => (
+                      <TabsContent key={mode} value={mode}>
+                        <form className="space-y-4 pt-4" onSubmit={submit(mode)}>
+                          <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">Email address<Input className="mt-2 h-11 bg-background" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required /></label>
+                          <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">Password<Input className="mt-2 h-11 bg-background" type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" required /></label>
+                          {authError && <p role="alert" className="text-sm text-destructive">{authError.message}</p>}
+                          <Button size="lg" className="h-12 w-full gap-2 text-base shadow-lg shadow-primary/15" disabled={isSubmittingAuth}>{mode === "login" ? "Enter CivicAudit" : "Create account"}<ArrowRight className="h-4 w-4" /></Button>
+                        </form>
+                      </TabsContent>
+                    ))}
+                  </Tabs>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        </section>
       </div>
     </div>
   );

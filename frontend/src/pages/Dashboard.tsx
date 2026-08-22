@@ -3,7 +3,7 @@ import { useReports, useMyReports, useMyBids, useFlagCounts, useAdminFlags } fro
 import { ReportCard } from "@/components/ReportCard";
 import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
-import { Plus, Loader2, Filter, X, Gavel, Hourglass, CheckCircle2, AlertCircle, Flag } from "lucide-react";
+import { Plus, Loader2, Filter, X, Gavel, Hourglass, CheckCircle2, AlertCircle, Flag, ArrowUpRight, MapPinned, Sparkles } from "lucide-react";
 import { AssignContractorDialog } from "@/components/AssignContractorDialog";
 import { useState, useMemo } from "react";
 import { Report } from "@shared/schema";
@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { format } from "date-fns";
+import { CivicSignal } from "@/components/CivicSignal";
 
 const BID_STATUS_STYLES: Record<string, string> = {
   pending: "bg-amber-50 border-amber-200 text-amber-800 dark:bg-amber-500/10 dark:border-amber-500/25 dark:text-amber-300",
@@ -108,7 +109,9 @@ export default function Dashboard() {
   const { data: myReports, isLoading: isMyLoading } = useMyReports({ enabled: isCitizen || isContractor });
   const { data: flagCounts } = useFlagCounts({ enabled: isAdmin && activeTab === "flags" });
   const { data: adminFlags } = useAdminFlags({ enabled: isAdmin && activeTab === "flags" });
-  const pendingFlagCount = activeTab === "flags" && (adminFlags ?? []).filter((r: any) => r.flag.status === "pending").length;
+  const pendingFlagCount = activeTab === "flags"
+    ? (adminFlags ?? []).filter((r: any) => r.flag.status === "pending").length
+    : 0;
 
   const isLoading = isAdmin ? isAllLoading : isMyLoading;
 
@@ -162,25 +165,28 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="grid gap-6 border-b border-border pb-8 lg:grid-cols-[1fr_280px]">
         <div>
-          <h1 className="text-3xl font-serif font-bold text-foreground">
+          <div className="mb-3 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[.2em] text-accent"><MapPinned className="h-3.5 w-3.5" /> Nagpur / Civic network</div>
+          <h1 className="text-4xl font-serif font-semibold tracking-tight text-foreground">
             {role === "admin" ? t("adminDashboard") :
              role === "contractor" ? t("contractorWorkspace") :
              t("myReports")}
           </h1>
-          <p className="text-muted-foreground mt-1">
+          <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
             {role === "admin" ? t("adminSubtitle") :
              role === "contractor" ? "Your active contracts and submitted bids" :
              t("citizenSubtitle")}
           </p>
         </div>
 
+        <div className="mt-4 flex flex-wrap items-center gap-3 lg:mt-7">
         {role === "citizen" && (
           <Link href="/create-report">
             <Button className="gap-2 shadow-lg shadow-primary/20 hover:shadow-primary/30 transition-all">
               <Plus className="w-4 h-4" />
               {t("newReport")}
+              <ArrowUpRight className="h-4 w-4" />
             </Button>
           </Link>
         )}
@@ -193,6 +199,13 @@ export default function Dashboard() {
             </Button>
           </Link>
         )}
+        </div>
+      </div>
+
+      <div className="relative hidden overflow-hidden border border-border bg-card/70 lg:block">
+        <div className="absolute right-0 top-0 h-1 w-16 bg-accent" />
+        <CivicSignal compact />
+        <div className="absolute bottom-4 left-5"><p className="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-wider text-muted-foreground"><Sparkles className="h-3 w-3 text-accent" /> live civic signal</p><p className="mt-1 font-serif text-sm">Evidence is the new infrastructure.</p></div>
       </div>
 
       {role === "admin" && reports && (
