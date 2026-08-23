@@ -235,6 +235,9 @@ button, a, [role="button"] {
 .auth-hero-signal { opacity: .96; }
 .auth-hero-copy { z-index: 2; }
 .auth-hero-stats { position: absolute; left: 0; right: 0; bottom: 0; }
+.auth-access-panel { background: #171e2a; }
+.auth-access-card [data-slot="card-header"] { border-bottom: 1px solid rgba(255,255,255,.1); }
+.auth-access-card [data-slot="card-title"] { color: #fff; }
 
 .nagpur-constellation {
   position: absolute;
