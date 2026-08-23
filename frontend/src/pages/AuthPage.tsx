@@ -62,7 +62,7 @@ export default function AuthPage() {
           <div className="auth-hero-signal absolute right-0 top-14 z-[1]"><CivicSignal /></div>
         </section>
 
-        <section className="flex items-center justify-center px-5 py-10 sm:px-10">
+        <section className="auth-access-panel flex items-center justify-center px-5 py-10 text-white sm:px-10">
           <div className="w-full max-w-md">
             <div className="mb-8 lg:hidden">
               <div className="mb-6 flex items-center gap-3">
@@ -71,9 +71,9 @@ export default function AuthPage() {
               </div>
             </div>
             <div className="mb-8">
-              <p className="mb-2 font-mono text-[10px] uppercase tracking-[.22em] text-accent">Secure access / 01</p>
+               <p className="mb-2 font-mono text-[10px] uppercase tracking-[.22em] text-white/35">Secure access / 01</p>
               <h2 className="font-serif text-3xl font-semibold tracking-tight">Choose how you contribute.</h2>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">Your role shapes the tools and civic records you can access.</p>
+               <p className="mt-2 text-sm leading-6 text-white/60">Your role shapes the tools and civic records you can access.</p>
             </div>
 
             <div className="grid gap-3">
@@ -82,29 +82,29 @@ export default function AuthPage() {
                   type="button"
                   key={role}
                   aria-pressed={selectedRole === role}
-                  className={`group flex w-full items-center gap-4 border p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-lg focus-visible:outline-none ${selectedRole === role ? "border-primary bg-primary/[.04] shadow-md" : "border-border bg-background/60"}`}
+                   className={`group flex w-full items-center gap-4 border p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-white/35 hover:bg-white/[.08] focus-visible:outline-none ${selectedRole === role ? "border-accent bg-accent/[.08] shadow-md shadow-black/20" : "border-white/15 bg-white/[.015]"}`}
                   onClick={() => selectRole(role)}
                 >
                   <span className={`grid h-11 w-11 shrink-0 place-items-center ${className}`}><Icon className="h-5 w-5" /></span>
-                  <span className="min-w-0 flex-1"><span className="block font-serif font-semibold">{title}</span><span className="mt-1 block text-xs leading-5 text-muted-foreground">{copy}</span></span>
-                  {selectedRole === role ? <CheckCircle2 className="h-5 w-5 shrink-0 text-accent" /> : <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-1" />}
+                   <span className="min-w-0 flex-1"><span className="block font-serif font-semibold">{title}</span><span className="mt-1 block text-xs leading-5 text-white/60">{copy}</span></span>
+                  {selectedRole === role ? <CheckCircle2 className="h-5 w-5 shrink-0 text-accent" /> : <ArrowRight className="h-4 w-4 shrink-0 text-white/55 transition-transform group-hover:translate-x-1" />}
                 </button>
               ))}
             </div>
 
             {selectedRoleCard && (
-              <Card className="mt-6 border-primary/20 shadow-xl shadow-primary/5">
+              <Card className="auth-access-card mt-6 border-white/15 bg-white/[.04] text-white shadow-xl shadow-black/20">
                 <CardHeader className="pb-3"><CardTitle className="font-serif text-xl">{selectedRoleCard.title} access</CardTitle></CardHeader>
                 <CardContent>
-                  <Tabs defaultValue="login" className="w-full">
-                    <TabsList className="grid w-full grid-cols-2 bg-muted"><TabsTrigger value="login">Log in</TabsTrigger><TabsTrigger value="signup">Create account</TabsTrigger></TabsList>
+                   <Tabs defaultValue="login" className="w-full">
+                     <TabsList className="grid w-full grid-cols-2 bg-white/[.08]"><TabsTrigger value="login" className="data-[state=active]:bg-white/15 data-[state=active]:text-white">Log in</TabsTrigger><TabsTrigger value="signup" className="data-[state=active]:bg-white/15 data-[state=active]:text-white">Create account</TabsTrigger></TabsList>
                     {(["login", "signup"] as const).map((mode) => (
                       <TabsContent key={mode} value={mode}>
                         <form className="space-y-4 pt-4" onSubmit={submit(mode)}>
-                          <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">Email address<Input className="mt-2 h-11 bg-background" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required /></label>
-                          <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">Password<Input className="mt-2 h-11 bg-background" type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" required /></label>
+                           <label className="block text-xs font-semibold uppercase tracking-wider text-white/55">Email address<Input className="mt-2 h-11 border-white/15 bg-black/15 text-white placeholder:text-white/30" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required /></label>
+                           <label className="block text-xs font-semibold uppercase tracking-wider text-white/55">Password<Input className="mt-2 h-11 border-white/15 bg-black/15 text-white placeholder:text-white/30" type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" required /></label>
                           {authError && <p role="alert" className="text-sm text-destructive">{authError.message}</p>}
-                          <Button size="lg" className="h-12 w-full gap-2 text-base shadow-lg shadow-primary/15" disabled={isSubmittingAuth}>{mode === "login" ? "Enter CivicAudit" : "Create account"}<ArrowRight className="h-4 w-4" /></Button>
+                           <Button size="lg" className="h-12 w-full gap-2 bg-accent text-accent-foreground text-base shadow-lg shadow-accent/15 hover:bg-accent/90" disabled={isSubmittingAuth}>{mode === "login" ? "Enter CivicAudit" : "Create account"}<ArrowRight className="h-4 w-4" /></Button>
                         </form>
                       </TabsContent>
                     ))}

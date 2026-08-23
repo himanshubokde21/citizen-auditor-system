@@ -1,9 +1,11 @@
 node_modules/
 .DS_Store
 *.tar.gz
-.agent/
+.agents/
 .replit
 .env
 migrations/
-attached_assets
+attached_assets/
 skills-lock.json
+.upm/
+.config/

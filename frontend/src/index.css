@@ -234,6 +234,10 @@ button, a, [role="button"] {
 .civic-signal--compact .civic-signal__label { font-size: 8px; bottom: 10%; }
 .auth-hero-signal { opacity: .88; transform: translateX(16%); }
 .auth-hero-copy { z-index: 2; }
+.auth-hero-stats { position: absolute; left: 0; right: 0; bottom: 0; }
+.auth-access-panel { background: #171e2a; }
+.auth-access-card [data-slot="card-header"] { border-bottom: 1px solid rgba(255,255,255,.1); }
+.auth-access-card [data-slot="card-title"] { color: #fff; }
 
 @keyframes civic-float {
   0%, 100% { transform: translateY(0) rotateZ(0deg); }
