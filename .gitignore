@@ -7,4 +7,5 @@ node_modules/
 migrations/
 attached_assets/
 skills-lock.json
+.upm/
 .config/
