@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/hooks/use-auth";
 import { ArrowRight, Briefcase, CheckCircle2, ShieldCheck, User as UserIcon } from "lucide-react";
-import { NagpurConstellation } from "@/components/NagpurConstellation";
+import { CivicSignal } from "@/components/CivicSignal";
 import type { User } from "@shared/models/auth";
 
 type UserRole = User["role"];
@@ -41,8 +41,8 @@ export default function AuthPage() {
   return (
     <div className="min-h-screen bg-background px-4 py-5 md:px-8 md:py-8">
       <div className="mx-auto grid min-h-[calc(100vh-4rem)] max-w-6xl overflow-hidden border border-border bg-card shadow-2xl shadow-primary/5 lg:grid-cols-[1.05fr_.95fr]">
-        <section className="relative hidden overflow-hidden bg-primary px-10 py-10 text-primary-foreground lg:flex lg:flex-col">
-          <div className="absolute inset-0 opacity-20" style={{ backgroundImage: "linear-gradient(rgba(255,255,255,.12) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.12) 1px, transparent 1px)", backgroundSize: "42px 42px" }} />
+        <section className="auth-visual relative hidden overflow-hidden px-10 py-10 text-primary-foreground lg:flex lg:flex-col">
+          <div className="auth-visual__noise absolute inset-0" />
           <div className="relative flex items-center gap-3">
             <div className="grid h-10 w-10 place-items-center border border-white/20 bg-white/10"><ShieldCheck className="h-5 w-5" /></div>
             <div>
@@ -50,16 +50,16 @@ export default function AuthPage() {
               <p className="font-mono text-[9px] uppercase tracking-[.2em] text-white/60">Nagpur civic intelligence</p>
             </div>
           </div>
-          <div className="auth-hero-copy absolute left-10 right-10 top-24 bottom-8">
-            <p className="mb-4 font-mono text-[10px] uppercase tracking-[.25em] text-accent">Nagpur civic intelligence platform</p>
+          <div className="auth-hero-copy relative mt-auto">
+            <p className="mb-3 font-mono text-[10px] uppercase tracking-[.25em] text-accent">Nagpur / civic intelligence platform</p>
             <h1 className="max-w-xl font-serif text-5xl font-semibold leading-[1.02] tracking-tight">From <span className="text-accent">Nagpur.</span><br />For <span className="text-accent">Nagpur.</span></h1>
-            <p className="mt-6 max-w-md text-sm leading-6 text-white/65">Every complaint. Every project. Every citizen. One accountable city.</p>
-            <div className="auth-hero-stats mt-10 flex items-center gap-5 border-t border-white/15 pt-5 text-xs text-white/65">
+            <p className="mt-5 max-w-md text-sm leading-6 text-white/65">Every complaint. Every project. Every citizen. One accountable city.</p>
+            <div className="mt-10 flex items-center gap-5 border-t border-white/15 pt-5 text-xs text-white/65">
               <span><strong className="block font-mono text-lg text-white">24</strong> wards connected</span>
               <span><strong className="block font-mono text-lg text-white">SHA-256</strong> audit trail</span>
             </div>
           </div>
-          <div className="auth-hero-signal absolute inset-0 z-[1]"><NagpurConstellation /></div>
+          <div className="auth-hero-signal absolute right-0 top-14 z-[1]"><CivicSignal /></div>
         </section>
 
         <section className="auth-access-panel flex items-center justify-center px-5 py-10 text-white sm:px-10">
