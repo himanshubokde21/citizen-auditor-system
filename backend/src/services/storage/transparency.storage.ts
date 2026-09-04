@@ -21,7 +21,7 @@ function calculateDelay(expected: string, actual: string | null): number | null 
 export async function seedTransparencyProjects(projects: InsertTransparencyProject[]): Promise<void> {
   const [existing] = await db.select().from(transparencyProjects).limit(1);
   if (existing) return;
-  for (const project of projects) await db.insert(transparencyProjects).values(project);
+  for (const project of projects) await db.insert(transparencyProjects).values({ id: crypto.randomUUID(), ...project });
   await cache.flush("transparency:*");
 }
 

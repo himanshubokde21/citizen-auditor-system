@@ -1,26 +1,12 @@
 import { useBlockchainVerification, usePublicLedger } from "@/hooks/use-reports";
 import { BlockchainVisualizer } from "@/components/BlockchainVisualizer";
+import { getStatusBadgeClass } from "@/lib/statusTheme";
 import { Loader2, ShieldCheck, AlertTriangle, Gavel, IndianRupee, ClipboardList, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Report } from "@shared/schema";
-
-const statusColors: Record<string, string> = {
-  "Report Sent": "bg-pink-100 text-pink-800 dark:bg-pink-500/15 dark:text-pink-300",
-  "Received": "bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300",
-  "Admin Verified": "bg-purple-100 text-purple-800 dark:bg-purple-500/15 dark:text-purple-300",
-  "Budget Allocated": "bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300",
-  "Contractor Selected": "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",
-  "work started": "bg-teal-100 text-teal-800 dark:bg-teal-500/15 dark:text-teal-300",
-  "work done": "bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-500/15 dark:text-fuchsia-300",
-  "feedback": "bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300",
-  "done": "bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300",
-  "Under Investigation": "bg-orange-100 text-orange-800 dark:bg-orange-500/15 dark:text-orange-300",
-  "Cancelled": "bg-red-100 text-red-900 dark:bg-red-500/20 dark:text-red-300",
-};
-
 
 type LedgerEvent = {
   id: string;
@@ -92,17 +78,10 @@ export default function PublicLedger() {
           disabled={isVerifying}
           className="gap-2"
         >
-          {isVerifying ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4 text-green-600" />}
+          {isVerifying ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />}
           {isVerifying ? t("verifying") : t("verifyIntegrity")}
         </Button>
       </div>
-
-      {isError && (
-        <div className="p-4 rounded-lg border bg-red-50 border-red-200 text-red-800">
-          <p className="font-semibold">Public ledger data could not be loaded</p>
-          <p className="text-sm mt-1">{error instanceof Error ? error.message : "Please try again later."}</p>
-        </div>
-      )}
 
       {/* ── Public Trust Score ─────────────────────────────────── */}
       {trustScore !== null && (
@@ -112,11 +91,11 @@ export default function PublicLedger() {
           "border-red-300 bg-red-50 dark:border-red-500/40 dark:bg-red-500/10"
         }`}>
           <div className={`text-5xl font-black font-mono shrink-0 ${
-            trustScore >= 70 ? "text-green-600" : trustScore >= 45 ? "text-amber-600" : "text-red-600"
+            trustScore >= 70 ? "text-green-600 dark:text-green-400" : trustScore >= 45 ? "text-amber-600 dark:text-amber-400" : "text-red-600 dark:text-red-400"
           }`}>{trustScore}<span className="text-xl font-normal text-muted-foreground">/100</span></div>
           <div className="flex-1 space-y-1.5">
             <div className="flex items-center gap-2">
-              <ShieldCheck className={`w-5 h-5 ${trustScore >= 70 ? "text-green-600" : trustScore >= 45 ? "text-amber-600" : "text-red-600"}`} />
+              <ShieldCheck className={`w-5 h-5 ${trustScore >= 70 ? "text-green-600 dark:text-green-400" : trustScore >= 45 ? "text-amber-600 dark:text-amber-400" : "text-red-600 dark:text-red-400"}`} />
               <span className="font-serif font-bold text-lg">
                 Public Trust Score —{" "}
                 {trustScore >= 70 ? "High Trust" : trustScore >= 45 ? "Moderate Trust" : "Low Trust — Action Needed"}
@@ -137,7 +116,7 @@ export default function PublicLedger() {
           </div>
           <div className="text-right shrink-0">
             <div className={`text-xs font-bold uppercase tracking-wider ${
-              trustScore >= 70 ? "text-green-700" : trustScore >= 45 ? "text-amber-700" : "text-red-700"
+              trustScore >= 70 ? "text-green-700 dark:text-green-400" : trustScore >= 45 ? "text-amber-700 dark:text-amber-400" : "text-red-700 dark:text-red-400"
             }`}>
               {Object.keys(flagCounts || {}).length} report{Object.keys(flagCounts || {}).length !== 1 ? "s" : ""} flagged
             </div>
@@ -145,26 +124,20 @@ export default function PublicLedger() {
         </div>
       )}
 
-      {verificationError && (
-        <div className="p-4 rounded-lg border bg-amber-50 border-amber-200 text-amber-800">
-          <p className="font-semibold">Ledger verification unavailable</p>
-          <p className="text-sm mt-1">The ledger data below can still be viewed. This network/server error is not treated as tampering.</p>
-        </div>
-      )}
-
+      {/* Verification Alert Banner */}
       {!verificationError && verification && (
         <div className={`p-4 rounded-lg border flex items-center gap-3 ${
           verification.isValid
-            ? "bg-green-50 border-green-200 text-green-800"
-            : "bg-red-50 border-red-200 text-red-800"
+            ? "bg-green-50 border-green-200 text-green-800 dark:bg-green-950/40 dark:border-green-800 dark:text-green-300"
+            : "bg-red-50 border-red-200 text-red-800 dark:bg-red-950/40 dark:border-red-800 dark:text-red-300"
         }`}>
-          {verification.isValid ? <ShieldCheck className="w-5 h-5" /> : <AlertTriangle className="w-5 h-5" />}
-          <div>
-            <p className="font-semibold">
+          {verification.isValid ? <ShieldCheck className="w-5 h-5 shrink-0 text-emerald-600 dark:text-emerald-400" /> : <AlertTriangle className="w-5 h-5 shrink-0 text-red-600 dark:text-red-400" />}
+          <div className="text-xs">
+            <p className="font-semibold text-sm">
               {verification.isValid ? t("blockchainVerified") : t("tamperingDetected")}
             </p>
             {!verification.isValid && (
-              <p className="text-sm mt-1">
+              <p className="mt-0.5">
                 {t("invalidBlocksAt")} {verification.invalidBlocks.length > 0 ? verification.invalidBlocks.join(", ") : "unknown"}
               </p>
             )}
@@ -172,17 +145,24 @@ export default function PublicLedger() {
         </div>
       )}
 
+      {isError && (
+        <div className="p-4 rounded-lg border bg-red-50 border-red-200 text-red-800 dark:bg-red-950/40 dark:border-red-800 dark:text-red-300">
+          <p className="font-semibold">Public ledger data could not be loaded</p>
+          <p className="text-sm mt-1">{error instanceof Error ? error.message : "Please try again later."}</p>
+        </div>
+      )}
+
       {/* Blockchain visualizer */}
-      <div className="bg-card/50 p-6 rounded-xl border">
+      <div className="bg-card/50 p-6 rounded-xl border border-border">
         <BlockchainVisualizer reports={reports} />
       </div>
 
       {/* Raw ledger table */}
       <div className="mt-8">
         <h2 className="text-xl font-serif font-bold mb-4">{t("rawLedgerData")}</h2>
-        <div className="bg-card border rounded-lg overflow-hidden shadow-sm">
+        <div className="bg-card border border-border rounded-lg overflow-hidden shadow-sm">
           <table className="w-full text-sm text-left">
-            <thead className="bg-muted border-b">
+            <thead className="bg-muted/80 border-b border-border">
               <tr>
                 <th className="p-4 font-medium text-muted-foreground uppercase tracking-wider text-[10px]">{t("blockId")}</th>
                 <th className="p-4 font-medium text-muted-foreground uppercase tracking-wider text-[10px]">{t("timestampLabel")}</th>
@@ -193,32 +173,34 @@ export default function PublicLedger() {
                 <th className="p-4 font-medium text-muted-foreground uppercase tracking-wider text-[10px]">Progress</th>
               </tr>
             </thead>
-            <tbody className="divide-y">
+            <tbody className="divide-y divide-border">
               {reports.map((report) => (
-                <tr key={report.id} className="hover:bg-primary/5 transition-colors group">
-                  <td className="p-4 font-mono text-primary font-bold">#{report.id}</td>
+                <tr key={report.id} className="hover:bg-muted/40 transition-colors group">
+                  <td className="p-4 font-mono text-orange-600 dark:text-orange-400 font-bold truncate max-w-[140px]" title={report.id}>
+                    #{report.id.length > 8 ? `${report.id.slice(0, 8)}...` : report.id}
+                  </td>
                   <td className="p-4 text-muted-foreground whitespace-nowrap">
                     {formatDate(report.timestamp ?? report.createdAt, 'MMM d, HH:mm')}
                   </td>
                   <td className="p-4">
                     <span className="font-bold text-foreground group-hover:text-primary transition-colors">{report.complaintType}</span>
                   </td>
-                  <td className="p-4 text-foreground/70">{report.area}</td>
+                  <td className="p-4 text-foreground/80">{report.area}</td>
                   <td className="p-4">
                     {report.budget ? (
-                      <span className="font-mono font-bold text-primary">₹{report.budget.toLocaleString("en-IN")}</span>
+                      <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">₹{report.budget.toLocaleString("en-IN")}</span>
                     ) : (
                       <span className="text-muted-foreground/40 text-xs">—</span>
                     )}
                   </td>
                   <td className="p-4">
-                    <Badge variant="outline" className={`${statusColors[report.status] || "bg-gray-100"} border-none shadow-sm`}>
+                    <Badge variant="outline" className={`${getStatusBadgeClass(report.status)} px-2.5 py-1 font-semibold border shadow-sm`}>
                       {report.status}
                     </Badge>
                   </td>
                   <td className="p-4">
                     {report.progressNote ? (
-                      <span className="text-xs text-teal-700 bg-teal-50 px-2 py-1 rounded border border-teal-100 max-w-[160px] truncate block" title={report.progressNote}>
+                      <span className="text-xs text-teal-700 bg-teal-50 dark:bg-teal-950/50 dark:text-teal-300 dark:border-teal-800/40 px-2 py-1 rounded border border-teal-100 max-w-[160px] truncate block" title={report.progressNote}>
                         {report.progressNote}
                       </span>
                     ) : (

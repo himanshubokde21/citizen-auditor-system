@@ -64,14 +64,14 @@ export async function apiRequest(method: string, url: string, data?: unknown): P
 }
 
 type UnauthorizedBehavior = "returnNull" | "throw";
-export const getQueryFn: <T>(options: { on401: UnauthorizedBehavior }) => QueryFunction<T> =
-  ({ on401: unauthorizedBehavior }) =>
-  async ({ queryKey }) => {
+export function getQueryFn<T = unknown>({ on401: unauthorizedBehavior }: { on401: UnauthorizedBehavior }): QueryFunction<T> {
+  return async ({ queryKey }) => {
     const res = await fetch(queryKey.join("/") as string, { credentials: "include" });
-    if (unauthorizedBehavior === "returnNull" && res.status === 401) return null as T;
+    if (unauthorizedBehavior === "returnNull" && res.status === 401) return null as unknown as T;
     await throwIfResNotOk(res);
     return unwrapApiResponse<T>(await res.json());
   };
+}
 
 export const queryClient = new QueryClient({
   defaultOptions: {

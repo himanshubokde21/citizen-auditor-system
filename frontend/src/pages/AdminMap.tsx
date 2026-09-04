@@ -85,7 +85,6 @@ export default function AdminMap() {
       zoom: 5,
       pitch: 30,
       bearing: 0,
-      antialias: true
     });
 
     map.current.on('load', () => {
@@ -174,7 +173,7 @@ export default function AdminMap() {
         markers.current.push(marker);
       });
     } else {
-      const geojson: GeoJSON.FeatureCollection<GeoJSON.Point, Complaint> = {
+      const geojson: GeoJSON.FeatureCollection<GeoJSON.Point, { intensity: number }> = {
         type: 'FeatureCollection',
         features: data
           .filter(c => c.latitude !== null && c.longitude !== null)

@@ -50,22 +50,22 @@ const STATUS_CONFIG: Record<RowStatus, {
   translated: {
     label: "Translated",
     icon: CheckCircle2,
-    className: "bg-green-50 text-green-700 border-green-200",
+    className: "bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/50",
   },
   english: {
     label: "English",
     icon: CheckCircle2,
-    className: "bg-blue-50 text-blue-700 border-blue-200",
+    className: "bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800/50",
   },
   misdetected: {
     label: "Re-detect Needed",
     icon: AlertCircle,
-    className: "bg-amber-50 text-amber-700 border-amber-200",
+    className: "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/50",
   },
   pending: {
     label: "Pending",
     icon: Clock,
-    className: "bg-gray-50 text-gray-600 border-gray-200",
+    className: "bg-slate-100 text-slate-800 border-slate-200 dark:bg-slate-800/80 dark:text-slate-200 dark:border-slate-700/60",
   },
 };
 
@@ -85,10 +85,10 @@ export function AdminTranslationTable({ reports }: { reports: Report[] }) {
   }
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-gray-200">
+    <div className="overflow-x-auto rounded-lg border border-border bg-card">
       <table className="w-full text-sm" data-testid="admin-translation-table">
         <thead>
-          <tr className="bg-gray-50 border-b border-gray-200 text-left">
+          <tr className="bg-muted/80 border-b border-border text-left">
             <th className="px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground w-[80px]">ID</th>
             <th className="px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground w-[90px]">Date</th>
             <th className="px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground w-[100px]">
@@ -106,40 +106,43 @@ export function AdminTranslationTable({ reports }: { reports: Report[] }) {
             <th className="px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground w-[130px]">Status</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-gray-100">
+        <tbody className="divide-y divide-border">
           {nonEnglishReports.map(report => {
             const status = getRowStatus(report);
             const { label, icon: Icon, className } = STATUS_CONFIG[status];
             const originalText = report.descriptionOriginal || report.description;
             const translatedText = report.descriptionTranslated || (status === "english" ? originalText : null);
+            const reportDate = report.timestamp ? new Date(report.timestamp) : new Date();
 
             return (
               <tr
                 key={report.id}
-                className="hover:bg-gray-50/50 transition-colors align-top"
+                className="hover:bg-muted/40 transition-colors align-top"
                 data-testid={`translation-row-${report.id}`}
               >
                 <td className="px-4 py-3">
-                  <span className="font-mono text-xs text-muted-foreground">#{report.id}</span>
+                  <span className="font-mono text-xs text-orange-600 dark:text-orange-400 font-bold">
+                    #{report.id.length > 8 ? `${report.id.slice(0, 8)}...` : report.id}
+                  </span>
                 </td>
                 <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
-                  {format(new Date(report.timestamp), "MMM d, yyyy")}
+                  {format(reportDate, "MMM d, yyyy")}
                 </td>
                 <td className="px-4 py-3">
                   {report.languageCode && report.languageCode !== "en" ? (
                     <Badge
                       variant="outline"
-                      className="text-[10px] font-bold border-primary/20 bg-primary/5 text-primary whitespace-nowrap"
+                      className="text-[10px] font-bold border-primary/20 bg-primary/10 text-primary whitespace-nowrap"
                       data-testid={`lang-badge-${report.id}`}
                     >
                       {langLabel(report.languageCode)} ({report.languageCode.toUpperCase()})
                     </Badge>
                   ) : status === "misdetected" ? (
-                    <Badge variant="outline" className="text-[10px] font-bold border-amber-300 bg-amber-50 text-amber-700 whitespace-nowrap">
+                    <Badge variant="outline" className="text-[10px] font-bold border-amber-300 bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/50 whitespace-nowrap">
                       Non-English (undetected)
                     </Badge>
                   ) : (
-                    <Badge variant="outline" className="text-[10px] font-bold border-blue-200 bg-blue-50 text-blue-700">
+                    <Badge variant="outline" className="text-[10px] font-bold border-blue-200 bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800/50">
                       English
                     </Badge>
                   )}

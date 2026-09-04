@@ -115,8 +115,13 @@ export const  loginWithEmailPassword = AsyncHandler(async (req: Request, res: Re
   try {
     [user] = await db.select().from(users).where(eq(users.email, parsed.data.email));
   } catch (err) {
-    log(`[auth] Database query failed: ${err instanceof Error ? err.message : String(err)}`);
-    throw new ApiError(503, "Database connection error. Please try again later.");
+    log(`[auth] Initial user query failed (${err instanceof Error ? err.message : String(err)}), retrying connection...`);
+    try {
+      [user] = await db.select().from(users).where(eq(users.email, parsed.data.email));
+    } catch (retryErr) {
+      log(`[auth] Database query retry failed: ${retryErr instanceof Error ? retryErr.message : String(retryErr)}`);
+      throw new ApiError(503, "Database connection error. Please try again later.");
+    }
   }
 
   console.log("2: user query successful");

@@ -143,7 +143,7 @@ async function seedReports(citizenId: string, adminId: string, contractorId: str
     const dataString = `${report.area}${report.complaintType}${report.description}${report.estimatedImpact}${report.severityScore}${lastHash}`;
     const currentHash = sha256(dataString);
     const [created] = await db.insert(reports).values({ ...report, previousHash: lastHash, currentHash }).returning();
-    createdReports.push(created);
+    createdReports.push(created as any);
     lastHash = currentHash;
   }
 

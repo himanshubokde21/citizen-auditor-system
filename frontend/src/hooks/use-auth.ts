@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { User } from "@shared/models/auth";
+import { useLocation } from "wouter";
 
 const AUTH_SESSION_RESTORE_KEY = "civic-audit:has-auth-session";
 export const AUTH_USER_QUERY_KEY = ["/api/auth/user"] as const;
@@ -49,6 +50,7 @@ async function logout(): Promise<void> {
 
 export function useAuth({ restoreSession = false }: { restoreSession?: boolean } = {}) {
   const queryClient = useQueryClient();
+  const [, setLocation] = useLocation();
   const { data: user, isLoading } = useQuery<User | null>({
     queryKey: AUTH_USER_QUERY_KEY,
     queryFn: fetchAuthUser,
@@ -62,6 +64,7 @@ export function useAuth({ restoreSession = false }: { restoreSession?: boolean }
     onSuccess: (user) => {
       rememberAuthSession();
       queryClient.setQueryData(AUTH_USER_QUERY_KEY, user);
+      setLocation("/dashboard");
     },
   });
 
@@ -70,6 +73,7 @@ export function useAuth({ restoreSession = false }: { restoreSession?: boolean }
     onSuccess: (user) => {
       rememberAuthSession();
       queryClient.setQueryData(AUTH_USER_QUERY_KEY, user);
+      setLocation("/dashboard");
     },
   });
 

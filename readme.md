@@ -1,5 +1,5 @@
-# CivicAudit
-### Blockchain-Based Civic Transparency Platform
+# CivicAudit — Citizen Auditor System
+### Blockchain-Based Civic Transparency & Audit Platform
 
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Status](https://img.shields.io/badge/status-active-success)
@@ -11,201 +11,196 @@
 
 ## Overview
 
-**CivicAudit** is a civic transparency platform that improves accountability in public infrastructure projects across India. It connects **Citizens, Contractors, and Government Administrators** through a unified dashboard — tracking civic issues from initial report submission all the way to project completion and public audit.
+**CivicAudit** (Citizen Auditor System) is a civic transparency platform that enhances accountability in public infrastructure projects across India. It seamlessly connects **Citizens, Contractors, and Government Administrators** through a unified dashboard — tracking civic issues from initial report submission all the way to project completion and public verification.
 
-The platform combines **AI-powered analysis**, **SHA-256 blockchain-style audit trails**, **multilingual support**, and **real-time public transparency dashboards** to ensure government infrastructure projects stay honest and trackable.
+The platform integrates **AI-powered computer vision & component extraction**, **SHA-256 blockchain-style audit trails**, **multilingual reporting with automated translation**, **anti-corruption whistleblower monitoring**, and **public transparency dashboards** to ensure public infrastructure projects remain honest and auditable.
 
 ---
 
-## Features
+## Technical Architecture & Core Workflows
 
-### Citizen Reporting
-- Submit civic complaints (broken roads, water leakage, garbage, street lights, sewage, etc.)
-- AI-assisted report generation from free-form text prompts
-- Multilingual submission — reports in Hindi, Marathi, Bengali, Tamil, Telugu, and 18 other Indian languages are auto-detected and translated to English on submission
-- All reports are geo-tagged and hashed into a blockchain chain
+```text
+Frontend (React 18 + Vite 7 + Wouter + TanStack Query v5)
+    ↓ HTTPS / Cookie-authenticated JSON APIs
+Backend API (Node.js + Express 5 + TypeScript + Zod)
+    ↓ Controller orchestration & Middleware
+Services (Auth, Storage, Vision, Component Extraction, Pricing, Translation)
+    ↓
+Data Stores & Services (PostgreSQL + Drizzle ORM | Upstash Redis | Google Gemini AI)
+```
 
-### AI-Powered Analysis
-- **Report generation**: Citizens describe an issue in plain language; AI structures it into a standardised complaint form
-- **Budget estimation**: Admins trigger AI-based cost breakdowns (material cost, labour cost, components) in Indian Rupees with realistic market rates
-- **Language detection & translation**: Powered by Google Gemini with Unicode script detection as a fast first pass
-- **Sequential API key rotation**: Three `COMPONENT_EXTRACTION_API` keys rotate automatically when a quota limit is hit — no downtime, no manual switching
-
-### Blockchain Audit Trail
-- Every report is linked via **SHA-256 hash chaining** (`previousHash` → `currentHash`)
-- Tamper-resistant — any modification breaks the chain and is detected instantly
-- `/api/blockchain/verify` endpoint returns chain validity and lists any broken blocks
-
-### Contract Marketplace
-- Admin allocates a budget and publishes a contract
-- Contractors submit competitive bids (bid amount + estimated completion time)
-- Admin reviews bids and accepts one — automatically updating the report status and recording inflation percentage
-- Direct assignments (no bids) are flagged as potential corruption signals
-
-### Transparency Dashboard
-- Combines static historical projects with live report-derived data
-- Shows per-project: estimated budget, final cost, inflation %, delay in days
-- Per-contractor and per-admin performance stats (avg delay, avg inflation)
-- All figures in Indian Rupees (₹)
-
-### Whistleblower & Flag System
-- Citizens can flag any active report under categories: Budget Inflation, Contractor Collusion, Bribe Suspected, Work Not Done, Poor Quality, Other
-- Flags with budget inflation > 10% automatically escalate the report to "Under Investigation"
-- Admins can approve (→ Cancelled) or dismiss (→ restores pre-flag status) each flag
-- Citizens cannot double-flag the same report
-
-### Anti-Corruption Monitor (Admin)
-- Trust Score (0–100) calculated from flag frequency, direct assignments, and single-bid contracts
-- Flagged reports ranked by flag count and top category
-- Contractor concentration analysis — identifies if one contractor is winning disproportionately
-- Single-bid contract detection
-
-### Report Card & Public Ledger
-- Full blockchain ledger view with hash chain visualisation
-- Public trust score display
-- Citizen feedback and star ratings on completed projects
+### Key Pillars
+1. **Public Unauthenticated Ledger (`/api/public-ledger`, `/api/blockchain/verify`)**:
+   Allows any member of the public to view verified civic projects, hash chain integrity, and trust scores without requiring login.
+2. **Session Authentication & Scrypt Hashing**:
+   Uses Redis session storage (`redis_session:<randomId>`), scrypt password derivation, and HttpOnly cookies.
+3. **AI Vision & Cost Estimation Pipeline**:
+   Triggered post-admin verification. Uses Google Gemini to perform issue-specific vision analysis (potholes, garbage, water leaks, road damage), matches components against database material catalogs, and computes cost estimates in Indian Rupees (₹).
+4. **Multilingual Auto-Translation**:
+   Supports Indian regional languages (Hindi, Marathi, Bengali, Tamil, Telugu, etc.) with automatic translation to English via Google Gemini, supported by a 3-key sequential rotation mechanism.
+5. **Anti-Corruption & Whistleblower Engine**:
+   Calculates trust scores (0–100) based on direct contractor assignments, single-bid contracts, and whistleblower flags. Reports flagged with >10% budget inflation automatically escalate to "Under Investigation".
 
 ---
 
 ## Project Structure
 
-```
+```text
 civicaudit/
 ├── backend/
 │   └── src/
-│       ├── config/          # Environment config
-│       ├── constants/       # Inflation thresholds, department maps
-│       ├── controllers/     # Route handlers (user, report, bid, admin, transparency, flag)
+│       ├── auth/            # Scrypt password hashing & session management
+│       ├── cache/           # Upstash Redis client & memory LRU fallback
+│       ├── config/          # Environment configuration
+│       ├── constants/       # Inflation thresholds, department mappings
+│       ├── controllers/     # Handlers (auth, reports, bids, flags, admin, transparency, cost-estimation)
 │       ├── db/
-│       │   ├── index.ts     # Drizzle + pg pool
-│       │   ├── seed.ts      # Demo data seeder
-│       │   └── schemas/     # Per-domain schema re-exports
-│       ├── middlewares/     # Auth, request logger, error handler
-│       ├── replit_integrations/auth/  # OpenID Connect + session
-│       ├── routes/          # Express routers per domain
+│       │   ├── index.ts     # Drizzle ORM + pg connection pool
+│       │   ├── seed.ts      # Data seeding scripts
+│       │   └── schemas/     # Domain schemas (users, citizens, contractors, admins, reports, bids, flags)
+│       ├── middlewares/     # Auth checks, Zod request validation, rate limits, error logger
+│       ├── routes/          # Express domain routers
 │       ├── services/
-│       │   ├── ai.service.ts        # Gemini client with key rotation
-│       │   ├── translate.service.ts # Language detection + translation
-│       │   └── storage.service.ts   # Full DatabaseStorage implementation
-│       ├── types/           # Shared TypeScript types
-│       ├── utils/           # Logger, SHA-256 hash helper
-│       ├── app.ts           # Express app factory
-│       ├── index.ts         # Server entry point
-│       └── vite.ts          # Vite dev-server integration
+│       │   ├── ai.service.ts                 # Gemini client with sequential key rotation
+│       │   ├── vision.service.ts             # Image analysis & issue classification
+│       │   ├── component-extraction.service.ts # DB material lookup & quantity estimation
+│       │   ├── pricing.service.ts            # Cost engine calculations (INR)
+│       │   ├── translate.service.ts          # Language detection & auto-translation
+│       │   └── storage/                      # Drizzle-backed database storage implementations
+│       ├── types/           # TypeScript type definitions
+│       ├── zod/             # Request schemas & validation middleware
+│       ├── app.ts           # Express application setup
+│       └── index.ts         # Server entry point
 │
 ├── frontend/
 │   └── src/
-│       ├── components/      # shadcn UI + custom components
-│       ├── contexts/        # Auth context
-│       ├── hooks/           # Custom React hooks
-│       ├── lib/             # Query client, utils
-│       └── pages/           # Dashboard, Reports, Admin, Transparency, etc.
+│       ├── components/      # shadcn/ui components, CostEstimationPanel, ReportCard, etc.
+│       ├── contexts/        # AuthContext provider & state machine
+│       ├── hooks/           # TanStack Query hooks (useAuth, useReports, usePublicLedger, etc.)
+│       ├── lib/             # API helpers (apiJson, apiRequest, queryClient)
+│       └── pages/           # AuthPage, Dashboard, CreateReport, AdminMap, PublicLedger, TransparencyAnalytics
 │
-├── backend/shared/
-│   ├── schema.ts            # Drizzle table definitions + Zod schemas
-│   ├── routes.ts            # Typed API route contracts
-│   └── models/              # Auth + chat models
+├── shared/
+│   ├── models/              # Shared data model interfaces
+│   ├── routes.ts            # Type-safe API route declarations
+│   └── schema.ts            # Drizzle table schemas & Zod definitions
 │
-├── script/
-│   └── build.ts             # esbuild + Vite production build
+├── docs/
+│   ├── documents/           # Architectural specs, request flow documentation, & phase audits
+│   ├── assets/              # Data model diagrams
+│   └── images/              # Application screenshots & UI mockups
 │
-├── drizzle.config.ts
-├── vite.config.ts
-├── tsconfig.json
-└── package.json
+├── drizzle.config.ts        # Drizzle Kit configuration
+├── vite.config.ts           # Vite frontend build configuration
+├── tsconfig.json            # TypeScript compiler configuration
+└── package.json             # Dependencies and scripts
 ```
+
+---
+
+## Documentation & Architecture Reference
+
+The `docs/documents/` directory contains comprehensive guides detailing the repository design, request lifecycles, and implementation phases:
+
+- 📘 **[project-flow.md](file:///d:/Projects,%20Code,%20practice/Citizen%20Auditor%20System/docs/documents/project-flow.md)**: **The primary source of truth** for repo architecture, request lifecycles, authentication state machine, role gating rules, and data flows.
+- 📙 **[final-phase.md](file:///d:/Projects,%20Code,%20practice/Citizen%20Auditor%20System/docs/documents/final-phase.md)**: Summary of completed implementation phases, request gating, cost flow integration, and API correctness.
+- 📕 **[report.md](file:///d:/Projects,%20Code,%20practice/Citizen%20Auditor%20System/docs/documents/report.md)**: Deep dive into civic report submission, image asset persistence, Zod validation, and role authorization.
+- 📗 **[public-ledger.md](file:///d:/Projects,%20Code,%20practice/Citizen%20Auditor%20System/docs/documents/public-ledger.md)**: Architecture for the unauthenticated public ledger, tamper detection, and UUID hash verification.
+- 📑 **[phases.md](file:///d:/Projects,%20Code,%20practice/Citizen%20Auditor%20System/docs/documents/phases.md)**: Detailed phase-by-phase implementation audit (Auth, Profile, API Correctness, Admin Polling, CV/Cost).
+- 📜 **[history.md](file:///d:/Projects,%20Code,%20practice/Citizen%20Auditor%20System/docs/documents/history.md)**: Repository context, Redis session rules, scrypt auth details, and architectural guidelines.
+- 📝 **[prompt.md](file:///d:/Projects,%20Code,%20practice/Citizen%20Auditor%20System/docs/documents/prompt.md)**: Multi-phase requirements and constraint specifications.
 
 ---
 
 ## Technology Stack
 
-| Layer | Technology |
+| Layer | Technologies |
 |---|---|
-| Frontend | React 18, TypeScript, Tailwind CSS, shadcn/ui, TanStack Query v5, Wouter, Recharts, Framer Motion, MapLibre GL |
-| Backend | Node.js, Express 5, TypeScript, tsx |
-| Database | PostgreSQL, Drizzle ORM, drizzle-zod |
-| AI | Google Gemini 2.5 Flash (report generation, budget estimation, translation) |
-| Auth | Replit OpenID Connect, express-session, connect-pg-simple |
-| Blockchain | SHA-256 hash chaining (crypto, built-in) |
-| Build | Vite 7 (frontend), esbuild (backend bundle) |
+| **Frontend** | React 18, TypeScript 5.9, Vite 7, Tailwind CSS 3.4, shadcn/ui, TanStack Query v5, Wouter, Framer Motion, Recharts, MapLibre GL |
+| **Backend** | Node.js, Express 5, TypeScript, tsx, Zod, Cookie-Parser, Helmet, Express Rate Limit |
+| **Database & Cache** | PostgreSQL (Supabase), Drizzle ORM, Drizzle-Zod, Upstash Redis (ioredis + memory LRU fallback) |
+| **AI & Vision** | Google Gemini 2.5 Flash / Vision (`@google/genai`, `@google/generative-ai`) |
+| **Blockchain Audit** | Built-in SHA-256 hash chaining (`crypto` module) |
+| **Authentication** | Custom Scrypt password hashing, Redis session store, HttpOnly cookies |
 
 ---
 
-## API Key Rotation
+## Key User Roles & Capabilities
 
-AI calls use three `COMPONENT_EXTRACTION_API` keys with automatic sequential failover:
-
-```
-COMPONENT_EXTRACTION_API_1  ← active by default
-COMPONENT_EXTRACTION_API_2  ← used when key 1 quota exhausted
-COMPONENT_EXTRACTION_API_3  ← used when key 2 quota exhausted
-```
-
-When a quota/rate-limit error is detected on the active key, the service switches to the next key and retries the request in the same call — transparent to the user.
-
----
-
-## User Roles
-
-| Role | Capabilities |
+| Role | Capabilities & Access |
 |---|---|
-| **Citizen** | Submit reports, view public ledger, bid tracking, submit feedback, raise whistleblower flags |
-| **Contractor** | Browse open contracts, submit bids, update work progress |
-| **Admin** | Verify reports, AI budget estimation, allocate budgets, accept bids, manage flags, view anti-corruption monitor |
+| **Public / Unauthenticated** | View public ledger (`/api/public-ledger`), inspect project hash verification (`/api/blockchain/verify`), view overall trust scores |
+| **Citizen** | Submit civic reports with photo evidence, use AI report generator, view personal reports (`/api/reports/me`), submit project feedback & ratings, flag suspicious reports |
+| **Contractor** | Browse open contract marketplace (`/api/reports/contracts`), submit competitive bids, track owned bids (`/api/bids/mine`), update progress on assigned infrastructure projects |
+| **Admin** | Review & verify citizen reports, trigger AI vision & budget cost estimation (`/api/cost-estimation/*`), allocate budgets, manage bidding marketplace & accept bids, review whistleblower flags, monitor anti-corruption metrics |
 
 ---
 
-## Demo Workflow
+## AI & Failover Configuration
 
-1. Citizen submits a civic issue (in any Indian language)
-2. AI structures the report; language is auto-translated
-3. Admin verifies → runs AI budget estimate → allocates budget
-4. Contract goes live on the marketplace
-5. Contractors submit competitive bids
-6. Admin accepts the best bid → contractor is assigned
-7. Contractor updates work progress
-8. Work completed → citizen submits feedback and rating
-9. Full record is hashed into the public blockchain ledger
+### Multi-Key API Failover
+Google Gemini AI service calls utilize a sequential failover strategy using three API keys:
+
+```text
+COMPONENT_EXTRACTION_API_1  ← Primary active key
+COMPONENT_EXTRACTION_API_2  ← Used if Key 1 encounters quota/rate limit
+COMPONENT_EXTRACTION_API_3  ← Used if Key 2 encounters quota/rate limit
+```
+
+When a rate limit (`429`) or quota depletion occurs on the active key, the system automatically switches to the next available key and retries the request seamlessly.
 
 ---
 
 ## Environment Variables
 
-| Variable | Purpose |
-|---|---|
-| `DATABASE_URL` | PostgreSQL connection string |
-| `SESSION_SECRET` | Express session signing secret |
-| `GOOGLE_API_KEY` | Gemini API key (translation & language detection) |
-| `COMPONENT_EXTRACTION_API_1` | Gemini key 1 (report generation, budget estimation) |
-| `COMPONENT_EXTRACTION_API_2` | Gemini key 2 (failover) |
-| `COMPONENT_EXTRACTION_API_3` | Gemini key 3 (failover) |
-| `REPL_ID` | Set automatically by Replit (OpenID Connect) |
+To run the application locally or in production, configure the following in `.env`:
+
+```env
+# Database & Cache
+DATABASE_URL=postgresql://user:password@host:5432/dbname
+REDIS_URL=rediss://default:password@host:port
+
+# Session Security
+SESSION_SECRET=your-random-32-character-secret
+
+# Google Gemini AI Keys
+GOOGLE_API_KEY=your_primary_gemini_key
+COMPONENT_EXTRACTION_API_1=your_gemini_key_1
+COMPONENT_EXTRACTION_API_2=your_gemini_key_2
+COMPONENT_EXTRACTION_API_3=your_gemini_key_3
+
+# Environment
+NODE_ENV=development
+PORT=5000
+```
 
 ---
 
-## Running Locally
+## Local Development & Setup
 
 ```bash
-# Install dependencies
+# 1. Install dependencies
 npm install
 
-# Push database schema
+# 2. Push database schema to PostgreSQL
 npm run db:push
 
-# Start development server (backend + frontend on port 5000)
+# 3. Start development server (Backend + Frontend served on port 5000)
 npm run dev
 
-# Production build
+# 4. Type check
+npm run check
+
+# 5. Production build and start
 npm run build
 npm run start
 ```
 
 ---
 
-## Roadmap
+## Roadmap & Future Enhancements
 
-- Real on-chain blockchain integration (Ethereum / Hyperledger)
-- Mobile app for citizen reporting
-- ML-based anomaly detection for corruption patterns
-- Government open-data API integrations
-- SMS/WhatsApp notifications for report status updates
+- On-Chain Smart Contract Integration (Ethereum / Polygon / Hyperledger)
+- Mobile Application (React Native / Flutter) for on-the-go citizen reporting
+- Automated IoT sensor integration for water level and road vibration monitoring
+- Government Open API integration for automatic municipality dispatch

@@ -171,6 +171,6 @@ export async function analyzeImages(
 
   // Merge: take highest-confidence result, union all damage observations
   const best = valid.reduce((a, b) => a.confidence >= b.confidence ? a : b);
-  const allDamage = [...new Set(valid.flatMap(r => r.visible_damage))];
+  const allDamage = Array.from(new Set(valid.flatMap(r => r.visible_damage)));
   return { ...best, visible_damage: allDamage };
 }

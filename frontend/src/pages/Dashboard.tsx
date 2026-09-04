@@ -16,7 +16,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { format } from "date-fns";
-import { CivicSignal } from "@/components/CivicSignal";
 
 const BID_STATUS_STYLES: Record<string, string> = {
   pending: "bg-amber-50 border-amber-200 text-amber-800 dark:bg-amber-500/10 dark:border-amber-500/25 dark:text-amber-300",
@@ -165,7 +164,7 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-8">
-      <div className="grid gap-6 border-b border-border pb-8 lg:grid-cols-[1fr_280px]">
+      <div className="grid gap-6 border-b border-border pb-8 lg:grid-cols-[1fr_auto] items-center">
         <div>
           <div className="mb-3 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[.2em] text-accent"><MapPinned className="h-3.5 w-3.5" /> Nagpur / Civic network</div>
           <h1 className="text-4xl font-serif font-semibold tracking-tight text-foreground">
@@ -180,7 +179,7 @@ export default function Dashboard() {
           </p>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-3 lg:mt-7">
+        <div className="flex flex-wrap items-center gap-3">
         {role === "citizen" && (
           <Link href="/create-report">
             <Button className="gap-2 shadow-lg shadow-primary/20 hover:shadow-primary/30 transition-all">
@@ -200,12 +199,6 @@ export default function Dashboard() {
           </Link>
         )}
         </div>
-      </div>
-
-      <div className="relative hidden overflow-hidden border border-border bg-card/70 lg:block">
-        <div className="absolute right-0 top-0 h-1 w-16 bg-accent" />
-        <CivicSignal compact />
-        <div className="absolute bottom-4 left-5"><p className="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-wider text-muted-foreground"><Sparkles className="h-3 w-3 text-accent" /> live civic signal</p><p className="mt-1 font-serif text-sm">Evidence is the new infrastructure.</p></div>
       </div>
 
       {role === "admin" && reports && (

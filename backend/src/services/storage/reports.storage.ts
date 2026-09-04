@@ -182,7 +182,7 @@ export async function createReport(insertReport: CreateReportInput): Promise<Rep
     return created;
   });
   await invalidateAll();
-  const [withImages] = await attachImages([toDisplayReport(report)]);
+  const [withImages] = await attachImages([toDisplayReport(report as any)]);
   return withImages;
 }
 
@@ -190,7 +190,7 @@ export async function updateReportStatus(id: string | number, status: string): P
   const [updated] = await db.update(reports).set({ status: toDbReportStatus(status) }).where(eq(reports.id, String(id))).returning();
   if (!updated) throw Object.assign(new Error("Report not found"), { status: 404 });
   await invalidateAll();
-  const [withImages] = await attachImages([toDisplayReport(updated)]);
+  const [withImages] = await attachImages([toDisplayReport(updated as any)]);
   return withImages;
 }
 
@@ -203,7 +203,7 @@ export async function assignContractor(id: string | number, data: AssignContract
   if (data.contractorId?.trim()) updateData.contractorId = data.contractorId;
   const [updated] = await db.update(reports).set(updateData).where(eq(reports.id, String(id))).returning();
   await invalidateAll();
-  return toDisplayReport(updated);
+  return toDisplayReport(updated as any);
 }
 
 export async function allocateBudget(reportId: string | number, data: AllocateBudgetData): Promise<Report> {
@@ -219,7 +219,7 @@ export async function allocateBudget(reportId: string | number, data: AllocateBu
   }).where(eq(reports.id, String(reportId))).returning();
   if (!updated) throw new ApiError(404, "Report not found");
   await invalidateAll();
-  return toDisplayReport(updated);
+  return toDisplayReport(updated as any);
 }
 
 export async function submitFeedback(id: string | number, data: SubmitFeedbackRequest & { citizenId?: string }): Promise<Report> {
@@ -227,16 +227,17 @@ export async function submitFeedback(id: string | number, data: SubmitFeedbackRe
   if (!report) throw new Error("Report not found");
   if (data.citizenId) {
     await db.insert(feedbacks).values({
+      id: crypto.randomUUID(),
       reportId: String(id),
       citizenId: data.citizenId,
       resolutionRating: data.rating,
       content: data.feedback,
       adminRating: data.rating,
-    });
+    } as any);
   }
   const [updated] = await db.update(reports).set({ status: FEEDBACK_STATUS }).where(eq(reports.id, String(id))).returning();
   await invalidateAll();
-  return toDisplayReport(updated);
+  return toDisplayReport(updated as any);
 }
 
 export async function updateReportTranslation(id: string | number, data: UpdateTranslationData): Promise<Report> {
@@ -244,7 +245,7 @@ export async function updateReportTranslation(id: string | number, data: UpdateT
     .set({ descriptionTranslated: data.descriptionTranslated, languageCode: data.languageCode })
     .where(eq(reports.id, String(id))).returning();
   await cache.del(KEY.byId(String(id)));
-  return toDisplayReport(updated);
+  return toDisplayReport(updated as any);
 }
 
 export async function updateProgress(reportId: string | number, contractorId: string, progressNote: string, status?: string): Promise<Report> {
@@ -256,7 +257,7 @@ export async function updateProgress(reportId: string | number, contractorId: st
     throw new ApiError(403, "This contract is assigned to another contractor");
   }
   
-  const updateData: Partial<typeof reports.$inferInsert> = { progressNote };
+  const updateData: any = { progressNote };
   if (status) {
     updateData.status = status;
   } else {
@@ -265,5 +266,5 @@ export async function updateProgress(reportId: string | number, contractorId: st
   
   const [updated] = await db.update(reports).set(updateData).where(eq(reports.id, String(reportId))).returning();
   await invalidateAll();
-  return toDisplayReport(updated);
+  return toDisplayReport(updated as any);
 }

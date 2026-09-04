@@ -40,7 +40,7 @@ function getRequestImages(req: Request, report: { images?: string | null }): Ima
 export const getCostEstimation = AsyncHandler(async (req: Request, res: Response) => {
   requireAdmin(req);
 
-  const estimation = await getLatestCostEstimation(req.params.reportId);
+  const estimation = await getLatestCostEstimation(String(req.params.reportId));
   if (!estimation) {
     return res.status(404).json({ message: "Cost estimation not found" });
   }
@@ -98,7 +98,7 @@ export const runComponentsStep = AsyncHandler(async (req: Request, res: Response
 export const runPricingAndSaveStep = AsyncHandler(async (req: Request, res: Response) => {
   requireAdmin(req);
 
-  const report = await storage.getReport(req.params.id);
+  const report = await storage.getReport(String(req.params.id));
   if (!report) throw new ApiError(404, "Report not found");
 
   const vision = (req.body.vision ?? null) as VisionAnalysisResult | null;

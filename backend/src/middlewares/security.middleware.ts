@@ -1,4 +1,5 @@
 import helmet from "helmet";
+// @ts-ignore
 import compression from "compression";
 import type { Express } from "express";
 

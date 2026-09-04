@@ -27,15 +27,17 @@ export function toDbReportStatus(status: string): Report["status"] {
   return (displayToDbStatus.get(status) ?? status) as Report["status"];
 }
 
-export function toDisplayReport(report: Report): Report {
+export function toDisplayReport(report: any): Report {
+  if (!report) return report;
   const displayStatus = report.status ? dbToDisplayStatus.get(report.status) ?? report.status : "Report Sent";
   return {
     ...report,
-    status: displayStatus as Report["status"],
+    status: displayStatus as any,
     timestamp: report.createdAt ?? null,
   };
 }
 
-export function toDisplayReports(reports: Report[]): Report[] {
+export function toDisplayReports(reports: any[]): Report[] {
+  if (!Array.isArray(reports)) return [];
   return reports.map(toDisplayReport);
 }

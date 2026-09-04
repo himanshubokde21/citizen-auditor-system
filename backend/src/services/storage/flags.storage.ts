@@ -7,6 +7,7 @@ import { cache, TTL } from "../../cache/redis";
 import type { ReportFlag } from "@shared/models/report-flags";
 import type { Report } from "@shared/models/reports";
 import type { CorruptionStats } from "../../types/storage.types";
+import { toDisplayReport } from "../report-status.service";
 
 const KEY = {
   counts: () => "flags:counts",
@@ -60,7 +61,7 @@ export async function getAllFlagsWithReports(): Promise<{ flag: ReportFlag; repo
   const result: { flag: ReportFlag; report: Report }[] = [];
   for (const flag of allFlags) {
     const [report] = await db.select().from(reports).where(eq(reports.id, flag.reportId));
-    if (report) result.push({ flag, report });
+    if (report) result.push({ flag, report: toDisplayReport(report as any) });
   }
   await cache.set(KEY.all(), result, TTL.MEDIUM);
   return result;
@@ -101,12 +102,12 @@ export async function getCorruptionStats(): Promise<CorruptionStats> {
     const entry = flagCountMap.get(r.id)!;
     const freq: Record<string, number> = {};
     for (const c of entry.categories) freq[c] = (freq[c] || 0) + 1;
-    return { report: r, flagCount: entry.count, topCategory: Object.entries(freq).sort(([, a], [, b]) => b - a)[0]?.[0] || "other" };
+    return { report: r as any, flagCount: entry.count, topCategory: Object.entries(freq).sort(([, a], [, b]) => b - a)[0]?.[0] || "other" };
   }).sort((a, b) => b.flagCount - a.flagCount);
   const bidCountMap = new Map<string, number>();
   for (const b of allBids) bidCountMap.set(b.reportId, (bidCountMap.get(b.reportId) || 0) + 1);
-  const singleBidContracts = allReports.filter(r => r.status !== "Budget Allocated" && r.contractorId).filter(r => (bidCountMap.get(r.id) || 0) === 1).map(r => ({ report: r, bidCount: 1 }));
-  const directAssignments = allReports.filter(r => r.contractorId && (bidCountMap.get(r.id) || 0) === 0).map(r => ({ report: r }));
+  const singleBidContracts = allReports.filter(r => r.status !== "Budget Allocated" && r.contractorId).filter(r => (bidCountMap.get(r.id) || 0) === 1).map(r => ({ report: r as any, bidCount: 1 }));
+  const directAssignments = allReports.filter(r => r.contractorId && (bidCountMap.get(r.id) || 0) === 0).map(r => ({ report: r as any }));
   const contractorConcentration = Array.from(allReports.filter(r => r.contractorId).reduce((map, r) => map.set(r.contractorId!, (map.get(r.contractorId!) || 0) + 1), new Map<string, number>()).entries()).map(([contractorId, count]) => ({ contractorId, contractorName: contractorId, count })).sort((a, b) => b.count - a.count);
   const totalReports = allReports.length || 1;
   const trustScore = Math.max(0, Math.min(100, 100 - (flaggedReports.length / totalReports) * 40 - (directAssignments.length / totalReports) * 30 - (singleBidContracts.length / totalReports) * 20));
