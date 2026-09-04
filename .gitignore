@@ -9,5 +9,3 @@ attached_assets/
 skills-lock.json
 .upm/
 .config/
-setup.bat
-dist/*
