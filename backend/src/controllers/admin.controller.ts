@@ -63,7 +63,7 @@ export const getFlags = AsyncHandler(async (req: Request, res: Response) => {
 export const approveFlag = AsyncHandler(async (req: Request, res: Response) => {
     if (req.users?.role !== "admin") throw new ApiError(403, "Admin only");
 
-    const approveFlag = await storage.approveFlag(req.params.id);
+    const approveFlag = await storage.approveFlag(String(req.params.id));
     res
     .status(200)
     .json(
@@ -73,7 +73,7 @@ export const approveFlag = AsyncHandler(async (req: Request, res: Response) => {
 
 export const dismissFlag = AsyncHandler(async (req: Request, res: Response) => {
     if (req.users?.role !== "admin") throw new ApiError(403, "Admin only");
-    await storage.dismissFlag(req.params.id);
+    await storage.dismissFlag(String(req.params.id));
     res
     .status(200)
     .json(

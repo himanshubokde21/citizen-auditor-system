@@ -19,19 +19,7 @@ import { DialogTrigger } from "@radix-ui/react-dialog";
 import { BidsDialog } from "./BidsDialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { FLAG_CATEGORIES, FLAG_CATEGORY_LABELS, type FlagCategory } from "@shared/schema";
-
-const statusColors: Record<string, string> = {
-  "Report Sent": "bg-pink-100 text-pink-800 dark:bg-pink-500/15 dark:text-pink-300",
-  "Received": "bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300",
-  "Admin Verified": "bg-purple-100 text-purple-800 dark:bg-purple-500/15 dark:text-purple-300",
-  "Budget Allocated": "bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300",
-  "Contractor Selected": "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",
-  "Work Started": "bg-teal-100 text-teal-800 dark:bg-teal-500/15 dark:text-teal-300",
-  "Work Completed": "bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-500/15 dark:text-fuchsia-300",
-  "Feedback Submitted": "bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300",
-  "Under Investigation": "bg-orange-100 text-orange-800 dark:bg-orange-500/15 dark:text-orange-300",
-  "Cancelled": "bg-red-100 text-red-900 dark:bg-red-500/20 dark:text-red-300",
-};
+import { getStatusBadgeClass } from "@/lib/statusTheme";
 
 const STATUS_STEPS = [
   "Report Sent", "Received", "Admin Verified", "Budget Allocated",
@@ -273,7 +261,7 @@ export function ReportCard({
       <CardHeader className="pb-3 relative">
         <div className="flex justify-between items-start gap-4">
           <div>
-            <Badge variant="outline" className={`${statusColors[report.status]} border-none mb-2 px-3 py-1 font-semibold`}>
+            <Badge variant="outline" className={`${getStatusBadgeClass(report.status)} border px-3 py-1 font-semibold mb-2`}>
               {report.status}
             </Badge>
             <h3 className="font-serif font-bold text-xl leading-tight group-hover:text-primary transition-colors">{report.complaintType}</h3>
@@ -313,7 +301,7 @@ export function ReportCard({
           <span className="text-border">|</span>
           <div className="flex items-center gap-1.5">
             <Calendar className="w-4 h-4 text-primary/60" />
-            <span>{format(new Date(report.timestamp), 'MMM d')}</span>
+            <span>{report.timestamp ? format(new Date(report.timestamp), 'MMM d') : '—'}</span>
           </div>
           {hasNonEnglish && detectedLangCode && (
             <>
@@ -628,17 +616,17 @@ export function ReportCard({
 
         {/* ─── Admin actions ───────────────────────────────────── */}
 
-        {userRole === "admin" && report.status === "Report Sent" && (
+        {userRole === "admin" && (report.status === "report Send" || report.status === ("Report Sent" as any)) && (
           <Button size="sm" className="w-full font-bold" onClick={() => handleStatusChange("report Received")} disabled={isUpdating}>
             Acknowledge Receipt
           </Button>
         )}
-        {userRole === "admin" && report.status === "Received" && (
+        {userRole === "admin" && (report.status === "report Received" || report.status === ("Received" as any)) && (
           <Button size="sm" className="w-full font-bold" onClick={() => handleStatusChange("report varified")} disabled={isUpdating}>
             Verify Authenticity
           </Button>
         )}
-        {userRole === "admin" && report.status === "Admin Verified" && !report.budget && (
+        {userRole === "admin" && (report.status === "report varified" || report.status === ("Admin Verified" as any)) && !report.budget && (
           <Button size="sm" className="w-full font-bold bg-primary hover:bg-primary/90" onClick={() => onAssignClick && onAssignClick()}>
             Publish to Marketplace
           </Button>
@@ -677,7 +665,7 @@ export function ReportCard({
             Start Work
           </Button>
         )}
-        {userRole === "contractor" && report.status === "Work Started" && (
+        {userRole === "contractor" && (report.status === "work started" || report.status === ("Work Started" as any)) && (
           <>
             <Button
               size="sm"
@@ -697,7 +685,7 @@ export function ReportCard({
         )}
 
         {/* ─── Citizen actions ────────────────────────────────── */}
-        {userRole === "citizen" && report.status === "Work Completed" && !report.citizenRating && (
+        {userRole === "citizen" && (report.status === "work done" || report.status === ("Work Completed" as any)) && !report.citizenRating && (
           <Dialog open={isFeedbackOpen} onOpenChange={setIsFeedbackOpen}>
             <DialogTrigger asChild>
               <Button size="sm" variant="default" className="w-full shadow-md font-bold">
@@ -731,21 +719,21 @@ export function ReportCard({
           </Dialog>
         )}
 
-        {report.status === "Under Investigation" && (
+        {report.status === ("Under Investigation" as any) && (
           <div className="flex items-center justify-center gap-2 text-[11px] font-semibold text-orange-700 bg-orange-50 dark:bg-orange-500/10 dark:text-orange-300 border border-orange-200 dark:border-orange-500/30 rounded-lg px-3 py-2 w-full">
             <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
             Under Investigation — Pending admin review
           </div>
         )}
 
-        {report.status === "Cancelled" && (
+        {report.status === ("Cancelled" as any) && (
           <div className="flex items-center justify-center gap-2 text-[11px] font-semibold text-red-700 bg-red-50 dark:bg-red-500/10 dark:text-red-300 border border-red-200 dark:border-red-500/30 rounded-lg px-3 py-2 w-full">
             <Zap className="w-3.5 h-3.5 shrink-0" />
             Cancelled — Flag approved by admin
           </div>
         )}
 
-        {userRole === "citizen" && report.status !== "work done" && report.status !== "feedback" && report.status !== "done" && report.status !== "Cancelled" && report.status !== "Under Investigation" && (
+        {userRole === "citizen" && report.status !== "work done" && report.status !== "feedback" && report.status !== "done" && report.status !== ("Cancelled" as any) && report.status !== ("Under Investigation" as any) && (
           <div className="flex items-center justify-center gap-2 text-[10px] text-muted-foreground/60 font-mono w-full text-center mt-1">
             <ShieldCheck className="w-3 h-3" />
             IMMUTABLE_LEDGER_SYNC_ACTIVE

@@ -219,7 +219,7 @@ export default function CreateReport() {
             <input type="hidden" {...register("complaintType", { required: true })} />
             <Select
               value={watch("complaintType")}
-              onValueChange={(value) => setValue("complaintType", value, { shouldValidate: true })}
+              onValueChange={(value) => setValue("complaintType", value as any, { shouldValidate: true })}
             >
               <SelectTrigger data-testid="input-complaint-type">
                 <SelectValue placeholder="Select report type" />

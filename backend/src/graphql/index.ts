@@ -120,7 +120,7 @@ const resolvers = {
 
     blockchainStatus: async () => {
       const reports = await getAllReports();
-      const sorted = [...reports].sort((a, b) => a.id - b.id);
+      const sorted = [...reports].sort((a, b) => (String(a.id) > String(b.id) ? 1 : -1));
       const invalidBlocks: string[] = [];
       for (let i = 1; i < sorted.length; i++) {
         if (sorted[i].previousHash !== sorted[i - 1].currentHash) {

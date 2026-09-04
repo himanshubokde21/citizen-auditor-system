@@ -97,7 +97,7 @@ export function AssignContractorDialog({
         requiredSkills: data.requiredSkills,
       }) }, ["Reports"]);
     },
-    onSuccess: (res) => {
+    onSuccess: (res: any) => {
       queryClient.invalidateQueries({ queryKey: ["/api/reports"] });
       queryClient.invalidateQueries({ queryKey: ["/api/reports/all"] });
       const status = res?.inflationStatus;

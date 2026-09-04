@@ -40,7 +40,7 @@ export const listAvailableContracts = AsyncHandler(async (req: Request, res: Res
 })
 
 export const getReport = AsyncHandler(async (req: Request, res: Response) => {
-  const report = await storage.getReport(req.params.id);
+  const report = await storage.getReport(String(req.params.id));
   if (!report) return res.status(404).json({ message: "Report not found" });
   if (req.users?.role !== "admin") {
     const allowedReports = await storage.getReportsByUser(req.users?.id as string);
@@ -106,9 +106,9 @@ export const updateStatus = AsyncHandler(async (req: Request, res: Response) => 
     if (req.users?.role !== "admin") throw new ApiError(403, "Admin access required");
 
     const input = req.body;
-    const report = await storage.updateReportStatus(req.params.id, input.status);
+    const report = await storage.updateReportStatus(String(req.params.id), input.status);
     const costEstimate = input.status === "Admin Verified" || input.status === "report varified"
-      ? await ensureReportCostEstimation(req.params.id)
+      ? await ensureReportCostEstimation(String(req.params.id))
       : null;
     res
     .status(200)
@@ -121,7 +121,7 @@ export const assignContractor = AsyncHandler(async (req: Request, res: Response)
   if (req.users?.role !== "admin") throw new ApiError(403, "Admin access required");
 
   const input: AssignContractorRequest = req.body;
-  const report = await storage.assignContractor(req.params.id, input);
+  const report = await storage.assignContractor(String(req.params.id), input);
   res
   .status(200)
   .json(
@@ -133,7 +133,7 @@ export const submitFeedback = AsyncHandler(async (req: Request, res: Response) =
     if (req.users?.role !== "citizen") throw new ApiError(403, "Citizen access required");
 
     const input = req.body;
-    const report = await storage.submitFeedback(req.params.id, input);
+    const report = await storage.submitFeedback(String(req.params.id), input);
     res
     .status(200)
     .json(
@@ -155,7 +155,7 @@ export const updateProgress = AsyncHandler(async (req: Request, res: Response) =
   const contractorId = await storage.getContractorIdByUserId(userId);
   if (!contractorId) throw new ApiError(403, "Contractor record not found");
   
-  const report = await storage.updateProgress(req.params.id, contractorId, input.progressNote, input.status);
+  const report = await storage.updateProgress(String(req.params.id), contractorId, input.progressNote, input.status);
   res
   .status(200)
   .json(
@@ -230,7 +230,7 @@ export const translateFreeText = AsyncHandler(async (req: Request, res: Response
 })
 
 export const translateReport = AsyncHandler(async (req: Request, res: Response) => {
-    const report = await storage.getReport(req.params.id);
+    const report = await storage.getReport(String(req.params.id));
     if (!report) return res.status(404).json({ message: "Report not found" });
 
     const originalText = report.descriptionOriginal || report.description;
@@ -261,7 +261,7 @@ export const translateReport = AsyncHandler(async (req: Request, res: Response) 
     }
 
     const translated = await translateText(originalText, "English");
-    await storage.updateReportTranslation(req.params.id, {
+    await storage.updateReportTranslation(String(req.params.id), {
       descriptionOriginal: originalText,
       descriptionTranslated: translated,
       languageCode: detectedLang,

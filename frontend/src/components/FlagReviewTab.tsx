@@ -96,7 +96,7 @@ function FlagAnalyticsSection({ flagRows }: { flagRows: any[] }) {
     acc[cat] = (acc[cat] || 0) + 1;
     return acc;
   }, {} as Record<string, number>);
-  const categoryData = Object.entries(categoryMap)
+  const categoryData = (Object.entries(categoryMap) as [string, number][])
     .map(([name, value]) => ({ name, value }))
     .sort((a, b) => b.value - a.value);
 
@@ -542,8 +542,8 @@ export function FlagReviewTab() {
             <Clock className="w-4 h-4 text-amber-500" />
             Pending Review ({pending.length})
           </h3>
-          {pending.map(({ flag, report }) => (
-            <FlagCard key={flag.id} flag={flag} report={report} />
+          {pending.map(({ flag, report }, idx) => (
+            <FlagCard key={(flag as any).id || idx} flag={flag} report={report} />
           ))}
         </div>
       )}
@@ -555,8 +555,8 @@ export function FlagReviewTab() {
             <CheckCircle2 className="w-4 h-4" />
             Resolved ({resolved.length})
           </h3>
-          {resolved.map(({ flag, report }) => (
-            <FlagCard key={flag.id} flag={flag} report={report} />
+          {resolved.map(({ flag, report }, idx) => (
+            <FlagCard key={(flag as any).id || idx} flag={flag} report={report} />
           ))}
         </div>
       )}

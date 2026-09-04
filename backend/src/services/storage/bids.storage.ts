@@ -6,6 +6,7 @@ import { eq, desc, and } from "drizzle-orm";
 import type { Bid, BidWithContractor } from "@shared/models/bids";
 import type { Report } from "@shared/models/reports";
 import type { SubmitBidData } from "../../types/storage.types";
+import { toDisplayReport } from "../report-status.service";
 
 export async function submitBid(data: SubmitBidData): Promise<Bid> {
   const [bid] = await db.insert(bids).values({
@@ -55,7 +56,7 @@ export async function getMyBids(contractorId: string): Promise<(Bid & { report: 
   const result: (Bid & { report: Report })[] = [];
   for (const bid of myBids) {
     const [report] = await db.select().from(reports).where(eq(reports.id, bid.reportId));
-    if (report) result.push({ ...bid, report });
+    if (report) result.push({ ...bid, report: toDisplayReport(report as any) });
   }
   return result;
 }
@@ -79,5 +80,5 @@ export async function acceptBid(bidId: string | number): Promise<Report> {
     duration: bid.completionTime,
     status: "Contractor Selected",
   }).where(eq(reports.id, bid.reportId)).returning();
-  return updated;
+  return toDisplayReport(updated as any);
 }

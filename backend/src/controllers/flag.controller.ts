@@ -5,13 +5,12 @@ import { ApiError } from "../utils/ApiError.util";
 import { ApiResponse } from "../utils/ApiResponse.util";
 
 export const flagReport = AsyncHandler(async (req: Request, res: Response) => {
-  const reportId = req.params.id;
+  const reportId = String(req.params.id);
   const userId = req.users?.id as string;
   const { category, reason } = req.body;
 
   const profile = await storage.getUserById(userId);
   if (profile?.role !== "citizen") throw new ApiError(403, "Only citizens can raise flags");
-
 
   const alreadyFlagged = await storage.hasUserFlaggedReport(reportId, userId);
   if (alreadyFlagged) throw new ApiError(409, "You have already flagged this report");
@@ -23,7 +22,7 @@ export const flagReport = AsyncHandler(async (req: Request, res: Response) => {
 })
 
 export const checkMyFlag = AsyncHandler(async (req: Request, res: Response) => {
-  const reportId = req.params.id;
+  const reportId = String(req.params.id);
   const userId = req.users?.id as string;
   const flagged = await storage.hasUserFlaggedReport(reportId, userId);
   res

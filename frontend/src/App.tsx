@@ -1,4 +1,4 @@
-import { Switch, Route } from "wouter";
+import { Switch, Route, Redirect } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -12,6 +12,7 @@ import { ThemeProvider } from "@/contexts/ThemeContext";
 
 import NotFound from "@/pages/not-found";
 import AuthPage from "@/pages/AuthPage";
+import LandingPage from "@/pages/LandingPage";
 import Dashboard from "@/pages/Dashboard";
 import CreateReport from "@/pages/CreateReport";
 import PublicLedger from "@/pages/PublicLedger";
@@ -43,6 +44,7 @@ function AuthenticatedApp() {
     <Layout>
       <Switch>
         <Route path="/" component={Dashboard} />
+        <Route path="/dashboard" component={Dashboard} />
         <Route path="/create-report" component={CreateReport} />
         <Route path="/public-ledger" component={PublicLedger} />
         <Route path="/contracts" component={ContractMarketplace} />
@@ -68,10 +70,25 @@ function Router() {
   }
 
   if (!user) {
-    return <AuthPage />;
+    return (
+      <Switch>
+        <Route path="/auth" component={AuthPage} />
+        <Route path="/landing" component={LandingPage} />
+        <Route path="/" component={LandingPage} />
+        <Route component={LandingPage} />
+      </Switch>
+    );
   }
 
-  return <AuthenticatedApp />;
+  return (
+    <Switch>
+      <Route path="/auth">
+        <Redirect to="/dashboard" />
+      </Route>
+      <Route path="/landing" component={LandingPage} />
+      <Route component={AuthenticatedApp} />
+    </Switch>
+  );
 }
 
 function App() {
