@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "http";
-import { createApp } from "../backend/src/app";
+import { createApp } from "./app";
 
 let appInstance: any = null;
 

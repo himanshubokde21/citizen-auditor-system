@@ -2,6 +2,8 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "path";
 
+const rootDir = process.cwd();
+
 export default defineConfig({
   plugins: [
     react(),
@@ -12,13 +14,13 @@ export default defineConfig({
   ],
   resolve: {
     alias: {
-      "@": path.resolve(import.meta.dirname, "frontend", "src"),
-      "@shared": path.resolve(import.meta.dirname, "shared"),
+      "@": path.resolve(rootDir, "frontend", "src"),
+      "@shared": path.resolve(rootDir, "shared"),
     },
   },
-  root: path.resolve(import.meta.dirname, "frontend"),
+  root: path.resolve(rootDir, "frontend"),
   build: {
-    outDir: path.resolve(import.meta.dirname, "dist/public"),
+    outDir: path.resolve(rootDir, "dist/public"),
     emptyOutDir: true,
   },
   server: {

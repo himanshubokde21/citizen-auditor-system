@@ -1,6 +1,5 @@
 {
   "include": [
-    "api/**/*",
     "frontend/src/**/*",
     "shared/**/*",
     "backend/src/**/*",
