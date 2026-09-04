@@ -1,5 +1,6 @@
 {
   "include": [
+    "api/**/*",
     "frontend/src/**/*",
     "shared/**/*",
     "backend/src/**/*",
@@ -33,11 +34,13 @@
       "@/*": [
         "./frontend/src/*"
       ],
+      "@backend/*": [
+        "./backend/src/*"
+      ],
       "@shared/*": [
         "shared/*",
         "shared/constants/*"
       ]
-    },
-
+    }
   }
 }
