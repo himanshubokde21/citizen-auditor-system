@@ -56634,12 +56634,12 @@ var require_websocket_server = __commonJS({
   }
 });
 
-// api/index.ts
-var index_exports = {};
-__export(index_exports, {
+// backend/src/vercel.ts
+var vercel_exports = {};
+__export(vercel_exports, {
   default: () => handler
 });
-module.exports = __toCommonJS(index_exports);
+module.exports = __toCommonJS(vercel_exports);
 
 // backend/src/app.ts
 var import_express9 = __toESM(require_express2(), 1);
@@ -93982,7 +93982,7 @@ async function createApp() {
   return { app, httpServer };
 }
 
-// api/index.ts
+// backend/src/vercel.ts
 var appInstance = null;
 async function handler(req, res) {
   if (!appInstance) {

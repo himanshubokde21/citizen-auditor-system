@@ -72,7 +72,7 @@ async function buildAll() {
 
   console.log("building vercel serverless function...");
   await esbuild({
-    entryPoints: ["api/index.ts"],
+    entryPoints: ["backend/src/vercel.ts"],
     platform: "node",
     bundle: true,
     format: "cjs",
