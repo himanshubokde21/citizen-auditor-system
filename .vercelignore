@@ -1,4 +1,6 @@
-backend
+# Keep the API implementation in the deployment source. `api/index.ts` imports
+# `backend/src/app`, so excluding this directory causes Vercel's function
+# bundler (and `npm run build`) to fail to resolve the server entry point.
 node_modules
 dist
 .env
