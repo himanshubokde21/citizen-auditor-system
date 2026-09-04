@@ -3,7 +3,7 @@ import { build as viteBuild } from "vite";
 import { rm, readFile } from "fs/promises";
 import path from "path";
 
-const rootDir = path.resolve(import.meta.dirname, "..");
+const rootDir = process.cwd();
 
 // server deps to bundle to reduce openat(2) syscalls
 // which helps cold start times
@@ -66,8 +66,6 @@ async function buildAll() {
     alias,
     define: {
       "process.env.NODE_ENV": '"production"',
-      "import.meta.dirname": "__dirname",
-      "import.meta.filename": "__filename",
     },
     minify: true,
     external: externals,
@@ -84,8 +82,6 @@ async function buildAll() {
     alias,
     define: {
       "process.env.NODE_ENV": '"production"',
-      "import.meta.dirname": "__dirname",
-      "import.meta.filename": "__filename",
     },
     minify: false,
     external: externals,
