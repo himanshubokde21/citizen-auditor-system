@@ -3,6 +3,8 @@ import { build as viteBuild } from "vite";
 import { rm, readFile } from "fs/promises";
 import path from "path";
 
+const rootDir = path.resolve(import.meta.dirname, "..");
+
 // server deps to bundle to reduce openat(2) syscalls
 // which helps cold start times
 const allowlist = [
@@ -34,13 +36,15 @@ const allowlist = [
 ];
 
 async function buildAll() {
-  await rm("dist", { recursive: true, force: true });
+  await rm(path.resolve(rootDir, "dist"), { recursive: true, force: true });
 
   console.log("building client...");
-  await viteBuild();
+  await viteBuild({
+    configFile: path.resolve(rootDir, "vite.config.ts"),
+  });
 
   console.log("building server...");
-  const pkg = JSON.parse(await readFile("package.json", "utf-8"));
+  const pkg = JSON.parse(await readFile(path.resolve(rootDir, "package.json"), "utf-8"));
   const allDeps = [
     ...Object.keys(pkg.dependencies || {}),
     ...Object.keys(pkg.devDependencies || {}),
@@ -48,17 +52,17 @@ async function buildAll() {
   const externals = allDeps.filter((dep) => !allowlist.includes(dep));
 
   const alias = {
-    "@": path.resolve("frontend/src"),
-    "@backend": path.resolve("backend/src"),
-    "@shared": path.resolve("shared"),
+    "@": path.resolve(rootDir, "frontend/src"),
+    "@backend": path.resolve(rootDir, "backend/src"),
+    "@shared": path.resolve(rootDir, "shared"),
   };
 
   await esbuild({
-    entryPoints: ["backend/src/index.ts"],
+    entryPoints: [path.resolve(rootDir, "backend/src/index.ts")],
     platform: "node",
     bundle: true,
     format: "cjs",
-    outfile: "dist/index.cjs",
+    outfile: path.resolve(rootDir, "dist/index.cjs"),
     alias,
     define: {
       "process.env.NODE_ENV": '"production"',
@@ -72,11 +76,11 @@ async function buildAll() {
 
   console.log("building vercel serverless function...");
   await esbuild({
-    entryPoints: ["backend/src/vercel.ts"],
+    entryPoints: [path.resolve(rootDir, "backend/src/vercel.ts")],
     platform: "node",
     bundle: true,
     format: "cjs",
-    outfile: "api/index.js",
+    outfile: path.resolve(rootDir, "api/index.js"),
     alias,
     define: {
       "process.env.NODE_ENV": '"production"',
