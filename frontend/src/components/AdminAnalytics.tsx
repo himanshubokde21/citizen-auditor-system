@@ -27,19 +27,19 @@ import {
 import { useLanguage } from "@/contexts/LanguageContext";
 
 const STATUS_COLORS: Record<string, string> = {
-  "Report Sent":         "#f472b6",
-  "Received":            "#60a5fa",
-  "Admin Verified":      "#a78bfa",
-  "Budget Allocated":    "#f87171",
-  "Contractor Selected": "#fbbf24",
-  "Work Started":        "#34d399",
-  "Work Completed":      "#e879f9",
-  "Feedback Submitted":  "#38bdf8",
-  "Under Investigation": "#fb923c",
-  "Cancelled":           "#94a3b8",
+  "Report Sent":         "#F2A33A",
+  "Received":            "#6A6FC4",
+  "Admin Verified":      "#33377A",
+  "Budget Allocated":    "#CC7724",
+  "Contractor Selected": "#E9932C",
+  "Work Started":         "#6A6FC4",
+  "Work Completed":      "#23265E",
+  "Feedback Submitted":  "#AEB3E0",
+  "Under Investigation": "#9A4F1F",
+  "Cancelled":           "#8589B2",
 };
 
-const PIE_FALLBACK = ["#3b82f6","#cc3b86","#10b981","#f59e0b","#ef4444","#8b5cf6","#ee7cff"];
+const PIE_FALLBACK = ["#6A6FC4", "#33377A", "#F2A33A", "#CC7724", "#AEB3E0", "#23265E", "#E3D4B8"];
 
 const formatRupee = (v: number) =>
   v >= 100000
@@ -284,8 +284,8 @@ export function AdminAnalytics({ reports }: { reports: Report[] }) {
                 <XAxis type="number" fontSize={10} tickLine={false} axisLine={false} stroke="hsl(var(--muted-foreground))" />
                 <YAxis type="category" dataKey="area" fontSize={10} tickLine={false} axisLine={false} width={110} stroke="hsl(var(--muted-foreground))" />
                 <Tooltip content={<CustomTooltip />} />
-                <Bar dataKey="count" fill="#6366f1" radius={[0, 4, 4, 0]} barSize={18} name="Reports">
-                  <LabelList dataKey="count" position="right" fontSize={10} fontWeight="bold" fill="#6366f1" />
+                <Bar dataKey="count" fill="#6A6FC4" radius={[0, 4, 4, 0]} barSize={18} name="Reports">
+                  <LabelList dataKey="count" position="right" fontSize={10} fontWeight="bold" fill="#6A6FC4" />
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
@@ -368,7 +368,7 @@ export function AdminAnalytics({ reports }: { reports: Report[] }) {
                     tickFormatter={formatRupee}
                   />
                   <Tooltip content={<BudgetTooltip />} />
-                  <Bar dataKey="budget" fill="#0ea5e9" radius={[4, 4, 0, 0]} barSize={28} name="Budget" />
+                  <Bar dataKey="budget" fill="#F2A33A" radius={[4, 4, 0, 0]} barSize={28} name="Budget" />
                 </BarChart>
               </ResponsiveContainer>
             )}

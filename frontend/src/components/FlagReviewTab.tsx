@@ -34,7 +34,7 @@ const FLAG_STATUS_LABELS: Record<string, string> = {
   dismissed: "Dismissed",
 };
 
-const PIE_COLORS = ["#f97316","#ef4444","#a855f7","#3b82f6","#10b981","#f59e0b","#ec4899"];
+const PIE_COLORS = ["#F2A33A", "#6A6FC4", "#33377A", "#CC7724", "#AEB3E0", "#23265E", "#E3D4B8"];
 
 function InflationBadge({ pct }: { pct: number | null }) {
   if (pct == null) return <span className="text-xs text-muted-foreground">N/A</span>;

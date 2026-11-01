@@ -106,16 +106,16 @@ export default function AdminMap() {
 
   const getStatusColor = (status: string) => {
     const statusColorMap: Record<string, { bg: string; text: string }> = {
-      "Report Sent": { bg: "#fce7f3", text: "#c2145c" },
-      "Received": { bg: "#bfdbfe", text: "#1e40af" },
-      "Admin Verified": { bg: "#e9d5ff", text: "#7e22ce" },
-      "Budget Allocated": { bg: "#fee2e2", text: "#dc2626" },
-      "Contractor Selected": { bg: "#fef3c7", text: "#d97706" },
-      "Work Started": { bg: "#ccfbf1", text: "#0d9488" },
-      "Work Completed": { bg: "#f3e8ff", text: "#d91e63" },
-      "Feedback Submitted": { bg: "#bfdbfe", text: "#1e40af" }
+      "Report Sent": { bg: "#FCE7C4", text: "#743A1B" },
+      "Received": { bg: "#E4E3F6", text: "#33377A" },
+      "Admin Verified": { bg: "#C6C5E9", text: "#23265E" },
+      "Budget Allocated": { bg: "#F8D18A", text: "#4F291B" },
+      "Contractor Selected": { bg: "#FFF6E7", text: "#9A4F1F" },
+      "Work Started": { bg: "#dcfce7", text: "#166534" },
+      "Work Completed": { bg: "#33377A", text: "#F3E9D7" },
+      "Feedback Submitted": { bg: "#AEB3E0", text: "#1E2150" }
     };
-    return statusColorMap[status] || { bg: "#f3f4f6", text: "#313a49" };
+    return statusColorMap[status] || { bg: "#F3E9D7", text: "#1E2150" };
   };
 
   const getSeverityColor = (score: number) => {
@@ -146,14 +146,14 @@ export default function AdminMap() {
         const severityColor = getSeverityColor(c.severityScore);
 
         const popup = new maplibregl.Popup({ offset: 25 }).setHTML(
-          `<div style="padding: 8px; display: flex; flex-direction: column; gap: 4px; font-family: system-ui, -apple-system, sans-serif;">
+          `<div style="padding: 8px; display: flex; flex-direction: column; gap: 4px; font-family: system-ui, -apple-system, sans-serif; background: #F3E9D7; color: #1E2150; border-radius: 8px;">
             <h3 style="font-weight: bold; font-size: 14px; margin: 0;">${c.area}</h3>
-            <p style="font-size: 12px; color: #6b7280; margin: 0;">${c.complaintType}</p>
+            <p style="font-size: 12px; color: #5359A9; margin: 0;">${c.complaintType}</p>
             <div style="display: flex; gap: 6px; flex-wrap: wrap;">
               <span style="padding: 3px 8px; font-size: 10px; background-color: ${statusColor.bg}; color: ${statusColor.text}; border-radius: 4px; font-weight: 500;">${c.status}</span>
               <span style="padding: 3px 8px; font-size: 10px; background-color: ${severityColor.bg}; color: ${severityColor.text}; border-radius: 4px; font-weight: 600;">Score: ${c.severityScore}/100</span>
             </div>
-            <p style="font-size: 10px; margin: 4px 0 0 0; color: #4b5563; line-height: 1.3;">${c.description.substring(0, 60)}${c.description.length > 60 ? '...' : ''}</p>
+            <p style="font-size: 10px; margin: 4px 0 0 0; color: #33377A; line-height: 1.3;">${c.description.substring(0, 60)}${c.description.length > 60 ? '...' : ''}</p>
           </div>`
         );
 
@@ -162,7 +162,7 @@ export default function AdminMap() {
         el.style.height = '24px';
         el.style.borderRadius = '50%';
         el.style.backgroundColor = severityMarkerColor;
-        el.style.border = '3px solid white';
+        el.style.border = '3px solid #F3E9D7';
         el.style.cursor = 'pointer';
         el.style.boxShadow = '0 2px 4px rgba(0,0,0,0.2)';
 
@@ -203,12 +203,12 @@ export default function AdminMap() {
             'interpolate',
             ['linear'],
             ['heatmap-density'],
-            0, 'rgba(33,102,172,0)',
-            0.2, 'rgb(103,169,207)',
-            0.4, 'rgb(209,229,240)',
-            0.6, 'rgb(253,219,199)',
-            0.8, 'rgb(239,138,98)',
-            1, 'rgb(178,24,43)'
+            0, 'rgba(30,33,80,0)',
+            0.2, 'rgb(83,89,169)',
+            0.4, 'rgb(174,179,224)',
+            0.6, 'rgb(248,209,138)',
+            0.8, 'rgb(242,163,58)',
+            1, 'rgb(154,79,31)'
           ],
           'heatmap-radius': 30,
           'heatmap-opacity': 0.8
