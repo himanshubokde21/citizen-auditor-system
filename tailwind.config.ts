@@ -1,5 +1,47 @@
 import type { Config } from "tailwindcss";
 
+const duskNeutrals = {
+  50: "#F8F2E8",
+  100: "#F3E9D7",
+  200: "#E3D4B8",
+  300: "#D9C9A8",
+  400: "#AEB3E0",
+  500: "#8589B2",
+  600: "#6A6FC4",
+  700: "#33377A",
+  800: "#23265E",
+  900: "#1E2150",
+  950: "#12143A",
+};
+
+const duskIndigo = {
+  50: "#F1F0FB",
+  100: "#E4E3F6",
+  200: "#C6C5E9",
+  300: "#9D9FD9",
+  400: "#7E82D0",
+  500: "#6A6FC4",
+  600: "#5359A9",
+  700: "#33377A",
+  800: "#2A2E6B",
+  900: "#23265E",
+  950: "#1E2150",
+};
+
+const duskAmber = {
+  50: "#FFF6E7",
+  100: "#FCE7C4",
+  200: "#F8D18A",
+  300: "#F5BC5E",
+  400: "#F2A33A",
+  500: "#E9932C",
+  600: "#CC7724",
+  700: "#9A4F1F",
+  800: "#743A1B",
+  900: "#4F291B",
+  950: "#301B14",
+};
+
 export default {
   darkMode: ["class"],
   content: ["./frontend/index.html", "./frontend/src/**/*.{js,jsx,ts,tsx}", "./backend/shared/**/*.{ts,tsx}"],
@@ -11,6 +53,25 @@ export default {
         sm: ".1875rem", /* 3px */
       },
       colors: {
+        // Keep the existing utility class names, but use the shared dusk palette.
+        slate: duskNeutrals,
+        gray: duskNeutrals,
+        zinc: duskNeutrals,
+        stone: duskNeutrals,
+        teal: duskAmber,
+        orange: duskAmber,
+        yellow: duskAmber,
+        rose: duskAmber,
+        blue: duskIndigo,
+        cyan: duskIndigo,
+        sky: duskIndigo,
+        indigo: duskIndigo,
+        violet: duskIndigo,
+        purple: duskIndigo,
+        pink: duskIndigo,
+        fuchsia: duskIndigo,
+        white: "#F3E9D7",
+        black: "#12143A",
         // Flat / base colors (regular buttons)
         background: "hsl(var(--background) / <alpha-value>)",
         foreground: "hsl(var(--foreground) / <alpha-value>)",

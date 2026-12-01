@@ -69329,8 +69329,7 @@ var reportFlags = pgTable("report_flags", {
   status: FlagStatusEnum("flag_status").notNull(),
   inflationPct: decimal("inflation_pct"),
   preFlagStatus: ReportStatusEnum("pre_flag_status").notNull(),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("created_at").defaultNow().$onUpdateFn(() => /* @__PURE__ */ new Date()).notNull()
+  createdAt: timestamp("created_at").defaultNow().notNull()
 });
 var insertReportFlagSchema = createInsertSchema(reportFlags).omit({
   id: true,

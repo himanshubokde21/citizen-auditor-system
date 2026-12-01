@@ -13,7 +13,7 @@ export default function LandingPage() {
   const [, setLocation] = useLocation();
 
   return (
-    <div className="min-h-screen bg-[#090d16] text-slate-100 font-sans selection:bg-teal-500 selection:text-slate-950">
+    <div className="min-h-screen bg-background text-foreground font-sans selection:bg-amber-400 selection:text-slate-950">
       
       {/* ---------------------------------------------------- */}
       {/* STICKY TOP HEADER NAVBAR */}

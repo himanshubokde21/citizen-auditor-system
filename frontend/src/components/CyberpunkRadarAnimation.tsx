@@ -33,8 +33,8 @@ const MATRIX_NODES: AuditMatrixNode[] = [
     stat: "99.4% Verified",
     badge: "Live Audit",
     icon: ShieldCheck,
-    color: "#06b6d4", // Cyan
-    glowColor: "rgba(6, 182, 212, 0.4)",
+    color: "#AEB3E0", // Dusk indigo
+    glowColor: "rgba(106, 111, 196, 0.4)",
     count: "280 Reports",
     details: "SHA-256 block hash generated on report submission across 30 Nagpur Wards.",
   },
@@ -69,8 +69,8 @@ const MATRIX_NODES: AuditMatrixNode[] = [
     stat: "Zero Misuse",
     badge: "Shielded",
     icon: ShieldAlert,
-    color: "#a855f7", // Purple
-    glowColor: "rgba(168, 85, 247, 0.4)",
+    color: "#6A6FC4", // Indigo
+    glowColor: "rgba(106, 111, 196, 0.4)",
     count: "100% Flag Tracked",
     details: "Detects single-bid anomalies, direct assignments, and cost inflation.",
   },
@@ -81,8 +81,8 @@ const MATRIX_NODES: AuditMatrixNode[] = [
     stat: "#85,285 Sealed",
     badge: "Immutable",
     icon: Database,
-    color: "#3b82f6", // Blue
-    glowColor: "rgba(59, 130, 246, 0.4)",
+    color: "#33377A", // Deep indigo
+    glowColor: "rgba(51, 55, 122, 0.4)",
     count: "256-Bit Cryptographic",
     details: "Publicly readable immutable audit chain accessible by all citizens.",
   },
@@ -156,7 +156,7 @@ export function CyberpunkRadarAnimation() {
         const px = p.x * width;
         const py = p.y * height;
 
-        ctx.fillStyle = `rgba(6, 182, 212, ${0.2 * p.z})`;
+        ctx.fillStyle = `rgba(106, 111, 196, ${0.2 * p.z})`;
         ctx.beginPath();
         ctx.arc(px, py, p.size * p.z, 0, Math.PI * 2);
         ctx.fill();
@@ -170,7 +170,7 @@ export function CyberpunkRadarAnimation() {
       ctx.translate(centerX, centerY);
 
       // Outer Glowing Ring 1
-      ctx.strokeStyle = "rgba(6, 182, 212, 0.4)";
+      ctx.strokeStyle = "rgba(106, 111, 196, 0.4)";
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.ellipse(0, 0, coreRadius * 1.8, coreRadius * 0.9, rotationAngle, 0, Math.PI * 2);
@@ -184,13 +184,13 @@ export function CyberpunkRadarAnimation() {
 
       // Inner Core Globe
       const coreGrad = ctx.createRadialGradient(-5, -5, 4, 0, 0, coreRadius);
-      coreGrad.addColorStop(0, "#e0f2fe");
-      coreGrad.addColorStop(0.4, "#06b6d4");
-      coreGrad.addColorStop(0.8, "#0891b2");
-      coreGrad.addColorStop(1, "#0369a1");
+      coreGrad.addColorStop(0, "#F3E9D7");
+      coreGrad.addColorStop(0.4, "#AEB3E0");
+      coreGrad.addColorStop(0.8, "#6A6FC4");
+      coreGrad.addColorStop(1, "#33377A");
 
       ctx.fillStyle = coreGrad;
-      ctx.shadowColor = "#06b6d4";
+      ctx.shadowColor = "#6A6FC4";
       ctx.shadowBlur = 30;
       ctx.beginPath();
       ctx.arc(0, 0, coreRadius, 0, Math.PI * 2);
@@ -257,9 +257,9 @@ export function CyberpunkRadarAnimation() {
   }, [activeNode.id]);
 
   return (
-    <div className="relative w-full h-[470px] rounded-3xl bg-[#040e11] border border-cyan-950/80 overflow-hidden shadow-2xl">
+    <div className="relative w-full h-[470px] rounded-3xl bg-[#12143A] border border-indigo-500/40 overflow-hidden shadow-2xl">
       {/* Ambient Gradient Atmosphere */}
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-cyan-950/30 via-[#030c0f] to-[#010608]" />
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-indigo-950/50 via-[#1E2150] to-[#12143A]" />
 
       {/* Canvas Shader Layer */}
       <canvas ref={canvasRef} className="absolute inset-0 w-full h-full z-10 pointer-events-none" />
