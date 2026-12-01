@@ -15,7 +15,6 @@ export const reportFlags = pgTable("report_flags", {
   inflationPct: decimal("inflation_pct"),
   preFlagStatus: ReportStatusEnum("pre_flag_status").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("created_at").defaultNow().$onUpdateFn(() => new Date()).notNull(),
 });
 
 export type ReportFlag = typeof reportFlags.$inferSelect;

@@ -36,6 +36,13 @@ const FLAG_STATUS_LABELS: Record<string, string> = {
 
 const PIE_COLORS = ["#F2A33A", "#6A6FC4", "#33377A", "#CC7724", "#AEB3E0", "#23265E", "#E3D4B8"];
 
+// PostgreSQL decimal values are serialized as strings by Drizzle.
+function getInflationPct(flag: { inflationPct?: number | string | null }): number | null {
+  if (flag.inflationPct == null || flag.inflationPct === "") return null;
+  const value = Number(flag.inflationPct);
+  return Number.isFinite(value) ? value : null;
+}
+
 function InflationBadge({ pct }: { pct: number | null }) {
   if (pct == null) return <span className="text-xs text-muted-foreground">N/A</span>;
   const cls =
@@ -73,12 +80,12 @@ const ChartTooltip = ({ active, payload, label }: any) => {
 function FlagAnalyticsSection({ flagRows }: { flagRows: any[] }) {
   if (flagRows.length === 0) return null;
 
-  const withInflation = flagRows.filter(r => r.flag.inflationPct != null);
+  const withInflation = flagRows.filter(r => getInflationPct(r.flag) != null);
 
   const inflationData = withInflation.map(r => ({
     label: `#${r.report.id}`,
     fullLabel: `#${r.report.id} · ${r.report.complaintType}`,
-    inflation: parseFloat((r.flag.inflationPct ?? 0).toFixed(1)),
+    inflation: Number(getInflationPct(r.flag)?.toFixed(1) ?? 0),
     status: r.flag.status,
     budget: r.report.budget ?? 0,
   })).sort((a, b) => b.inflation - a.inflation);
@@ -88,7 +95,7 @@ function FlagAnalyticsSection({ flagRows }: { flagRows: any[] }) {
     .reduce((sum, r) => sum + (r.report.budget ?? 0), 0);
 
   const avgInflation = withInflation.length > 0
-    ? withInflation.reduce((s, r) => s + (r.flag.inflationPct ?? 0), 0) / withInflation.length
+    ? withInflation.reduce((s, r) => s + (getInflationPct(r.flag) ?? 0), 0) / withInflation.length
     : 0;
 
   const categoryMap = flagRows.reduce((acc, r) => {
@@ -100,7 +107,7 @@ function FlagAnalyticsSection({ flagRows }: { flagRows: any[] }) {
     .map(([name, value]) => ({ name, value }))
     .sort((a, b) => b.value - a.value);
 
-  const highRisk = flagRows.filter(r => (r.flag.inflationPct ?? 0) > 30).length;
+  const highRisk = flagRows.filter(r => (getInflationPct(r.flag) ?? 0) > 30).length;
 
   return (
     <div className="space-y-6">
@@ -350,7 +357,7 @@ export function FlagReviewTab() {
 
   const FlagCard = ({ flag, report }: { flag: any; report: any }) => {
     const isPending = flag.status === "pending";
-    const inflationPct: number | null = flag.inflationPct;
+    const inflationPct = getInflationPct(flag);
     const isHighRisk = (inflationPct ?? 0) > 30;
 
     return (
@@ -481,7 +488,7 @@ export function FlagReviewTab() {
           {/* Timestamp + actions */}
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
             <p className="text-[11px] text-muted-foreground">
-              Flagged {format(new Date(flag.timestamp), "MMM d, yyyy · HH:mm")}
+              Flagged {format(new Date(flag.createdAt), "MMM d, yyyy · HH:mm")}
             </p>
             {isPending && (
               <div className="flex gap-2">
