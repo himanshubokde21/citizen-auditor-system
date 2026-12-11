@@ -733,7 +733,7 @@ export function ReportCard({
           </div>
         )}
 
-        {userRole === "citizen" && report.status !== "work done" && report.status !== "feedback" && report.status !== "done" && report.status !== ("Cancelled" as any) && report.status !== ("Under Investigation" as any) && (
+        {userRole === "citizen" && !["work done", "Work Completed", "feedback", "Feedback Submitted", "done", "Cancelled", "Under Investigation"].includes(report.status) && (
           <div className="flex items-center justify-center gap-2 text-[10px] text-muted-foreground/60 font-mono w-full text-center mt-1">
             <ShieldCheck className="w-3 h-3" />
             IMMUTABLE_LEDGER_SYNC_ACTIVE
@@ -742,7 +742,7 @@ export function ReportCard({
 
         {/* Whistleblow button — citizens only, available once admin has acted, not on closed statuses */}
         {userRole === "citizen" &&
-          !["report Send", "report Received", "work done", "feedback", "done"].includes(report.status) && (
+          ["report varified", "Admin Verified", "Budget Allocated", "Contractor Selected", "work started", "Work Started"].includes(report.status) && (
           hasFlagged ? (
             <div className="flex items-center justify-center gap-1.5 text-[11px] text-orange-600 font-semibold bg-orange-50 border border-orange-200 rounded-lg px-3 py-2 w-full">
               <Flag className="w-3.5 h-3.5" />

@@ -24,7 +24,7 @@ export interface IStorage {
   updateReportStatus(id: string | number, status: string): Promise<Report>;
   assignContractor(id: string | number, data: AssignContractorRequest): Promise<Report>;
   allocateBudget(reportId: string | number, data: AllocateBudgetData): Promise<Report>;
-  submitFeedback(id: string | number, data: SubmitFeedbackRequest): Promise<Report>;
+  submitFeedback(id: string | number, data: SubmitFeedbackRequest, citizenUserId: string): Promise<Report>;
   updateReportTranslation(id: string | number, data: UpdateTranslationData): Promise<Report>;
   updateProgress(reportId: string | number, contractorId: string, progressNote: string, status?: string): Promise<Report>;
   submitBid(data: SubmitBidData): Promise<Bid>;
