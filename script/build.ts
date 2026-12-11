@@ -43,7 +43,6 @@ async function buildAll() {
     configFile: path.resolve(rootDir, "vite.config.ts"),
   });
 
-  console.log("building server...");
   const pkg = JSON.parse(await readFile(path.resolve(rootDir, "package.json"), "utf-8"));
   const allDeps = [
     ...Object.keys(pkg.dependencies || {}),
@@ -57,20 +56,23 @@ async function buildAll() {
     "@shared": path.resolve(rootDir, "shared"),
   };
 
-  await esbuild({
-    entryPoints: [path.resolve(rootDir, "backend/src/index.ts")],
-    platform: "node",
-    bundle: true,
-    format: "cjs",
-    outfile: path.resolve(rootDir, "dist/index.cjs"),
-    alias,
-    define: {
-      "process.env.NODE_ENV": '"production"',
-    },
-    minify: true,
-    external: externals,
-    logLevel: "info",
-  });
+  if (process.env.VERCEL !== "1") {
+    console.log("building server...");
+    await esbuild({
+      entryPoints: [path.resolve(rootDir, "backend/src/index.ts")],
+      platform: "node",
+      bundle: true,
+      format: "cjs",
+      outfile: path.resolve(rootDir, "dist/index.cjs"),
+      alias,
+      define: {
+        "process.env.NODE_ENV": '"production"',
+      },
+      minify: true,
+      external: externals,
+      logLevel: "info",
+    });
+  }
 
   console.log("building vercel serverless function...");
   await esbuild({
