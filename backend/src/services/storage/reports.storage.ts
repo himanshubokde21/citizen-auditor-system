@@ -222,22 +222,27 @@ export async function allocateBudget(reportId: string | number, data: AllocateBu
   return toDisplayReport(updated as any);
 }
 
-export async function submitFeedback(id: string | number, data: SubmitFeedbackRequest & { citizenId?: string }): Promise<Report> {
-  const [report] = await db.select().from(reports).where(eq(reports.id, String(id)));
-  if (!report) throw new Error("Report not found");
-  if (data.citizenId) {
-    await db.insert(feedbacks).values({
-      id: crypto.randomUUID(),
+export async function submitFeedback(id: string | number, data: SubmitFeedbackRequest, citizenUserId: string): Promise<Report> {
+  const [citizen] = await db.select().from(citizens).where(eq(citizens.userId, citizenUserId)).limit(1);
+  if (!citizen) throw new ApiError(403, "Citizen profile not found");
+
+  return db.transaction(async (tx) => {
+    const [report] = await tx.select().from(reports).where(eq(reports.id, String(id)));
+    if (!report) throw new ApiError(404, "Report not found");
+    if (report.citizenId !== citizen.id) throw new ApiError(403, "You can only submit feedback for your own report");
+
+    await tx.insert(feedbacks).values({
       reportId: String(id),
-      citizenId: data.citizenId,
-      resolutionRating: data.rating,
-      content: data.feedback,
-      adminRating: data.rating,
-    } as any);
-  }
-  const [updated] = await db.update(reports).set({ status: FEEDBACK_STATUS }).where(eq(reports.id, String(id))).returning();
-  await invalidateAll();
-  return toDisplayReport(updated as any);
+      citizenId: citizen.id,
+      resolutionRating: data.resolutionRating ?? data.rating ?? 5,
+      content: data.content ?? data.feedback ?? "No written feedback",
+      adminRating: data.adminRating ?? data.rating ?? 5,
+    });
+    const [updated] = await tx.update(reports).set({ status: FEEDBACK_STATUS })
+      .where(eq(reports.id, String(id))).returning();
+    if (!updated) throw new ApiError(404, "Report not found");
+    return toDisplayReport(updated as any);
+  });
 }
 
 export async function updateReportTranslation(id: string | number, data: UpdateTranslationData): Promise<Report> {
@@ -252,9 +257,8 @@ export async function updateProgress(reportId: string | number, contractorId: st
   const [report] = await db.select().from(reports).where(eq(reports.id, String(reportId)));
   if (!report) throw new ApiError(404, "Report not found");
   
-  // Only enforce contractor ownership if the report has a contractor assigned
-  if (report.contractorId && report.contractorId !== contractorId) {
-    throw new ApiError(403, "This contract is assigned to another contractor");
+  if (!report.contractorId || report.contractorId !== contractorId) {
+    throw new ApiError(403, "This contract is not assigned to you");
   }
   
   const updateData: any = { progressNote };

@@ -85,7 +85,7 @@ export function AssignContractorDialog({
 
   const { mutate: allocate, isPending } = useMutation({
     mutationFn: async (data: { finalBudget: number; duration: string; requiredSkills: string[] }) => {
-      return apiJson(`/api/admin/allocate-budget/${report!.id}`, { method: "POST", body: JSON.stringify({
+      return apiJson<{ Reports: Report; InflationPercentage: number; InflationStatus: string }>(`/api/admin/allocate-budget/${report!.id}`, { method: "POST", body: JSON.stringify({
         budget: data.finalBudget,
         estimatedCost: costEstimation!.estimated_cost,
         materialCost: costEstimation!.material_cost,
@@ -95,16 +95,16 @@ export function AssignContractorDialog({
         miscellaneousCost: costEstimation!.miscellaneous_cost,
         duration: data.duration,
         requiredSkills: data.requiredSkills,
-      }) }, ["Reports"]);
+      }) });
     },
     onSuccess: (res: any) => {
       queryClient.invalidateQueries({ queryKey: ["/api/reports"] });
       queryClient.invalidateQueries({ queryKey: ["/api/reports/all"] });
-      const status = res?.inflationStatus;
+      const status = res.InflationStatus;
       toast({
         title: "Contract Published",
         description: status === "Under Investigation"
-          ? `⚠️ Budget flagged: inflation ${res?.inflationPercentage?.toFixed(1)}% exceeds threshold`
+          ? `⚠️ Budget flagged: inflation ${res.InflationPercentage.toFixed(1)}% exceeds threshold`
           : "Contract published to marketplace successfully.",
       });
       reset();

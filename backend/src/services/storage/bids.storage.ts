@@ -1,7 +1,7 @@
 import { db } from "../../db/database";
 import { bids } from "@shared/models/bids";
 import { reports } from "@shared/models/reports";
-import { users } from "@shared/models/auth";
+import { users, contractors } from "@shared/models/auth";
 import { eq, desc, and } from "drizzle-orm";
 import type { Bid, BidWithContractor } from "@shared/models/bids";
 import type { Report } from "@shared/models/reports";
@@ -68,17 +68,38 @@ export async function getExistingBid(reportId: string | number, contractorId: st
 }
 
 export async function acceptBid(bidId: string | number): Promise<Report> {
-  const [bid] = await db.select().from(bids).where(eq(bids.id, String(bidId)));
-  if (!bid) throw new Error("Bid not found");
+  return db.transaction(async (tx) => {
+    const [bid] = await tx.select().from(bids).where(eq(bids.id, String(bidId)));
+    if (!bid) throw new Error("Bid not found");
 
-  await db.update(bids).set({ status: "accepted" }).where(eq(bids.id, String(bidId)));
-  await db.update(bids).set({ status: "rejected" }).where(and(eq(bids.reportId, bid.reportId), eq(bids.status, "pending")));
+    const [report] = await tx.select().from(reports)
+      .where(eq(reports.id, bid.reportId))
+      .for("update");
+    if (!report) throw new Error("Report not found");
+    if (report.status !== "Budget Allocated" || report.contractorId) {
+      throw new Error("Contract is no longer open for bids");
+    }
 
-  const [updated] = await db.update(reports).set({
-    contractorId: bid.contractorId,
-    budget: bid.bidAmount,
-    duration: bid.completionTime,
-    status: "Contractor Selected",
-  }).where(eq(reports.id, bid.reportId)).returning();
-  return toDisplayReport(updated as any);
+    // Bid records reference users.id; reports reference contractors.id.
+    const [contractor] = await tx.select({ id: contractors.id }).from(contractors)
+      .where(eq(contractors.userId, bid.contractorId))
+      .limit(1);
+    if (!contractor) throw new Error("Bid contractor profile not found");
+
+    const [updated] = await tx.update(reports).set({
+      contractorId: contractor.id,
+      budget: bid.bidAmount,
+      duration: bid.completionTime,
+      status: "Contractor Selected",
+    }).where(eq(reports.id, bid.reportId)).returning();
+    if (!updated) throw new Error("Report not found");
+
+    await tx.update(bids).set({ status: "accepted" }).where(eq(bids.id, String(bidId)));
+    await tx.update(bids).set({ status: "rejected" }).where(and(
+      eq(bids.reportId, bid.reportId),
+      eq(bids.status, "pending"),
+    ));
+
+    return toDisplayReport(updated as any);
+  });
 }

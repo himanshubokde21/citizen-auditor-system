@@ -133,7 +133,7 @@ export const submitFeedback = AsyncHandler(async (req: Request, res: Response) =
     if (req.users?.role !== "citizen") throw new ApiError(403, "Citizen access required");
 
     const input = req.body;
-    const report = await storage.submitFeedback(String(req.params.id), input);
+    const report = await storage.submitFeedback(String(req.params.id), input, req.users?.id as string);
     res
     .status(200)
     .json(

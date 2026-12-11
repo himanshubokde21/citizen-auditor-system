@@ -61,7 +61,7 @@ export async function getAuthUser(userId: string): Promise<User | undefined> {
     return user;
   } catch (err) {
     log(`[auth] Failed to get auth user: ${err instanceof Error ? err.message : String(err)}`);
-    return undefined;
+    throw new ApiError(503, "Database temporarily unavailable. Please try again.");
   }
 }
 
